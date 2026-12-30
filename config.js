@@ -1,0 +1,36 @@
+// Profile stehen im Spielmenü. Die Etagen dürfen je Profil unterschiedlich lang sein.
+window.DUNGEON_CONFIG = {
+  defaultProfile: "aschengrund",
+  profiles: {
+    aschengrund: {
+      name: "Aschengrund",
+      description: "Vier Etagen mit zunehmender Gefahr, vom alten Tor bis zur Kronenkammer.",
+      health: 32, potions: 2, heal: 13, rest: 10,
+      floors: [
+        { name: "Die Vorkammer", width: 19, height: 17, rooms: 7, loops: 9, monsters: 7, treasures: 5, traps: 4, torches: 18, theme: "ember", enemies: ["rat", "rat", "skeleton"], weapon: "axe" },
+        { name: "Die versunkenen Gewölbe", width: 21, height: 19, rooms: 6, loops: 13, monsters: 11, treasures: 6, traps: 6, torches: 17, theme: "moss", enemies: ["rat", "skeleton", "slime"], weapon: "spear" },
+        { name: "Die Hallen der Schlacke", width: 23, height: 19, rooms: 9, loops: 14, monsters: 14, treasures: 7, traps: 9, torches: 21, theme: "iron", enemies: ["skeleton", "slime", "sentinel"] },
+        { name: "Die Kronenkammer", width: 23, height: 21, rooms: 10, loops: 15, monsters: 15, treasures: 8, traps: 9, torches: 23, theme: "ember", enemies: ["skeleton", "slime", "sentinel"], boss: true },
+      ],
+    },
+    gruft: {
+      name: "Kleine Gruft",
+      description: "Zwei kurze Etagen mit mehr Vorräten. Ideal zum Einstieg.",
+      health: 38, potions: 3, heal: 17, rest: 12,
+      floors: [
+        { name: "Das alte Tor", width: 13, height: 13, rooms: 5, loops: 6, monsters: 4, treasures: 4, traps: 2, torches: 12, theme: "ember", enemies: ["rat", "skeleton"], weapon: "axe" },
+        { name: "Das Moosgrab", width: 15, height: 13, rooms: 5, loops: 8, monsters: 6, treasures: 5, traps: 3, torches: 14, theme: "moss", enemies: ["rat", "skeleton", "slime"], boss: true, weapon: "spear" },
+      ],
+    },
+    finsternis: {
+      name: "Eisenfinsternis",
+      description: "Drei große, schwach beleuchtete Etagen mit knapper Heilung und vielen Fallen.",
+      health: 28, potions: 1, heal: 11,
+      floors: [
+        { name: "Die kalte Wache", width: 23, height: 19, rooms: 6, loops: 5, monsters: 12, treasures: 6, traps: 9, torches: 9, theme: "iron", enemies: ["rat", "skeleton"], weapon: "axe" },
+        { name: "Die Lauer", width: 25, height: 21, rooms: 5, loops: 7, monsters: 17, treasures: 7, traps: 12, torches: 9, theme: "moss", enemies: ["skeleton", "slime", "sentinel"], weapon: "spear" },
+        { name: "Der schwarze Thron", width: 27, height: 23, rooms: 6, loops: 8, monsters: 20, treasures: 8, traps: 15, torches: 10, theme: "iron", enemies: ["skeleton", "sentinel", "slime"], boss: true },
+      ],
+    },
+  },
+};

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111313">
+  <title>Into the Dungeon</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="config.js"></script>
+  <script defer src="dungeon.js"></script>
+  <script defer src="renderer.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <span class="crest" aria-hidden="true">✦</span>
+        <div><h1>Into the Dungeon</h1><p>Die Tiefen von Aschengrund</p></div>
+      </div>
+      <div class="header-actions">
+        <a class="quiet" id="hub-link" href="/" hidden>↗ Zum Hub</a>
+        <button class="quiet" id="setup" type="button">⚙ Spiel einrichten</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="adventure" aria-label="Dungeon und Inventar">
+        <div class="viewport">
+          <div class="viewport-bar">
+            <b id="region">Die Vorkammer</b>
+            <span id="depth">EBENE 01 / 04</span>
+          </div>
+          <div class="scene">
+            <canvas id="view" width="480" height="270" tabindex="0" role="img" aria-label="Egoansicht des Dungeons"></canvas>
+            <div class="scene-compass" id="compass" aria-hidden="true">N</div>
+            <div class="reticle" aria-hidden="true">+</div>
+            <div class="scene-prompt" id="prompt"></div>
+            <div class="ending" id="ending" hidden>
+              <span aria-hidden="true">✦</span><h2 id="ending-title"></h2>
+              <p id="ending-text"></p><button id="restart" class="primary" type="button">Neue Expedition</button>
+            </div>
+          </div>
+          <div class="vitals">
+            <div class="health"><span aria-hidden="true">♥</span><meter id="health-bar" min="0" max="30" value="30" aria-label="Lebenspunkte"></meter><b id="health">30 / 30</b></div>
+            <div class="stat"><span aria-hidden="true">◆</span> <b id="gold">0</b> Gold</div>
+            <button type="button" class="stat potion" data-action="heal" title="Heiltrank trinken (H)"><span aria-hidden="true">✚</span> <b id="potions">2</b> <span>Tränke</span> <kbd>H</kbd></button>
+          </div>
+          <div class="touch-controls" aria-label="Spielsteuerung">
+            <button type="button" data-action="left" aria-label="Links drehen">←</button>
+            <button type="button" data-action="forward" aria-label="Vorwärts">↑</button>
+            <button type="button" data-action="back" aria-label="Rückwärts">↓</button>
+            <button type="button" data-action="right" aria-label="Rechts drehen">→</button>
+            <button type="button" data-action="attack">Angriff</button>
+            <button type="button" data-action="interact">Benutzen</button>
+          </div>
+        </div>
+        <section class="gear" aria-labelledby="gear-title">
+          <div class="gear-head"><h2 id="gear-title">Ausrüstung</h2><span id="weapon-info"></span></div>
+          <div class="weapons" id="weapons"></div>
+        </section>
+      </section>
+
+      <aside class="sidebar" aria-label="Karte und Steuerung">
+        <section class="panel map-panel">
+          <div class="panel-head"><h2>Erkundung</h2><button class="quiet small" id="map-toggle" type="button" aria-controls="map-content" aria-expanded="true" title="Karte ein- oder ausblenden (M)">Karte <kbd>M</kbd></button></div>
+          <div id="map-content">
+            <canvas id="map" width="208" height="142" role="img" aria-label="Karte der erkundeten Gänge"></canvas>
+            <div class="legend"><span><i class="you"></i> Du</span><span><i class="loot"></i> Beute</span><span><i class="stairs"></i> Abstieg</span></div>
+          </div>
+        </section>
+        <section class="panel journal">
+          <h2>Expedition</h2>
+          <p class="objective"><span aria-hidden="true">✦</span><b id="objective"></b></p>
+          <ol id="log" role="log" aria-live="polite" aria-relevant="additions"></ol>
+        </section>
+        <section class="panel controls">
+          <h2>Steuerung</h2>
+          <div class="control-row"><div class="keypad"><button data-action="forward" aria-label="Vorwärts" type="button">↑</button><button data-action="left" aria-label="Links drehen" type="button">←</button><button data-action="back" aria-label="Rückwärts" type="button">↓</button><button data-action="right" aria-label="Rechts drehen" type="button">→</button></div><span>Gehen &amp; drehen</span></div>
+          <div class="control-row"><button data-action="attack" type="button">Leertaste</button><span>Angreifen</span></div>
+          <div class="control-row"><button data-action="interact" type="button">E</button><span>Öffnen &amp; benutzen</span></div>
+        </section>
+      </aside>
+    </div>
+    <footer><span id="seed-display"></span><span id="save-status"></span></footer>
+  </main>
+  <dialog id="settings">
+    <form id="new-game">
+      <div class="panel-head"><h2>Neue Expedition</h2><button class="quiet" id="close-setup" type="button" aria-label="Schließen">×</button></div>
+      <p>Wähle die Regeln für deinen Abstieg nach Aschengrund.</p>
+      <label for="profile">Dungeon-Profil</label><select id="profile"></select>
+      <p id="profile-description"></p>
+      <label for="seed">Seed <span>(optional)</span></label>
+      <input id="seed" placeholder="Zufälligen Dungeon erzeugen" maxlength="64" autocomplete="off">
+      <p>Mit identischem Profil und Seed entsteht derselbe Dungeon.</p>
+      <p id="replace-warning" hidden>Eine neue Expedition ersetzt deinen aktuellen Spielstand.</p>
+      <button class="primary" type="submit">Expedition beginnen</button>
+    </form>
+  </dialog>
+</body>
+</html>
