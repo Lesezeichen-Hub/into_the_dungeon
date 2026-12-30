@@ -40,13 +40,6 @@
       const {bag}=current().meta;
       if(!divine()&&bag.includes(id))bag.splice(bag.indexOf(id),1);
     }
-    function madness(n){
-      const s=current(), m=s.meta;
-      if(n>0)n=Math.max(1,Math.ceil((n-values(s).will+1)/(skill(4)?2:1)));
-      const previous=m.madness;
-      m.madness=Math.max(0,Math.min(100,m.madness+n));
-      if(Math.floor(previous/20)!==Math.floor(m.madness/20))log("Wahn · "+m.madness+"/100");
-    }
     function heal(n){
       const {player:p,meta:m,status}=current();
       if(status==="dead")return;
@@ -149,7 +142,7 @@
       }
       if(type==="altar"){
         if(p.health<=5&&!divine())return log("Du brauchst mehr als 5 LP.");
-        damage(5,"Blutopfer · 5 LP.");madness(12);
+        damage(5,"Blutopfer · 5 LP.");
         const gift=["leash","crown","mirror","seal","mail","medallion"][rand(6)];
         log("Der Altar gibt dir "+give(gift)+".");remove(t);
       }else if(type==="gate"){
@@ -161,11 +154,10 @@
         consume("key");t.type="gate";log("Die Tür schwingt auf.");
       }else if(type==="barricade"){t.type="gate";give("wood");}
       else if(type==="secret"){drill(t.x,t.y);}
-      else if(type==="phantom"){remove(t);madness(6);log("Die Tür war nie hier.");}
       else if(type==="key"){give("key");remove(t);log("Eisenschlüssel gefunden.");}
       else if(["bones","corpse"].includes(type)){
         remove(t);const gold=2+rand(7)+values(s).luck;
-        p.gold+=gold;log("Geborgen · "+gold+" Gold und "+give(["salt","wood","potion","finger"][rand(4)])+".");
+        p.gold+=gold;log("Geborgen · "+gold+" Gold und "+give(["wood","potion","finger"][rand(3)])+".");
       }else return false;
       sound.play("loot");advanceTurn();return true;
     }
@@ -202,18 +194,17 @@
         m.egg=5;
       }else if(id==="seal"){
         if(m.mode==="editor"&&!m.secret)return log("Deine eigene Karte ist versiegelt.");
-        m.seal++;consume(id);madness(14);startFloor();return;
-      }else if(id==="salt")madness(-30);
-      else if(id==="wood"||id==="key")return useSite(id==="wood"?"gate":"door");
+        m.seal++;consume(id);startFloor();return;
+      }else if(id==="wood"||id==="key")return useSite(id==="wood"?"gate":"door");
       else return;
-      consume(id);if(id!=="salt")madness(5);
+      consume(id);
       sound.play("bind");advanceTurn();
     }
     function feed(g){
       const t=nearby("corpse");
       if(!t)return log("Du brauchst eine Leiche unter oder vor dir.");
       remove(t);
-      if(!g){heal(10);madness(8);log("Der schwarze Zahn knackt.");}
+      if(!g){heal(10);log("Der schwarze Zahn knackt.");}
       else{
         g.feeds=(g.feeds??0)+1;
         g.rank=Math.min(5,(g.rank??0)+1);g.hp=guardMax(g);
@@ -257,7 +248,10 @@
       m.curses.push(i);sound.play("doom");
       log("Plage "+m.curses.length+" · "+plagues[i]);
       if(i===0)damage(4,"Blut regnet. −4 LP.");
-      if(i===1)madness(35);
+      if(i===1){
+        m.lure={x:p.x,y:p.y,ttl:7};
+        log("Der Grabschrei lockt Feinde zu deiner Position.");
+      }
       if(i===2){l.torches=[];if(l.theme==="ink")p.light=0;}
       if(i===3){p.potions=Math.floor(p.potions/2);p.gold=Math.floor(p.gold/2);}
       if(i===4)for(const t of l.props.filter(v=>["shift","rubble"].includes(v.type)))collapse(t);
@@ -266,12 +260,7 @@
     }
     function tick(){
       const s=current(),{level:l,meta:m,player:p,turns}=s;
-      if(turns%7===0)madness(4);
       if(has("eye")&&turns%8===0)damage(1,"Das Auge trinkt 1 LP.");
-      if(m.madness>=20&&turns%9===0)sound.whisper();
-      if(m.madness>=60&&turns%17===0){
-        const t=free(l,p)[0];if(t)l.props.push({x:t.x,y:t.y,type:"phantom",ttl:12});
-      }
       if(m.clock&&turns%35===0){
         if(m.curses.length===7) damage(10,"Die Welt bricht auseinander. −10 LP.");
         else disaster();
@@ -355,9 +344,8 @@
         if(id){consume(id);e.stolen=id;log("Gestohlen · "+items[id][0]);}
         else {e.stolenGold=Math.min(15,p.gold);p.gold-=e.stolenGold;}
       }
-      madness(3);
     }
-    return {nearby,blocked,give,consume,madness,heal,spawn,wave,drill,environment,portal,useSite,
+    return {nearby,blocked,give,consume,heal,spawn,wave,drill,environment,portal,useSite,
       companion,dismiss,use,feed,death,noise,tick,finishTurn,special,onHit,skill,has,rand,divine};
   }
   window.Expedition={create,front,facing};

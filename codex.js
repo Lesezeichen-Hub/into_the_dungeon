@@ -37,7 +37,7 @@
     $("brush").value="#";
     function choose(name){
       const entry=library.find(r=>r.name===name);
-      draft=structuredClone(entry?.map??blank());
+      draft=Chronicle.migrateMap(structuredClone(entry?.map??blank()));
       setStyle(entry?.style);
       $("map-name").value=name;
       history.length=0;
@@ -154,7 +154,7 @@
       }
     }
     $("mode").onchange=modeChanged;
-    const tabs={pack:"Inventar",skills:"Talente",crew:"Gefolge",field:"Umgebung",trade:"Handel",mind:"Wahn",graves:"Friedhof"};
+    const tabs={pack:"Inventar",skills:"Talente",crew:"Gefolge",field:"Umgebung",trade:"Handel",chronicle:"Chronik",graves:"Friedhof"};
     const header=text=>node(pages,"h3",text);
     const para=text=>node(pages,"p",text);
     function bury(){
@@ -210,7 +210,7 @@
         const {skills}=p.build;
         const points=Math.max(0,Math.min(talents.length,Characters.stats(p).level-1)-skills.length);
         header("Stärke "+v.str+" · Geschick "+v.dex+" · Wille "+v.will+" · Glück "+v.luck);
-        para("Stärke erhöht Schaden, Geschick die Ausweichchance, Wille dämpft Wahn und Glück verbessert Beute. Der Fleischwürfel ändert deine Grundwerte.");
+        para("Stärke erhöht Schaden, Geschick die Ausweichchance und Glück verbessert Beute. Jeder Punkt Wille über 1 gibt dir 1 LP mehr pro Heiltrank. Der Fleischwürfel ändert deine Grundwerte.");
         header("Talentbaum · "+points+" Punkte");
         for(const [i,[branch,title,desc]] of talents.entries()){
           const row=node(pages,"article",undefined,"entry");
@@ -252,7 +252,7 @@
       if(tab==="field"){
         header("Unter dir und direkt vor dir");
         const actions={gate:"Verrammeln",barricade:"Abbauen",door:"Aufschließen",bones:"Durchsuchen",corpse:"Durchsuchen",key:"Aufheben",
-          altar:"5 LP opfern",rift:"Hinabsteigen",secret:"Öffnen",phantom:"Berühren"};
+          altar:"5 LP opfern",rift:"Hinabsteigen",secret:"Öffnen"};
         for(const [type,title] of Object.entries(features)){
           if(!a.nearby(type))continue;
           const row=node(pages,"article",undefined,"entry");
@@ -269,9 +269,8 @@
         header("Bestiarium");
         for(const b of Object.values(Dungeon.bestiary))if(b.detail)para(b.name+" · "+b.detail);
       }
-      if(tab==="mind"){
-        header("Wahn "+m.madness+"/100 · "+m.kills+" Siege · "+m.hands+" Urteile");
-        para("Treffer, Zeit und Relikte zehren am Verstand. Ab 20 hörst du Stimmen, ab 40 siehst du Gestalten, ab 60 täuschen Türen und Karten. Ab 80 bluten die Wände. Traumsalz hilft.");
+      if(tab==="chronicle"){
+        header(m.kills+" Siege · "+m.hands+" Urteile");
         if(m.egg)para("Etwas schlüpft in "+m.egg+" Zügen.");
         header(m.clock?"Weltuntergang · "+m.curses.length+" von 7":"Weltuntergang aus");
         if(m.clock){
@@ -288,7 +287,7 @@
       }
     }
     $("close-book").onclick=()=>book.close();
-    for(const id of ["pack","crew","field","mind"])$(id).onclick=()=>open(id);
+    for(const id of ["pack","crew","field","chronicle"])$(id).onclick=()=>open(id);
     return {open,map,modeChanged,bury};
   }
   window.Codex={create};

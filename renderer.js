@@ -568,7 +568,6 @@
         if (!points.length) points.push([halfWidth,horizon]);
       }
       const guard = player.guard;
-      const illusion=Expedition.front(player,2);
       const pulse = motion.guardEffect ? Math.sin(Math.PI * (now - motion.guardEffect.start) / 540) : 0;
       const bite = motion.guardEffect?.target;
       const objects = [
@@ -578,8 +577,6 @@
         ...level.traps.map(trap => ({ ...trap, sprite: trap.active ? "trap" : "sprung" })),
         ...level.torches.map(torch => ({ ...torch, sprite: "torch" })),
         ...level.props.map(t=>({...t,sprite:t.type})),
-        ...(state.meta.madness>=40 && state.turns%4<2 && isFloor(level,illusion.x,illusion.y)?
-          [{...illusion,sprite:"faceless",ghost:true}]:[]),
         ...state.meta.extra.map(g=>({...g,sprite:g.kind,ally:true})),
         ...enemies.filter(enemy => enemy.hp > 0).map(enemy => ({ ...enemy, sprite: enemy.kind })),
         ...(guard && (guard.x !== player.x || guard.y !== player.y) ? [{
@@ -626,7 +623,7 @@
           ctx.fillStyle="#09051087";ctx.beginPath();
           ctx.ellipse(screenX+Math.sin(now/340)*spriteWidth*.12,top+spriteHeight*.96,spriteWidth*.52,spriteHeight*.08,0,0,Math.PI*2);ctx.fill();
         }
-        ctx.globalAlpha = object.ghost ? .35 : object.ally ? .72 + .15 * pulse : Math.max(.28, 1 - object.distance * .037);
+        ctx.globalAlpha = object.ally ? .72 + .15 * pulse : Math.max(.28, 1 - object.distance * .037);
         for (let col = Math.max(0, Math.ceil(left)); col < Math.min(width, left + spriteWidth); col++) {
           if (object.distance > this.depth[col] + .02) {
             if(xray){
@@ -752,10 +749,6 @@
       for(const t of level.props)if(level.seen[t.x+","+t.y]){
         const color=({trader:"#ffe359",altar:"#ec448a",key:"#ffcc61",door:"#f9af76",rift:"#8d72ff",water:"#50bfd0",gate:"#9a7863"})[t.type];
         if(color)tile(t.x,t.y,color,1);
-      }
-      if(state.meta.madness>=60)for(const id of Object.keys(level.seen)){
-        const [x,y]=id.split(",").map(Number);
-        if((x*13+y+Math.floor(state.turns/4))%9===0)tile(x,y,"#60475c");
       }
       if(state.meta.gear.includes("eye"))for(const e of level.enemies)if(e.hp>0)tile(e.x,e.y,"#ff4172",1);
       for(const g of Chronicle.guards(state)) tile(g.x,g.y,"#72ff94",size>4?1:0);

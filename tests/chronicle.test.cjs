@@ -34,10 +34,38 @@ function stateFor(profile="gruft", seed="Echo", mode="normal") {
 }
 function runtime(s){
   const noop=()=>{};
-  const game=Expedition.create({current:()=>s,log:noop,sound:{play:noop,whisper:noop},damage:n=>s.player.health-=n,
+  const game=Expedition.create({current:()=>s,log:noop,sound:{play:noop},damage:n=>s.player.health-=n,
     healLimit:()=>30,advanceTurn:noop,strike:(e,n)=>e.hp-=n});
   return game;
 }
+test("Legacy hallucinations and supplies are retired once, including on the return floor",()=>{
+  const s=stateFor();
+  const old=stateFor("gruft","Echo","divine");
+  assert(!("madness" in old.meta));
+  assert(!old.meta.bag.includes("salt"));
+  s.meta.madness=100;
+  s.meta.bag.push("salt","salt");
+  s.level.props.push({...s.level.start,type:"phantom",ttl:9});
+  s.level.enemies[0].stolen="salt";
+  s.log=["Beute gefunden.","Wahn · 100/100"];
+  s.meta.secret=true;
+  s.meta.home={...s.level.start,dir:0};
+  s.meta.returnLevel=structuredClone(s.level);
+  s.level.theme="iron";
+  const restored=Characters.validateRun(s,profiles);
+  assert(!("madness" in restored.meta));
+  assert.equal(restored.player.potions,5);
+  assert.deepEqual(restored.log,["Beute gefunden."]);
+  for(const l of [restored.level,restored.meta.returnLevel]){
+    assert(!l.props.some(t=>t.type==="phantom"));
+    assert.equal(l.enemies[0].stolen,"potion");
+  }
+  assert.deepEqual(Characters.validateRun(structuredClone(restored),profiles),restored);
+  const game=runtime(restored);
+  for(let turn=1;turn<=160;turn++){restored.turns=turn;game.tick();}
+  assert(!("madness" in restored.meta));
+  assert(!restored.level.props.some(t=>t.type==="phantom"));
+});
 test("Seed, profile and mode reproduce the same level with props and creatures",()=>{
   for(const id of Object.keys(profiles))for(let i=0;i<20;i++){
     const s=stateFor(id,String(i));

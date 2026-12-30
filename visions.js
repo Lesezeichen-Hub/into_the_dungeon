@@ -69,17 +69,17 @@
   for(const id of Object.keys(Chronicle.features)){
     if(sprites[id])continue;
     const flat=["water","blood","bones","corpse","rift"].includes(id);
-    register(id,flat?.94:.75,flat?.22:["door","gate","barricade","phantom"].includes(id)?.98:.62,(r,d,skull,eye)=>{
+    register(id,flat?.94:.75,flat?.22:["door","gate","barricade"].includes(id)?.98:.62,(r,d,skull,eye)=>{
       if(flat){
         d(id==="water"?7:id==="rift"?6:2,16,16,15,13);
         d(id==="water"?1:id==="rift"?0:8,16,16,13,10);
         if(id==="corpse"||id==="bones"){r(5,3,17,26,4);skull(18,12);skull(8,22);}
         if(id==="water"||id==="rift")for(let i=0;i<5;i++)r(6,5+i,6+i*4,11+i*2,2);
-      }else if(["door","gate","barricade","phantom"].includes(id)){
+      }else if(["door","gate","barricade"].includes(id)){
         r(4,1,1,30,3);r(2,1,4,3,28);r(2,28,4,3,28);
         if(id!=="gate"){
           r(0,4,4,24,28);
-          for(let x=5;x<27;x+=4)r(id==="phantom"?7:1,x,4,3,27);
+          for(let x=5;x<27;x+=4)r(1,x,4,3,27);
           r(4,13,14,7,8);r(0,16,16,2,4);
           if(id==="barricade")for(let y=6;y<30;y+=7)r(3,0,y,32,4);
         }
@@ -120,29 +120,17 @@
     const hit=events.find(e=>e.x===t.x&&e.y===t.y&&e.type==="attack");
     return hit?Math.sin(Math.PI*Math.min(1,(now-hit.time)/360)):0;
   }
-  function portrait(canvas,hp,mind){
+  function portrait(canvas,hp){
     const ctx=canvas.getContext("2d");
     if(hp<.65){ctx.fillStyle="#be293a";ctx.fillRect(10,17,2,6);ctx.fillRect(12,21,2,hp<.3?7:2);}
-    if(mind>=40){ctx.fillStyle="#7dff9e";ctx.fillRect(11,14,3,2);ctx.fillRect(18,14,3,2);}
-    if(mind>=75){ctx.fillStyle="#d85287";for(let i=0;i<6;i++)ctx.fillRect(5+i,2+i,2,6);}
   }
   function paintEffects(ctx,s,camera,now,depth){
-    const m=s.meta;
     ctx.save();
     if(s.level.theme==="gallows"){
       ctx.fillStyle="#ffcc785e";
       for(let i=0;i<80;i++)ctx.fillRect((i*83+now*.026)%480,(i*71+now*.18)%270,1,6);
     }
     const dx=Math.sin(camera.angle),dy=-Math.cos(camera.angle);
-    if(m.madness>=80){
-      for(let i=0;i<90;i++){
-        const x=i*157%480;
-        if(depth[x]<5){
-          ctx.fillStyle=i%3?"#8b002e91":"#ed264289";
-          ctx.fillRect(x,127-125/depth[x],2+i%4,(now/25+i*57)%150/depth[x]);
-        }
-      }
-    }
     for(let i=events.length-1;i>=0;i--){
       const e=events[i],t=Math.max(0,(now-e.time)/670);
       if(t>=1){events.splice(i,1);continue;}

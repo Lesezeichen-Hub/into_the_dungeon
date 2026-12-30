@@ -31,7 +31,7 @@
     altar:"Opferaltar", trader:"Händler", bones:"Gebeine", corpse:"Leiche", blood:"Blutspur",
     key:"Eisenschlüssel", door:"Verschlossene Tür", gate:"Offene Tür", barricade:"Barrikade",
     oil:"Ölfass", gas:"Giftgas", water:"Wasser", rift:"Verborgene Treppe", secret:"Geheimwand",
-    shift:"Wanderwand", rubble:"Brüchige Decke", fire:"Feuer", phantom:"Flüstertür",
+    shift:"Wanderwand", rubble:"Brüchige Decke", fire:"Feuer",
   };
   const items = {
     eye:["Auge des Gehängten","Zeigt Feinde durch Stein. Kostet alle 8 Züge 1 LP.",20,"charm"],
@@ -40,7 +40,7 @@
     womb:["Mutterleib des Bösen","Nach 4 Zügen schlüpft ein zufälliges Wesen.",10],
     mirror:["Spiegel des Verräters","Ruft ein kämpfendes Abbild. Es kann dich verraten.",25],
     finger:["Gottes letzter Finger","Öffnet die Wand vor dir.",16],
-    tooth:["Schwarzer Zahn","Iss eine Leiche unter oder vor dir für 10 LP und 8 Wahn.",16,"charm"],
+    tooth:["Schwarzer Zahn","Iss eine Leiche unter oder vor dir für 10 LP.",16,"charm"],
     seal:["Das achte Siegel","Erschafft diese Ebene neu. Alle Feinde kehren zurück.",32],
     mail:["Grabpanzer","Rüstung · −2 Schaden pro Treffer.",34,"armor"],
     helm:["Grabhelm","Helm · −1 Schaden pro Treffer.",20,"helm"],
@@ -55,19 +55,18 @@
     heart:["Zombieherz","Bindet einen Feind.",15],
     key:["Eisenschlüssel","Öffnet eine Tür.",6],
     wood:["Bretter","Verrammeln eine offene Tür.",4],
-    salt:["Traumsalz","Senkt deinen Wahn um 30.",10],
   };
   const talents = [
     ["Kraft","Wucht","+2 Nahkampfschaden"],["Kraft","Henker","+3 gegen verwundete Gegner"],
     ["List","Federtritt","−2 Fallenschaden"],["List","Scharfschütze","+3 Fernkampfschaden"],
-    ["Geist","Ruhe","Halbiert Wahnzuwachs"],["Geist","Rudelführer","+3 Schaden für alle Begleiter"],
+    ["Geist","Ruhe","Heiltränke geben 2 LP mehr"],["Geist","Rudelführer","+3 Schaden für alle Begleiter"],
   ];
   const orders = { follow:"Folgen", stay:"Bewachen", hunt:"Angreifen", scout:"Erkunden" };
   const plagues = ["Blutregen","Grabschrei","Finsternis","Hungersnot","Erdbeben","Die Jagd","Letztes Gericht"];
   const freshBuild = () => ({ attrs:[1,1,1,1], skills:[] });
   function newMeta(mode, clock, seed, map) {
-    return { mode, clock, map, madness:0, curses:[], kills:0, hands:0, theft:0, wave:1, rolls:0,
-      seal:0, egg:0, bag:mode === "divine" ? Object.keys(items) : ["dice","finger","wood","salt"],
+    return { mode, clock, map, curses:[], kills:0, hands:0, theft:0, wave:1, rolls:0,
+      seal:0, egg:0, bag:mode === "divine" ? Object.keys(items) : ["dice","finger","wood"],
       gear:[], extra:[], lure:null, secret:false, id:Date.now().toString(36) + Math.random().toString(36).slice(2),
       fate:Math.floor(randomFor(seed)()*2147483647) };
   }
@@ -89,7 +88,15 @@
   const tiles = { "#":"Mauer", ".":"Boden", S:"Start", X:"Abstieg", C:"Truhe", T:"Falle", F:"Fackel",
     ...features, ...Object.fromEntries(Object.entries(bestiary).map(([id,b])=>[id,b.name])) };
   const inside = (l,x,y) => x>0 && y>0 && x<l.grid[0].length-1 && y<l.grid.length-1;
+  // Maps through 2.2 could contain illusory doors on walkable tiles.
+  function migrateMap(map) {
+    if(Array.isArray(map))for(const row of map) {
+      if(Array.isArray(row))row.forEach((id,x)=>{if(id==="phantom")row[x]=".";});
+    }
+    return map;
+  }
   function custom(map, theme) {
+    migrateMap(map);
     if (!Array.isArray(map) || map.length!==15) throw Error("Karte muss 15 × 15 Felder haben.");
     const l = { theme, items:[], traps:[], torches:[], enemies:[], props:[], seen:{}, grid:[] };
     for (const [y,row] of map.entries()) {
@@ -196,6 +203,8 @@
       check(Array.isArray(l.sections)&&l.sections.length===l.grid.length&&l.sections.every(row=>
         list(row,51,id=>int(id,Dungeon.sections.length-1))&&row.length===l.grid[0].length));
     }
+    if(Array.isArray(l.props))l.props=l.props.filter(t=>t?.type!=="phantom");
+    if(Array.isArray(l.enemies))for(const e of l.enemies)if(e?.stolen==="salt")e.stolen="potion";
     const point=t=>t&&int(t.x,50)&&int(t.y,50)&&inside(l,t.x,t.y);
     const tile=t=>point(t)&&isFloor(l,t.x,t.y);
     check(tile(l.start)&&tile(l.exit)&&list(l.enemies,3000,e=>tile(e)&&known(bestiary,e.kind)&&int(e.hp,Number.MAX_SAFE_INTEGER,-100000)
@@ -212,7 +221,16 @@
     if(p.hearts===undefined)p.hearts=1;
     if(p.bombs===undefined)p.bombs=3;
     delete p.charges;
-    check(known(modes,m.mode)&&int(m.madness,100)&&int(m.wave,7,1)&&typeof m.clock==="boolean"
+    // Convert obsolete supplies once, without changing progress or skill IDs.
+    delete m.madness;
+    if(Array.isArray(m.bag)&&m.bag.includes("salt")){
+      check(int(p.potions)&&m.bag.length<=10000);
+      const keep=m.bag.filter(id=>id!=="salt");
+      p.potions+=m.bag.length-keep.length;
+      m.bag=keep;
+    }
+    data.log=data.log.filter(line=>!line.startsWith("Wahn · ")&&!line.includes("Traumsalz")&&line!=="Die Tür war nie hier.");
+    check(known(modes,m.mode)&&int(m.wave,7,1)&&typeof m.clock==="boolean"
       &&typeof m.id==="string"&&m.id.length<=80&&typeof m.secret==="boolean"
       &&list(m.curses,7,v=>int(v,6))&&list(m.bag,10000,id=>known(items,id))
       &&list(m.gear,4,id=>known(items,id)&&items[id][3]&&m.bag.includes(id))
@@ -246,5 +264,5 @@
     return {...data,player:{...p,...hero}};
   }
   window.Chronicle={modes,boss,features,items,talents,orders,plagues,newMeta,roll,values,guards,capacity,guardMax,
-    tiles,inside,custom,free,floorFor,decorate,build,restore};
+    tiles,inside,custom,migrateMap,free,floorFor,decorate,build,restore};
 })();

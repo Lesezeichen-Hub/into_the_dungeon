@@ -469,7 +469,7 @@
     const target = nearbyObject();
     const m=state.meta;
     if(!target){
-      for(const type of ["trader","key","door","barricade","secret","rift","bones","corpse","phantom","altar","gate"]){
+      for(const type of ["trader","key","door","barricade","secret","rift","bones","corpse","altar","gate"]){
         if(!adventure.nearby(type))continue;
         if(type==="altar"||type==="gate")book.open("field");
         else adventure.useSite(type);
@@ -543,7 +543,8 @@
       log("Du hast keine Heiltränke mehr.");
       return;
     }
-    const amount = Math.min(rules().heal, maxHealth() - player.health);
+    const bonus=values(state).will-1+(adventure.skill(4)?2:0);
+    const amount = Math.min(rules().heal+bonus, maxHealth() - player.health);
     if (!amount) {
       log("Du hast volle Lebenspunkte.");
       return;
@@ -604,11 +605,13 @@
     const leader=state.level.enemies.find(e=>e.hp>0&&boss(e.kind));
     const visible=state.level.enemies.find(e=>e.hp>0&&Math.abs(e.x-player.x)+Math.abs(e.y-player.y)<6);
     const theme = floor().theme;
-    sound.scene(theme,status==="playing",Boolean(visible),m.madness);
+    sound.scene(theme,status==="playing",Boolean(visible));
     if(leader&&Math.hypot(leader.x-player.x,leader.y-player.y)<6&&!leader.announced){
       leader.announced=true;Visions.intro(enemyName(leader));sound.play("doom");
     }
-    $("mind").textContent="Wahn "+m.madness+"%"+(m.clock?" · "+m.curses.length+"/7":"")+(m.law?" · "+m.law:"");
+    const events=[m.clock&&"Plagen "+m.curses.length+"/7",m.law,m.egg&&"Schlupf in "+m.egg].filter(Boolean);
+    $("chronicle").hidden=!events.length;
+    $("chronicle").textContent=events.join(" · ");
     $("pack").firstChild.textContent="Inventar"+(stats(player).level-1>player.build.skills.length&&player.build.skills.length<6?" ✦ ":" ");
     const bonus = stats(player);
     if (document.body.dataset.theme !== theme) {
@@ -625,7 +628,7 @@
     $("hero-name").textContent = player.name;
     $("hero-title").textContent = `${roles[player.role].name} · Stufe ${bonus.level}`;
     drawPortrait($("portrait"), player.role, theme);
-    Visions.portrait($("portrait"),player.health/maxHealth(),m.madness);
+    Visions.portrait($("portrait"),player.health/maxHealth());
     $("xp").max = bonus.next - bonus.previous;
     $("xp").value = player.xp === maxXP ? $("xp").max : player.xp - bonus.previous;
     $("growth").textContent = player.xp === maxXP ? "Höchststufe" : `Noch ${bonus.next - player.xp} EP bis Stufe ${bonus.level + 1}`;

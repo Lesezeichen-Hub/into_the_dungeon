@@ -31,7 +31,7 @@ Die Steuerung ist auch anklickbar. Monster reagieren auf Aktionen wie Laufen, An
 
 ## Spielmodi und Editor
 
-Unter **Spiel einrichten** wählst du den Modus. Optional löst die Weltuntergangsuhr alle 35 Züge eine von sieben zufälligen Plagen aus. Nach der siebten Plage kostet jeder weitere Schlag 10 LP. Unter **Wahn** siehst du die bisherigen Plagen und die verbleibenden Züge.
+Unter **Spiel einrichten** wählst du den Modus. Optional löst die Weltuntergangsuhr alle 35 Züge eine von sieben zufälligen Plagen aus. Der Grabschrei lockt Feinde zu deiner Position. Nach der siebten Plage kostet jeder weitere Schlag 10 LP. Unter **Inventar → Chronik** siehst du die bisherigen Plagen und die verbleibenden Züge.
 
 | Modus | Spielregeln |
 | --- | --- |
@@ -49,7 +49,7 @@ Im **Dungeon-Editor** wählst du ein Werkzeug und klickst auf ein Feld des 15 ×
 
 Der Händler mit der goldenen Waage steht in der Nähe des Starts. Gehe auf sein Feld oder blicke vom Nachbarfeld zu ihm und drücke **E**. Unter **Inventar → Handel** kannst du Preise auch aus der Ferne ansehen. Ausrüsten ist kostenlos. Pro Platz passt ein Teil. Zwei Teile des Grabsets geben 1 zusätzliche Rüstung, alle vier heilen bei Siegen 2 LP.
 
-Stärke erhöht den Schaden, Geschick die Ausweichchance, Wille dämpft den Wahn und Glück verbessert Beute. Bei einem Stufenaufstieg erhältst du bis zum vollständigen Ausbau einen Talentpunkt. **Inventar → Talente** bietet je zwei aufeinander aufbauende Fähigkeiten für Kraft, List und Geist. Ein Charakterexport enthält Grundwerte und Talente. Tascheninhalt und angelegte Ausrüstung gehören zur Expedition.
+Stärke erhöht den Schaden, Geschick die Ausweichchance und Glück verbessert Beute. Jeder Punkt Wille über 1 erhöht die Heilung pro Trank um 1 LP. Das Talent Ruhe gibt zusätzlich 2 LP pro Trank. Bei einem Stufenaufstieg erhältst du bis zum vollständigen Ausbau einen Talentpunkt. **Inventar → Talente** bietet je zwei aufeinander aufbauende Fähigkeiten für Kraft, List und Geist. Ein Charakterexport enthält Grundwerte und Talente. Tascheninhalt und angelegte Ausrüstung gehören zur Expedition.
 
 | Relikt | Einsatz |
 | --- | --- |
@@ -59,7 +59,7 @@ Stärke erhöht den Schaden, Geschick die Ausweichchance, Wille dämpft den Wahn
 | Mutterleib des Bösen | Nach vier weiteren Zügen schlüpft eine zufällige Kreatur. |
 | Spiegel des Verräters | Ruft einen Doppelgänger, der sich gegen dich wenden kann. |
 | Gottes letzter Finger | Öffnet die Innenwand direkt vor dir. |
-| Schwarzer Zahn | Anlegen und über **Umgebung → Verschlingen** eine Leiche für 10 LP und Wahn fressen. |
+| Schwarzer Zahn | Anlegen und über **Umgebung → Verschlingen** eine Leiche für 10 LP fressen. |
 | Das achte Siegel | Erzeugt die aktuelle Zufallsebene neu. Eigene Karten bleiben geschützt. |
 
 ## Lebendige Gewölbe
@@ -70,13 +70,11 @@ Durchsuche Leichen und Knochen, untersuche verdächtige Wände oder opfere am Al
 
 **Umgebung → Bestiarium** zeigt die Fähigkeiten der neuen Gegner. Jeder zehnte Sieg lockt ein Tausendmaul an. Bei 80 Gold und jedem weiteren erreichten Vielfachen erscheint ein Sammler. Jedes fünfte Urteil der Hand Gottes ruft einen Falschen Gott. Die Hand bleibt unbegrenzt nutzbar.
 
-Der Wahn steigt mit der Zeit, durch gegnerische Treffer und verfluchte Gegenstände. Ab 20 hörst du Flüstern, ab 40 erscheinen Trugbilder, ab 60 falsche Kartenfelder und Türen. Ab 80 bluten die Wände. Traumsalz senkt den Wahn um 30.
-
 ## Spielton
 
 Der Ton startet bei der ersten Spielaktion. Oben kannst du ihn stummschalten oder die Lautstärke einstellen. Der Browser merkt sich beides für diese Modul-URL. Die Geräusche entstehen offline im Browser. Jede Waffe klingt anders. Im Lichtschacht hörst du Tropfen, in der Gelben Vesper ferne Glocken. Beim Wechsel in einen anderen Tab pausiert der Ton.
 
-Die Musik wechselt bei Gefahr den Rhythmus. Angriffe erklingen aus der Richtung des Gegners. Bei hohem Wahn verstimmt sich die Musik. Für geflüsterte Worte nutzt das Spiel eine lokal verfügbare deutsche Systemstimme. Ohne diese Stimme bleibt das synthetische Flüstern.
+Die Musik wechselt bei Gefahr den Rhythmus. Angriffe erklingen aus der Richtung des Gegners.
 
 ## Waffen und Relikte
 
