@@ -252,10 +252,12 @@ window.createGameAudio = function createGameAudio(storageKey) {
         tone(141, 37, .88, .33, .71);
         chime(587, .14, 1.45, delay + .76);
         break;
-      case "bomb":
+      case "throw":
         tone(421, 145, .35, .074);
-        burst(2100, 81, .94, .64, .32);
-        tone(159, 32, .78, .43, .32, "triangle");
+        break;
+      case "bomb":
+        burst(2100, 81, .94, .64);
+        tone(159, 32, .78, .43, 0, "triangle");
         break;
       case "step":
         burst(590 + Math.random() * 180, 125, .22, .32);

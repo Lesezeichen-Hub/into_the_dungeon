@@ -113,6 +113,8 @@ Unter **Gefolge** wählst du für jedes Wesen Folgen, Bewachen, Angreifen oder E
 
 Du beginnst mit drei Bomben. Weitere findest du bei jedem zweiten Beuteplatz, angefangen mit dem ersten auf jeder Etage. Mit **B** oder einem Klick auf **Bomben** zielst du bis zu fünf Felder geradeaus. Die Pfeiltasten ändern Wurfweite und Blickrichtung. Boden und Karte zeigen die Gefahrenzone. Zum Werfen drückst du **B**, die **Leertaste** oder **Werfen**. Nur der Wurf kostet einen Zug.
 
+Die Bombe explodiert erst beim Aufprall. Besiegte Gegner zerfallen in Pixelstücke, Türen und Barrikaden zersplittern. Nach der Explosion kannst du wieder handeln.
+
 Die Explosion verursacht im Zentrum 18 Schaden, ein Feld entfernt 12 und zwei Felder entfernt 6. Sie breitet sich über begehbare Felder in den vier Hauptrichtungen aus und zerstört aktive Fallen. Mauern blockieren den direkten Weg. Bei kurzer Wurfweite trifft die Explosion auch die eigene Figur.
 
 ## Charaktere und Spielstände

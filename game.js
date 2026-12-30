@@ -41,6 +41,8 @@
   let camera;
   let aim = null;
   let thrown = null;
+  const flightMs = 320;
+  const explosionMs = 680;
   let guardEffect = null;
 
   const rules = () => profiles[state.profile];
@@ -392,15 +394,28 @@
   }
 
   function throwBomb() {
-    if (!aim.range) return;
-    const { player, level } = state;
-    const { area, range } = aim;
+    const wall = Expedition.front(state.player, aim.range + 1);
+    if (!aim.range && !Chronicle.inside(state.level, wall.x, wall.y)) {
+      log("Die Außenmauer hält stand.");
+      return;
+    }
+    thrown = { ...aim, wall, start: performance.now(), impact: null, fragments: [] };
     aim = null;
-    thrown = { range, start: performance.now() };
+    sound.play("throw");
+  }
+
+  function detonate(now) {
+    const { player, level } = state;
+    const { area, range, wall } = thrown;
+    thrown.impact = now;
     sound.play("bomb");
     player.bombs--;
+    if (!range) {
+      adventure.drill(wall.x,wall.y);
+      return;
+    }
+    const targets = Combat.blastTargets(level, area);
     adventure.environment("bomb",area);
-    const wall=Expedition.front(player,range+1);
     adventure.drill(wall.x,wall.y);
     let hits = 0;
     for (const enemy of level.enemies) {
@@ -416,12 +431,12 @@
         traps++;
       }
     }
+    thrown.fragments = targets.destroyed();
     log(`Explosion · ${hits} Gegner getroffen, ${traps} Fallen zerstört.`);
     if (range <= 2) {
       const loss = range === 1 ? 12 : 6;
       damage(loss, `Die eigene Bombe kostet dich ${loss} LP.`);
     }
-    advanceTurn();
   }
 
   function aimBomb(action) {
@@ -434,13 +449,7 @@
     } else if (action === "cancel") {
       aim = null;
     } else if (action === "bomb" || action === "attack") {
-      if(aim.range)throwBomb();
-      else {
-        const t=Expedition.front(state.player);
-        if(adventure.drill(t.x,t.y)){
-          state.player.bombs--;aim=null;sound.play("bomb");advanceTurn();
-        }else log("Die Außenmauer hält stand.");
-      }
+      throwBomb();
     } else if (action === "forward" || action === "back") {
       aim = bombTarget(state.level, state.player, aim.range + (action === "forward" ? 1 : -1));
     } else if (action === "left" || action === "right") {
@@ -565,9 +574,8 @@
       $("map-toggle").setAttribute("aria-expanded", String(mapOpen));
       return;
     }
-    if (state.status !== "playing") return;
+    if (state.status !== "playing" || thrown) return;
     attackEffect = null;
-    thrown = null;
     if (aim && !["bomb", "attack", "forward", "back", "left", "right", "cancel"].includes(action)) aim = null;
     if (aim || action === "bomb") {
       aimBomb(action);
@@ -649,9 +657,10 @@
     $("health-bar").value = player.health;
     $("gold").textContent = player.gold;
     $("bombs").textContent = player.bombs;
-    $("bomb-action").textContent = aim ? "Werfen" : "Bomben";
+    for (const id of ["pack","crew","field","chronicle"]) $(id).disabled = Boolean(thrown);
+    $("bomb-action").textContent = thrown ? "Wurf …" : aim ? "Werfen" : "Bomben";
     $("bomb").setAttribute("aria-pressed", String(Boolean(aim)));
-    $("bomb").disabled = status !== "playing" || !player.bombs;
+    $("bomb").disabled = status !== "playing" || !player.bombs || Boolean(thrown);
     $("bomb").title = aim ? "Bombe werfen (B oder Leertaste)" : "Bombe anvisieren (B)";
     $("aim-controls").hidden = !aim;
     $("attack-label").textContent = aim ? "Bombe werfen" : "Angreifen";
@@ -726,7 +735,8 @@
         ? `Wurfweite ${aim.range} · Radius 2${risk} · B werfen`
         : "Mauer im Weg · B sprengt Innenwände";
     }
-    const showEnding = status !== "playing";
+    if (thrown) $("prompt").textContent = "";
+    const showEnding = status !== "playing" && !thrown;
     const openingEnding = showEnding && $("ending").hidden;
     $("ending").hidden = !showEnding;
     $("ending-title").textContent = status === "won" ? `${world().relic} geborgen` : "Dein Abstieg endet hier";
@@ -760,8 +770,22 @@
       camera.bob = (Math.abs(movement.dx) + Math.abs(movement.dy)) * Math.sin(progress * Math.PI) * 4;
       if (time === 1) movement = null;
     }
-    if (thrown && now - thrown.start >= 650) thrown = null;
-    const throwing = thrown && { range: thrown.range, progress: Math.max(0, now - thrown.start) / 650 };
+    if (thrown && thrown.impact === null && now - thrown.start >= flightMs) {
+      detonate(now);
+      advanceTurn();
+      reveal();
+      update();
+    }
+    if (thrown && thrown.impact !== null && now - thrown.impact >= explosionMs) {
+      thrown = null;
+      update();
+    }
+    const throwing = thrown && {
+      range: Math.max(1, thrown.range),
+      flight: Math.max(0, (now - thrown.start) / flightMs),
+      blast: thrown.impact === null ? null : (now - thrown.impact) / explosionMs,
+      fragments: thrown.fragments,
+    };
     renderer.draw(state, camera, now, { attack: attackEffect, hurt, aim, throwing, guardEffect });
   }
 
@@ -895,8 +919,8 @@
     if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target === $("volume") && event.key.startsWith("Arrow")) return;
     const tab={i:"pack",g:"crew",u:"field"}[event.key.toLowerCase()];
-    if(tab){event.preventDefault();book.open(tab);return;}
-    if(event.key.toLowerCase()==="l"&&state.status==="playing"&&!event.repeat){
+    if(tab){event.preventDefault();if(!thrown)book.open(tab);return;}
+    if(event.key.toLowerCase()==="l"&&state.status==="playing"&&!event.repeat&&!thrown){
       event.preventDefault();sound.start();adventure.noise();update();return;
     }
     const action = keypad.get(event.key.toLowerCase()) ?? keypad.get(event.key);

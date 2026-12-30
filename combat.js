@@ -183,5 +183,25 @@
     return effect;
   }
 
-  window.Combat = { targeting, attack, zombieTarget, guardTurn, roomArea };
+  // Keep the original artwork and position even if a chain reaction changes
+  // the object or removes it from the level. Only broken doors and kills burst.
+  function blastTargets(level, area) {
+    const enemies = level.enemies.filter(e => e.hp > 0);
+    const doors = level.props.filter(t => (t.type === "door" || t.type === "barricade")
+      && area.has(key(t.x,t.y))).map(t => ({ target:t, sprite:t.type }));
+    return {
+      destroyed() {
+        return [
+          ...enemies.filter(e => e.hp <= 0).map(e => ({
+            x:e.x, y:e.y, sprite:e.kind, growth:e.growth, debris:"enemy"
+          })),
+          ...doors.filter(d => d.target.type === "gate").map(({target,sprite}) => ({
+            x:target.x, y:target.y, sprite, debris:"wood"
+          })),
+        ];
+      },
+    };
+  }
+
+  window.Combat = { targeting, attack, zombieTarget, guardTurn, roomArea, blastTargets };
 })();

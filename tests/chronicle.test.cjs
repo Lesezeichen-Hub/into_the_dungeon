@@ -38,6 +38,30 @@ function runtime(s){
     healLimit:()=>30,advanceTurn:noop,strike:(e,n)=>e.hp-=n});
   return game;
 }
+test("Bomb debris includes oil kills and shattered wood, but no survivors or old corpses",()=>{
+  const s=stateFor("wurzeldom");
+  const {level:l}=s;
+  const {x,y}=l.start;
+  l.props=[
+    {x,y:y-2,type:"door"}, {x,y:y-3,type:"barricade"},
+    {x,y:y-4,type:"oil"}, {x,y:y-5,type:"door"}
+  ];
+  l.enemies=[
+    {x,y:y-5,kind:"slime",growth:2,hp:3},
+    {x,y:y-6,kind:"slime",hp:42},
+    {x,y:y-4,kind:"slime",hp:0}
+  ];
+  const area=new Set(l.props.slice(0,3).map(t=>Dungeon.key(t.x,t.y)));
+  const targets=Combat.blastTargets(l,area);
+  assert.deepEqual(targets.destroyed(),[]);
+  runtime(s).environment("bomb",area);
+  assert.equal(l.enemies[1].hp,24);
+  assert.deepEqual(targets.destroyed(),[
+    {x,y:y-5,sprite:"slime",growth:2,debris:"enemy"},
+    {x,y:y-2,sprite:"door",debris:"wood"},
+    {x,y:y-3,sprite:"barricade",debris:"wood"}
+  ]);
+});
 test("Legacy hallucinations and supplies are retired once, including on the return floor",()=>{
   const s=stateFor();
   const old=stateFor("gruft","Echo","divine");

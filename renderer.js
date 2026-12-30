@@ -579,6 +579,7 @@
         ...level.props.map(t=>({...t,sprite:t.type})),
         ...state.meta.extra.map(g=>({...g,sprite:g.kind,ally:true})),
         ...enemies.filter(enemy => enemy.hp > 0).map(enemy => ({ ...enemy, sprite: enemy.kind })),
+        ...(motion.throwing?.fragments ?? []),
         ...(guard && (guard.x !== player.x || guard.y !== player.y) ? [{
           sprite: guard.kind, ally: true,
           x: guard.x + (bite ? (bite.x - guard.x) * pulse * .32 : 0),
@@ -591,7 +592,7 @@
       }).filter(object => object.distance > .19 && object.distance < 19)
         .sort((a, b) => b.distance - a.distance);
       for (const object of objects) {
-        const xray=object.hp>0&&!object.ally&&state.meta.gear.includes("eye");
+        const xray=(object.hp>0||object.debris==="enemy")&&!object.ally&&state.meta.gear.includes("eye");
         if (!xray&&darkness && object.distance > 1.7 && object.sprite !== "torch") continue;
         let [wide, tall] = sizes[object.sprite];
         if(object.sprite==="key"){wide=.38;tall=.29;}
@@ -619,6 +620,10 @@
         const spriteHeight = scale * tall / object.distance;
         const left = screenX - spriteWidth / 2;
         const top = Math.floor(horizon + scale * .5 / object.distance - spriteHeight);
+        if (object.debris && motion.throwing) {
+          this.drawFragments(object, sprite, left, top, spriteWidth, spriteHeight, motion.throwing.blast);
+          continue;
+        }
         if(object.hp&&this.depth[Math.round(screenX)]>object.distance){
           ctx.fillStyle="#09051087";ctx.beginPath();
           ctx.ellipse(screenX+Math.sin(now/340)*spriteWidth*.12,top+spriteHeight*.96,spriteWidth*.52,spriteHeight*.08,0,0,Math.PI*2);ctx.fill();
@@ -689,19 +694,62 @@
       }
     }
 
-    drawThrow({ progress, range }, width, height, horizon, scale) {
+    drawFragments(object, sprite, left, top, width, height, t) {
+      const ctx = this.ctx;
+      const wood = object.debris === "wood";
+      // The posts and lintel stay in place as the open gate. Only the door
+      // leaf flies apart, in long pieces along its grain.
+      const cols = 6, rows = wood ? 2 : 6;
+      const sw = sprite.width / cols * (wood ? .75 : 1);
+      const sh = sprite.height / rows * (wood ? .875 : 1);
+      const unit = Math.min(175, 175 / object.distance);
+      const seed = object.x * 31 + object.y * 17;
+      const floor = top + height;
+      if (left > this.canvas.width || left + width < 0) return;
+      for (let i = 0; i < cols * rows; i++) {
+        const sx = (wood ? sprite.width / 8 : 0) + (i % cols) * sw;
+        const sy = (wood ? sprite.height / 8 : 0) + Math.floor(i / cols) * sh;
+        const u = (sx + sw / 2) / sprite.width;
+        const v = (sy + sh / 2) / sprite.height;
+        const origin = left + u * width;
+        if (object.distance > this.depth[Math.floor(origin)] + .02) continue;
+        const spread = (u - .5) * 2.4 + (noise(i, seed) - .5) * .75;
+        const lift = .38 + (1 - v) * .85 + noise(i, seed + 1) * .72;
+        const x = origin + spread * unit * t;
+        const y = top + v * height + unit * (2.65 * t * t - lift * t);
+        if (object.distance > this.depth[Math.floor(x)] + .02) continue;
+        const size = 1 - t * (wood ? .3 : .68);
+        const w = Math.ceil(width * sw / sprite.width * size);
+        const h = Math.ceil(height * sh / sprite.height * size);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (1 - t) * 2.6);
+        ctx.translate(Math.round(x), Math.round(Math.min(floor - h / 3, y)));
+        ctx.rotate(t * (spread * 3 + (noise(i, seed + 2) - .5) * 7));
+        ctx.drawImage(sprite, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+        if (t < .45 && (wood || i % 3 === 0)) {
+          ctx.fillStyle = wood ? "#ffcd76" : "#ff743b";
+          ctx.fillRect(-w / 2, -h / 2, 2, Math.ceil(h * (.45 - t)));
+        }
+        ctx.restore();
+      }
+    }
+
+    drawThrow({ flight, blast, range }, width, height, horizon, scale) {
       const ctx = this.ctx;
       const x = width / 2;
       const y = Math.min(height - 14, horizon + scale * .42 / range);
-      if (progress < .5) {
-        const t = progress * 2;
+      if (blast === null) {
+        const t = flight;
         const size = 58 * (1 - t) + 35 / range;
         ctx.drawImage(bombIcon, Math.floor(x + (1 - t) * 130 - size / 2),
           Math.floor(height * (1 - t) + y * t - 120 * Math.sin(t * Math.PI) - size), size, size);
         return;
       }
-      const t = progress * 2 - 1;
+      const t = Math.min(1, blast * 1.65);
       const radius = (19 + t * 88) / Math.sqrt(range);
+      ctx.globalAlpha = Math.max(0, .45 - blast * 3);
+      ctx.fillStyle = "#ffca70";
+      ctx.fillRect(0, 0, width, height);
       ctx.globalAlpha = 1 - t * t;
       for (let i = 0; i < 95; i++) {
         const angle = i * 2.4, speed = noise(i, 7);
@@ -709,6 +757,13 @@
         ctx.fillStyle = ["#ff6327", "#fff4a8", "#ffcb26", "#dd462d", "#8d7971"][i % 5];
         ctx.fillRect(Math.floor(x + Math.cos(angle) * radius * speed),
           Math.floor(y + (Math.sin(angle) - .55) * radius * speed - t * 25), size, size);
+      }
+      for (let i = 0; i < 36; i++) {
+        const speed = noise(i, 57);
+        const rise = (1 + speed) * blast * 110 / Math.sqrt(range);
+        ctx.globalAlpha = (1 - blast) * speed;
+        ctx.fillStyle = i % 2 ? "#ffe685" : "#ff7d32";
+        ctx.fillRect(Math.floor(x + Math.cos(i * 2.4) * rise), Math.floor(y - rise), 2, 3);
       }
       ctx.globalAlpha = 1;
     }
