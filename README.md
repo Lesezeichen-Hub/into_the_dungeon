@@ -1,6 +1,6 @@
 # Into the Dungeon
 
-Ein rundenbasierter 3D-Dungeon-Crawler in eigener Pixelgrafik. Erkunde fünf Dungeon-Profile, entschärfe Fallen, sammle Beute und besiege die Wächter der Gewölbe.
+Ein rundenbasierter 3D-Dungeon-Crawler in eigener Pixelgrafik. Erkunde sechs Dungeon-Profile, entschärfe Fallen, sammle Beute und besiege die Wächter der Gewölbe.
 
 ## Start im Lesezeichen-Hub
 
@@ -17,6 +17,10 @@ Im Hub **Hinzufügen → Lokales Modul** wählen, eine Gruppe auswählen und den
 | 1 bis 0, Q, R | Waffe ausrüsten |
 | H | Einen Heiltrank trinken |
 | Z | Mit dem Zombieherz einen Gegner als Wachhund binden |
+| I | Inventar, Ausrüstung und Talentbaum öffnen |
+| G | Gefolge benennen, füttern und befehligen |
+| U | Umgebung untersuchen, handeln, opfern oder warten |
+| L | Gegner mit Lärm an deine aktuelle Position locken |
 | M | Die Karte ein- oder ausblenden |
 | F | In Gelbe Vesper ein Omen einsetzen, im Lichtschacht eine Fackel entzünden |
 | B | Bombe anvisieren, mit B oder der Leertaste werfen |
@@ -25,9 +29,54 @@ Im Hub **Hinzufügen → Lokales Modul** wählen, eine Gruppe auswählen und den
 
 Die Steuerung ist auch anklickbar. Monster reagieren auf Aktionen wie Laufen, Angreifen und Heilen. Drehungen kosten keinen Zug. Auf ausgewählten Etagen versiegelt ein Boss den Durchgang.
 
+## Spielmodi und Editor
+
+Unter **Spiel einrichten** wählst du den Modus. Optional löst die Weltuntergangsuhr alle 35 Züge eine von sieben zufälligen Plagen aus. Nach der siebten Plage kostet jeder weitere Schlag 10 LP. Unter **Wahn** siehst du die bisherigen Plagen und die verbleibenden Züge.
+
+| Modus | Spielregeln |
+| --- | --- |
+| Expedition | Das gewählte Profil bis zum Relikt durchspielen. |
+| Endloser Abstieg | Die Etagenfolge wird wiederholt. Jeder Abstieg erzeugt eine neue Karte, die Gegner gewinnen LP und Schaden. |
+| Permadeath | Du beginnst mit einer frischen Figur. Nur der automatische Spielstand ist verfügbar. Der Tod beendet diese Expedition. Der Friedhof im Inventar merkt sich die Gefallenen aller Modi lokal. |
+| Arena | Sieben Wellen auf einem offenen Feld. Die dritte, fünfte und siebte Welle bringen Bosse. Zwischen Wellen erhältst du Heilung und einen Trank. |
+| Tagesdungeon | Das UTC-Datum dient als Seed. Die Karte ist für alle mit derselben Konfiguration gleich. Das erste Profil wird automatisch gewählt. |
+| Gottmodus | Alle Waffen, beliebig viele Vorräte und alle Gegenstände zum Ausprobieren. Du bist unverwundbar. |
+| Eigene Karte | Eine selbst gebaute Etage im Stil des gewählten Profils. |
+
+Im **Dungeon-Editor** wählst du ein Werkzeug und klickst auf ein Feld des 15 × 15 großen Rasters. Mit Boden entfernst du den Inhalt. Der Rand bleibt geschlossen. Es muss genau einen Start und einen erreichbaren Abstieg geben. Auch die Bosse müssen erreichbar sein. **Speichern & auswählen** übernimmt die Karte in die lokale Bibliothek. Mit **Exportieren** und **Importieren** teilst du einzelne Karten als JSON. Komplette Spielstände enthalten die gespielte Karte.
+
+## Gegenstände und Talente
+
+Der Händler mit der goldenen Waage steht in der Nähe des Starts. Gehe auf sein Feld oder blicke vom Nachbarfeld zu ihm und drücke **E**. Unter **Inventar → Handel** kannst du Preise auch aus der Ferne ansehen. Ausrüsten ist kostenlos. Pro Platz passt ein Teil. Zwei Teile des Grabsets geben 1 zusätzliche Rüstung, alle vier heilen bei Siegen 2 LP.
+
+Stärke erhöht den Schaden, Geschick die Ausweichchance, Wille dämpft den Wahn und Glück verbessert Beute. Bei einem Stufenaufstieg erhältst du bis zum vollständigen Ausbau einen Talentpunkt. **Inventar → Talente** bietet je zwei aufeinander aufbauende Fähigkeiten für Kraft, List und Geist. Ein Charakterexport enthält Grundwerte und Talente. Tascheninhalt und angelegte Ausrüstung gehören zur Expedition.
+
+| Relikt | Einsatz |
+| --- | --- |
+| Auge des Gehängten | Angelegt siehst du Feinde durch Wände und auf der Karte. Alle acht Züge verlierst du 1 LP. |
+| Fleischwürfel | Würfelt die vier Grundwerte zwischen 1 und 6 neu aus. |
+| Krone der Maden | Beschwört einen Madenschwarm ins Gefolge. |
+| Mutterleib des Bösen | Nach vier weiteren Zügen schlüpft eine zufällige Kreatur. |
+| Spiegel des Verräters | Ruft einen Doppelgänger, der sich gegen dich wenden kann. |
+| Gottes letzter Finger | Öffnet die Innenwand direkt vor dir. |
+| Schwarzer Zahn | Anlegen und über **Umgebung → Verschlingen** eine Leiche für 10 LP und Wahn fressen. |
+| Das achte Siegel | Erzeugt die aktuelle Zufallsebene neu. Eigene Karten bleiben geschützt. |
+
+## Lebendige Gewölbe
+
+Schlüssel öffnen Türen. Du kannst sie auch aufbrechen oder sprengen. Stelle dich vor eine offene Tür und wähle **Umgebung → Verrammeln**, um Bretter zu verbrauchen. **E** baut die Barrikade ab. Bomben öffnen Innenwände direkt vor dir oder hinter dem Aufschlagfeld. Die Totenglocke kann Gegner in Stacheln stoßen. Öl und Giftgas explodieren bei Feuer, Wasser leitet den Donnerwirbel weiter. Halte Abstand.
+
+Durchsuche Leichen und Knochen, untersuche verdächtige Wände oder opfere am Altar 5 LP. Verborgene Treppen führen in eine Zwischenebene. Ihr Ausgang bringt dich zum Ausgangspunkt zurück. Manche Truhen beißen. Räume können einstürzen und Wände ihre Position ändern. Der Weg zum Abstieg bleibt erhalten.
+
+**Umgebung → Bestiarium** zeigt die Fähigkeiten der neuen Gegner. Jeder zehnte Sieg lockt ein Tausendmaul an. Bei 80 Gold und jedem weiteren erreichten Vielfachen erscheint ein Sammler. Jedes fünfte Urteil der Hand Gottes ruft einen Falschen Gott. Die Hand bleibt unbegrenzt nutzbar.
+
+Der Wahn steigt mit der Zeit, durch gegnerische Treffer und verfluchte Gegenstände. Ab 20 hörst du Flüstern, ab 40 erscheinen Trugbilder, ab 60 falsche Kartenfelder und Türen. Ab 80 bluten die Wände. Traumsalz senkt den Wahn um 30.
+
 ## Spielton
 
 Der Ton startet bei der ersten Spielaktion. Oben kannst du ihn stummschalten oder die Lautstärke einstellen. Der Browser merkt sich beides für diese Modul-URL. Die Geräusche entstehen offline im Browser. Jede Waffe klingt anders. Im Lichtschacht hörst du Tropfen, in der Gelben Vesper ferne Glocken. Beim Wechsel in einen anderen Tab pausiert der Ton.
+
+Die Musik wechselt bei Gefahr den Rhythmus. Angriffe erklingen aus der Richtung des Gegners. Bei hohem Wahn verstimmt sich die Musik. Für geflüsterte Worte nutzt das Spiel eine lokal verfügbare deutsche Systemstimme. Ohne diese Stimme bleibt das synthetische Flüstern.
 
 ## Waffen und Relikte
 
@@ -58,7 +107,9 @@ Schau einen Gegner an und drücke **Z** oder tippe auf **Zombieherz**. Das Herz 
 
 Dein Wachhund steht mit vollen Lebenspunkten auf. Er folgt dir auch über Treppen, greift Feinde in deiner Nähe an und fängt die Schläge direkt benachbarter Gegner ab. Sein Biss verursacht zwei Punkte mehr als sein früherer Angriff. Du bekommst Gold und Erfahrung für seine Siege. Deine Waffen und Bomben schaden ihm nicht.
 
-Das schwebende Herz und der grüne Punkt auf der Karte markieren deinen Wachhund. Seine Lebenspunkte siehst du oben im Bild. Er bleibt im Spielstand gespeichert. Erst wenn er fällt, kannst du einen neuen Gegner binden.
+Das schwebende Herz und der grüne Punkt auf der Karte markieren deinen Wachhund. Seine Lebenspunkte siehst du oben im Bild. Er bleibt im Spielstand gespeichert. Mit der seltenen doppelten Leine kannst du zwei Wesen gleichzeitig führen.
+
+Unter **Gefolge** wählst du für jedes Wesen Folgen, Bewachen, Angreifen oder Erkunden. Bewachen hält die Position, Erkunden deckt Kartenfelder auf. Füttere es mit einer Leiche unter oder vor dir. Das heilt und erhöht seinen Rang bis 5. Ab Rang 1 stehen Reißzähne oder Blutsauger zur Wahl. Skelettwachen betäuben, Grabkriecher spucken Säure und Eisenwachen halten mehr Treffer aus.
 
 ## Bomben
 
@@ -78,6 +129,18 @@ Besiegte Gegner, geöffnete Truhen, entschärfte Fallen und der Abschluss einer 
 
 Der Browser speichert nach jeder Aktion automatisch für diese Modul-URL. Das Starten oder Laden einer Expedition ersetzt diesen automatischen Stand. Alte Expeditionen aus Version 1.0 werden mit der Figur Runa auf Stufe 1 fortgesetzt.
 
+## Wechselnde Räume und Gänge
+
+Auf derselben Zufallsebene wechseln sich niedrige Stein-, Sporen- und Rankengänge mit Steinhallen, Pilzgewölben, Wurzelhallen und Wildwuchsdomen ab. Die Raumhöhe ist bereits durch einen Durchgang erkennbar. Unter dem Spieltitel steht der aktuelle Bereich. Auf der Karte markieren Braun, Türkis, Grün und Violett die verschiedenen Wandarten.
+
+Der Seed bestimmt die Abfolge. Die Raumaufteilung bleibt beim Zurückgehen, nach Wanddurchbrüchen und im Spielstand erhalten. Arena und eigene Karten behalten zunächst ihren einheitlichen Stil. Für eigene Karten kannst du im Editor **Raumhöhen und Bewuchs abwechseln** einschalten. Die Einstellung wird mit der Karte exportiert.
+
+## Wurzeldom
+
+Über **Spiel einrichten → Dungeon-Profil → Wurzeldom** betrittst du die Sporenbasilika. Leuchtende Pilzkolonien wachsen an Steinpfeilern und Sporen treiben zwischen den Bögen. Auf der zweiten Etage überwuchern Baumstämme und Ranken die Halle. Im fünf Stockwerke hohen Herz des Urwalds bewacht der Borkenkönig den Herzsamen.
+
+Im **Dungeon-Editor** wählst du Deckenhöhe und Wandbewuchs unabhängig voneinander. Die Auswahl wird beim Speichern und im Kartenexport mitgeführt. Alte Karten verwenden die Werte des gewählten Profils.
+
 ## Zwei weitere Welten
 
 Die beiden Weltenschaltflächen unter der Ausrüstung öffnen die Einrichtung für jeweils drei Etagen. Die Pixelgrafiken und Abenteuer wurden für dieses Spiel entwickelt.
@@ -87,18 +150,26 @@ Die beiden Weltenschaltflächen unter der Ausrüstung öffnen die Einrichtung f�
 
 ## Eigene Dungeon-Profile
 
-In [config.js](config.js) stehen fünf Profile. Weitere Profile können unter `profiles` ergänzt werden. Jedes Profil erhält einen Namen, eine Beschreibung, Startwerte und ein Array von Etagen. `defaultProfile` wählt das Profil für den ersten Start.
+In [config.js](config.js) stehen sechs Profile. Weitere Profile können unter `profiles` ergänzt werden. Jedes Profil erhält einen Namen, eine Beschreibung, Startwerte und ein Array von Etagen. `defaultProfile` wählt das Profil für den ersten Start.
 
 | Einstellung | Bedeutung |
 | --- | --- |
 | `health`, `potions`, `heal`, `rest` | Maximale Lebenspunkte, Starttränke, Heilung pro Trank und Heilung bei einem Etagenwechsel |
 | `floors` | 1 bis 20 Etagen in ihrer Spielreihenfolge |
 | `width`, `height` | Kartenmaße von 11 bis 51 Feldern, gerade Werte werden auf die nächste ungerade Zahl gesetzt |
+| `hall` | Bei `true` beginnt eine Zufallskarte in einem Mittelschiff mit massiven Pfeilern, Querbögen und Seitengängen. |
+| `variety` | Standardmäßig wechseln die Räume ihren Stil. Mit `false` gelten `ceiling` und `growth` auf der ganzen Etage, sonst nur im Eingangsbereich. |
+| `ceiling` | Raumhöhe von 1 bis 5. Ohne Angabe sind Hallen und Eisenetagen 3 Einheiten hoch, Moosetagen 2 und übrige Etagen 1. |
+| `growth` | `fungi` für Leuchtpilze, `roots` für Baumstämme und Ranken, `wild` für beides, `none` für kahle Wände. Moosetagen verwenden standardmäßig `wild`. |
 | `rooms`, `loops` | Versuche für zusätzliche Räume und gewünschte Querverbindungen |
 | `monsters`, `treasures`, `traps`, `torches` | Anzahl der Objekte, soweit passende Felder frei sind |
-| `enemies` | Monsterauswahl: `rat`, `skeleton`, `slime`, `sentinel`. Wiederholungen erhöhen die Ziehungswahrscheinlichkeit. |
+| `enemies` | Auswahl aus `rat`, `skeleton`, `slime`, `sentinel`, `confessor`, `faceless`, `eater`, `thief`, `jaws`, `digger`, `mimic`, `cathedral` und `god`. In zufälligen Gewölben kann jeder dritte Platz durch ein besonderes Monster ersetzt werden. |
 | `weapon` | Garantierte Waffe in der Starttruhe. Für neue Funde `axe` oder `spear` verwenden. |
 | `theme` | `ember`, `moss` und `iron` ändern die Farbpalette. `gallows` aktiviert zusätzlich den Fluch, `ink` den Fackelverbrauch. |
 | `boss` | Bei `true` sperrt der Boss der jeweiligen Welt den Durchgang. |
 
 Ein Seed und ein Profil erzeugen dieselben Karten und Startverteilungen. Lässt man das Seed-Feld leer, wählt das Spiel einen zufälligen Seed. Änderungen an einem Profil werden beim Neuladen eingelesen und starten für dieses Profil einen neuen Spielstand.
+
+## Tests
+
+Mit Node.js im Modulordner `node --test tests/chronicle.test.cjs` ausführen. Die Tests benötigen keine zusätzlichen Pakete.

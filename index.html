@@ -6,11 +6,17 @@
   <meta name="theme-color" content="#111313">
   <title>Into the Dungeon</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="codex.css">
   <script defer src="config.js"></script>
   <script defer src="dungeon.js"></script>
+  <script defer src="chronicle.js"></script>
+  <script defer src="visions.js"></script>
+  <script defer src="expedition.js"></script>
+  <script defer src="codex.js"></script>
   <script defer src="combat.js"></script>
   <script defer src="weapon-art.js"></script>
   <script defer src="realms.js"></script>
+  <script defer src="grove.js"></script>
   <script defer src="renderer.js"></script>
   <script defer src="characters.js"></script>
   <script defer src="audio.js"></script>
@@ -66,6 +72,12 @@
               <b id="bombs"></b> <span id="bomb-action">Bomben</span> <kbd>B</kbd>
             </button>
             <button type="button" class="stat potion" data-action="heal" title="Heiltrank trinken (H)"><span aria-hidden="true">✚</span> <b id="potions">2</b> <span>Tränke</span> <kbd>H</kbd></button>
+          </div>
+          <div class="fieldbar">
+            <button type="button" class="quiet" id="pack">Inventar <kbd>I</kbd></button>
+            <button type="button" class="quiet" id="crew">Gefolge <kbd>G</kbd></button>
+            <button type="button" class="quiet" id="field">Umgebung <kbd>U</kbd></button>
+            <button type="button" class="quiet" id="mind"></button>
           </div>
           <div class="aim-controls" id="aim-controls" hidden>
             <button class="quiet" data-action="back" type="button">↓ Näher</button>
@@ -129,6 +141,10 @@
         <p id="perk"></p>
       </div>
       <label for="profile">Dungeon-Profil</label><select id="profile"></select>
+      <label for="mode">Spielmodus</label><select id="mode"></select>
+      <p id="mode-detail"></p>
+      <button type="button" class="quiet" id="build-map">Dungeon-Editor öffnen</button>
+      <label class="check"><input type="checkbox" id="clock"> Weltuntergang in sieben Plagen</label>
       <canvas id="preview" width="360" height="72" aria-hidden="true"></canvas>
       <p id="profile-description"></p>
       <label for="seed">Seed <span>(optional)</span></label>
@@ -137,6 +153,34 @@
       <p id="replace-warning" hidden>Der automatische Spielstand wird ersetzt. Manuelle Spielstände bleiben verfügbar.</p>
       <button class="primary" type="submit">Expedition beginnen</button>
     </form>
+  </dialog>
+  <dialog id="book" aria-labelledby="book-title">
+    <div class="panel-head"><h2 id="book-title">Expedition</h2><button class="quiet" type="button" id="close-book">Schließen</button></div>
+    <nav id="chapters"></nav>
+    <section id="pages"></section>
+    <p id="notice" role="status"></p>
+  </dialog>
+  <dialog id="editor" aria-label="Dungeon-Editor">
+    <div class="panel-head"><h2>Dungeon-Editor</h2><button class="quiet" id="close-editor">Zurück</button></div>
+    <div class="map-shelf">
+      <label>Lokale Karten<select id="map-list"></select></label>
+      <label>Kartenname<input id="map-name" maxlength="40" value="Mein Gewölbe"></label>
+      <label>Deckenhöhe<select id="map-height">
+        <option value="">Wie im Profil</option><option value="1">1 · Niedrig</option>
+        <option value="2">2 · Gewölbe</option><option value="3">3 · Saal</option>
+        <option value="4">4 · Hohe Halle</option><option value="5">5 · Kathedrale</option>
+      </select></label>
+      <label>Wandbewuchs<select id="map-growth">
+        <option value="">Wie im Profil</option><option value="none">Kein Bewuchs</option>
+        <option value="fungi">Leuchtpilze</option><option value="roots">Wurzeln und Ranken</option>
+        <option value="wild">Beides</option>
+      </select></label>
+    </div>
+    <label class="variety"><input type="checkbox" id="map-variety"> Raumhöhen und Bewuchs abwechseln</label>
+    <label for="brush">Werkzeug</label><select id="brush"></select>
+    <div id="board"></div>
+    <div id="editor-actions"></div><input hidden type="file" id="map-file" accept=".json">
+    <p id="editor-note" role="status"></p>
   </dialog>
   <dialog id="archive" aria-labelledby="archive-title">
     <div class="panel-head"><h2 id="archive-title"></h2><button class="quiet" id="close-archive" type="button" aria-label="Schließen">×</button></div>

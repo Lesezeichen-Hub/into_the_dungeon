@@ -58,6 +58,10 @@
             enemies: enemies.length ? enemies : ["rat", "skeleton"],
             weapon: Object.hasOwn(weapons, floor.weapon) ? floor.weapon : null,
             boss: floor.boss === true,
+            ...(floor.hall === true ? { hall:true } : {}),
+            ...(floor.variety === false ? { variety:false } : {}),
+            ...(Number.isFinite(floor.ceiling) ? { ceiling:clampInt(floor.ceiling, 1, 1, 5) } : {}),
+            ...(["none","fungi","roots","wild"].includes(floor.growth) ? { growth:floor.growth } : {}),
           };
         }),
       };
@@ -132,6 +136,100 @@
     }
   }
 
+  // IDs are part of saved levels. Zero also covers newly blasted passages.
+  const sections = [
+    { name:"Steingang", height:1, style:"none", color:"#554e43" },
+    null, // The entrance keeps the profile's characteristic appearance.
+    { name:"Sporengang", height:1, style:"fungi", color:"#355b60" },
+    { name:"Rankengang", height:1, style:"roots", color:"#43583e" },
+    { name:"Steinhalle", height:4, style:"none", color:"#7c6f5b" },
+    { name:"Pilzgewölbe", height:2, style:"fungi", color:"#397d83" },
+    { name:"Wurzelhalle", height:3, style:"roots", color:"#61784e" },
+    { name:"Wildwuchsdom", height:5, style:"wild", color:"#665679" },
+  ];
+
+  function entrance(floor) {
+    const height=floor.ceiling??(floor.hall||floor.theme==="iron"?3:floor.theme==="moss"?2:1);
+    const style=floor.growth??(floor.theme==="moss"?"wild":"none");
+    return {height,style,name:floor.hall?"Säulenschiff":"Vorhalle",color:"#5d5547"};
+  }
+
+  function divideLevel(level, floor, seed) {
+    if(floor.variety===false)return;
+    const {grid,start}=level;
+    const plan=grid.map(row=>row.map(tile=>tile===0 ? -1 : 0));
+    const free=(x,y)=>plan[y]?.[x]===-1;
+    const random=randomFor("rooms:"+seed);
+    const door=entrance(floor);
+    function cycle(ids) {
+      for(let i=ids.length-1;i>0;i--){
+        const j=Math.floor(random()*(i+1));
+        [ids[i],ids[j]]=[ids[j],ids[i]];
+      }
+      return ids;
+    }
+    const rooms=cycle([4,5,6,7]);
+    const passages=cycle([0,2,3]);
+    // Rotate styles and prefer a contrasting material at each shared edge.
+    function assign(cells, choices) {
+      const bordering=new Set();
+      for(const [x,y] of cells)for(const [dx,dy] of directions) {
+        const id=plan[y+dy][x+dx];
+        if(id===1)bordering.add(door.style);
+        else if(id>=0&&isFloor(level,x+dx,y+dy))bordering.add(sections[id].style);
+      }
+      const id=choices.find(id=>!bordering.has(sections[id].style))??choices[0];
+      choices.splice(choices.indexOf(id),1);
+      choices.push(id);
+      for(const [x,y] of cells)plan[y][x]=id;
+    }
+
+    // Reserve the entire nave, including the side aisles and overhead arches.
+    const reach=distances(level,start.x,start.y);
+    const cells=[...reach.keys()].map(id=>id.split(",").map(Number));
+    for(const [x,y] of cells) {
+      if(floor.hall ? Math.abs(x-start.x)<=4 && y<=start.y && start.y-y<=12
+        : reach.get(key(x,y))<=2)plan[y][x]=1;
+    }
+
+    // Fit the largest unobstructed rectangles first. Narrow necks remain as
+    // separate tunnels even when two large chambers share an open doorway.
+    const boxes=[];
+    for(const [x,y] of cells) {
+      if(!free(x,y))continue;
+      let width=9;
+      for(let h=1;h<=9 && width>=3;h++) {
+        let w=0;
+        while(w<width&&free(x+w,y+h-1))w++;
+        width=w;
+        if(h>=3&&w>=3)boxes.push({x,y,w,h,area:w*h});
+      }
+    }
+    for(const {x,y,w,h} of boxes.sort((a,b)=>b.area-a.area)) {
+      if(!free(x,y))continue;
+      const room=[];
+      for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)if(free(i,j))room.push([i,j]);
+      if(room.length===w*h)assign(room,rooms);
+    }
+    // Coherent stretches of corridor rather than new textures at every step.
+    for(const [x,y] of cells) {
+      if(!free(x,y))continue;
+      const passage=[[x,y]];
+      plan[y][x]=-2;
+      const limit=6+Math.floor(random()*5);
+      for(let i=0;i<passage.length&&passage.length<limit;i++) {
+        const [cx,cy]=passage[i];
+        for(const [dx,dy] of directions) {
+          if(!free(cx+dx,cy+dy))continue;
+          plan[cy+dy][cx+dx]=-2;
+          passage.push([cx+dx,cy+dy]);
+        }
+      }
+      assign(passage,passages);
+    }
+    level.sections=plan.map(row=>row.map(id=>Math.max(0,id)));
+  }
+
   function generate(floor, seed, depth, layout = 2) {
     const random = randomFor(JSON.stringify([seed, depth]));
     const integer = max => Math.floor(random() * max);
@@ -144,7 +242,7 @@
     }
     const { width, height } = floor;
     const grid = Array.from({ length: height }, () => Array(width).fill(1));
-    const start = { x: 3, y: height - 2 };
+    const start = { x: floor.hall ? Math.floor(width / 4) * 2 + 1 : 3, y: height - 2 };
     const level = { grid, start, exit: null, enemies: [], items: [], traps: [], torches: [], seen: {}, theme: floor.theme };
     const stack = [[start.x, start.y]];
     grid[start.y][start.x] = 0;
@@ -180,6 +278,15 @@
     if (layout === 2 && ["gallows", "ink"].includes(floor.theme)) {
       carveSanctuary(grid, start, floor.theme);
       level.layout = layout;
+    }
+    if (floor.hall) {
+      // The nave is flanked by side aisles. Each pier sits inside a ring of open floor.
+      const end = Math.min(12, start.y - 1);
+      for (let d=0; d<=end; d++) {
+        for (let x=Math.max(1,start.x-4); x<=Math.min(width-2,start.x+4); x++) {
+          grid[start.y-d][x] = Number(Math.abs(x-start.x)===2 && d%4===3 && d<end);
+        }
+      }
     }
     const reachable = [...distances(level, start.x, start.y)].map(([id, distance]) => {
       const [x, y] = id.split(",").map(Number);
@@ -225,7 +332,7 @@
       level.traps.push({ ...point, damage: 4 + Math.min(depth, 5), active: true });
     }
     for (let count = 0; count < Math.min(floor.torches, 2); count++) {
-      level.torches.push({ x: count ? 4 : 2, y: start.y - (count ? 3 : 2), offset: count ? 0.18 : -0.18 });
+      level.torches.push({ x: start.x + (count ? 1 : -1), y: start.y - (count ? 3 : 2), offset: count ? 0.18 : -0.18 });
     }
     const torchPaths = shuffle(free.filter(tile => tile.distance >= 4
       && !level.torches.some(torch => at(torch, tile.x, tile.y))
@@ -233,8 +340,10 @@
     for (const point of torchPaths.slice(0, Math.max(0, floor.torches - 2))) {
       level.torches.push({ x: point.x, y: point.y, offset: 0 });
     }
+    divideLevel(level,floor,JSON.stringify([seed,depth]));
     return level;
   }
 
-  window.Dungeon = { directions, weapons, relics, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key };
+  window.Dungeon = { directions, weapons, relics, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key, randomFor,
+    sections, entrance, divideLevel };
 })();

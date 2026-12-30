@@ -1,44 +1,50 @@
 (() => {
   "use strict";
   const { directions, weapons, bestiary, isFloor, distances, key, at } = window.Dungeon;
+  const clear=(l,x,y)=>isFloor(l,x,y)&&!l.props?.some(t=>at(t,x,y)&&["door","barricade"].includes(t.type));
 
   function zombieTarget({ level, player }) {
     const [dx, dy] = directions[player.dir];
     const range = level.theme === "ink" && !player.light ? 1 : 4;
     for (let step = 1; step <= range; step++) {
       const x = player.x + dx * step, y = player.y + dy * step;
-      if (!isFloor(level, x, y)) break;
+      if (!clear(level, x, y)) break;
       const enemy = level.enemies.find(e => e.hp > 0 && at(e, x, y));
       if (enemy) return enemy;
     }
   }
 
-  function guardTurn({ level, player }, nearby, bite) {
-    const guard = player.guard;
+  function guardTurn({ level, player }, nearby, bite, guard=player.guard) {
     if (!guard) return;
     const enemies = level.enemies.filter(e => e.hp > 0);
-    const fromGuard = distances(level, guard.x, guard.y, 6);
+    const fromGuard = distances(level, guard.x, guard.y, 9);
     const range = e => fromGuard.get(key(e.x, e.y)) ?? Infinity;
-    const target = enemies.filter(e => range(e) === 1 || nearby.get(key(e.x, e.y)) <= 3)
+    const target = enemies.filter(e => range(e) === 1 || nearby.get(key(e.x, e.y)) <= (guard.order==="hunt"?6:3))
       .sort((a, b) => range(a) - range(b))[0];
-    if (target && range(target) === 1) {
+    if (target && (range(target) === 1 || (guard.kind==="slime" && range(target)===2))) {
       bite(target, bestiary[guard.kind].damage + 2);
       return;
     }
+    if (guard.order==="stay") return;
     // Sharing the hero's tile lets the guard pass through single-file corridors.
     const steps = directions.map(([dx, dy]) => [guard.x + dx, guard.y + dy])
-      .filter(([x, y]) => isFloor(level, x, y) && !enemies.some(e => at(e, x, y)));
+      .filter(([x, y]) => clear(level, x, y) && !enemies.some(e => at(e, x, y)));
     const closer = paths => steps.find(([x, y]) =>
       paths.get(key(x, y)) === paths.get(key(guard.x, guard.y)) - 1);
     const home = fromGuard.get(key(player.x, player.y));
     let step;
-    if (target && home <= 3 && range(target) <= 6) {
-      step = closer(distances(level, target.x, target.y, 6));
+    if (guard.order==="scout" && home<=5) {
+      const unseen=Array.from(fromGuard.keys()).find(id=>!level.seen[id] && nearby.has(id));
+      if(unseen)step=closer(distances(level,...unseen.split(",").map(Number),9));
+    }
+    if (!step && target && home <= (guard.order==="hunt"?6:3) && range(target) <= 9) {
+      step = closer(distances(level, target.x, target.y, 9));
     }
     if (!step && home !== 0 && home !== 1) {
       step = closer(home <= 5 ? nearby : distances(level, player.x, player.y));
     }
     if (step) [guard.x, guard.y] = step;
+    if(guard.order==="scout")for(const id of distances(level,guard.x,guard.y,2).keys())level.seen[id]=true;
   }
 
   // Only count uninterrupted floor shared with the caster. A broad winding
@@ -97,7 +103,7 @@
     const targets = [];
     for (let step = 1; step <= weapon.range; step++) {
       const x = player.x + dx * step, y = player.y + dy * step;
-      if (!isFloor(level, x, y)) break;
+      if (!clear(level, x, y)) break;
       const center = living.find(enemy => at(enemy, x, y));
       if (center) targets.push(center);
       if (kind === "maw" && step > 1) {
@@ -134,7 +140,7 @@
       if (enemy.hp <= 0) continue;
       const x = enemy.x + Math.sign(enemy.x - player.x);
       const y = enemy.y + Math.sign(enemy.y - player.y);
-      if (isFloor(level, x, y) && !(player.guard && at(player.guard, x, y))
+      if (clear(level, x, y) && !(player.guard && at(player.guard, x, y))
         && !level.enemies.some(e => e.hp > 0 && at(e, x, y))) {
         Object.assign(enemy, { x, y });
       }
@@ -177,5 +183,5 @@
     return effect;
   }
 
-  window.Combat = { targeting, attack, zombieTarget, guardTurn };
+  window.Combat = { targeting, attack, zombieTarget, guardTurn, roomArea };
 })();

@@ -1,0 +1,250 @@
+(() => {
+  "use strict";
+  const { bestiary, distances, isFloor, key, at, randomFor } = Dungeon;
+  const beasts = {
+    confessor: ["Beichtvater", 14, 3, 10, "Stiehlt bei Treffern 5 EP."],
+    cathedral: ["Fleischkathedrale", 36, 5, 42, "Der Boden im ganzen Raum pulsiert alle drei Züge."],
+    faceless: ["Namenloser", 16, 5, 11, "Erstarrt unter deinem Blick."],
+    eater: ["Kerzenfresser", 12, 3, 9, "Löscht Fackeln im Umkreis."],
+    thief: ["Sammler", 11, 2, 14, "Stiehlt Ausrüstung oder Gold und flieht."],
+    jaws: ["Tausendmaul", 20, 4, 17, "Frisst andere Monster und wächst."],
+    digger: ["Totengräber", 17, 3, 16, "Weckt Leichen wieder auf."],
+    god: ["Falscher Gott", 40, 6, 55, "Wechselt zwischen Bluttribut und Heilungsverbot."],
+    mimic: ["Truhenmaul", 15, 4, 21, "Lauert in Schatztruhen."],
+    twin: ["Spiegelbruder", 19, 5, 8, "Ein Abbild mit eigenem Willen."],
+    swarm: ["Madenschwarm", 9, 4, 3, "Frisst sich durch Fleisch und Knochen."],
+  };
+  for (const [id, [name,hp,damage,gold,detail]] of Object.entries(beasts)) {
+    bestiary[id] = { name, hp, damage, gold, detail };
+  }
+  const boss = kind => ["boss","cathedral","god"].includes(kind);
+  const modes = {
+    normal: ["Expedition", "Erkunde die Etagen und berge das Relikt."],
+    endless: ["Endloser Abstieg", "Die Etagen wiederholen sich mit immer stärkeren Gegnern."],
+    iron: ["Permadeath", "Frischer Held, ein Leben. Nur die automatische Fortsetzung ist möglich. Beim Tod bleibt ein Grab."],
+    arena: ["Arena", "Überlebe sieben Wellen. Besiege in Welle 3, 5 und 7 einen Boss."],
+    daily: ["Tagesdungeon", "Gleicher UTC-Tag, gleiches Profil, gleicher Seed für alle."],
+    divine: ["Gottmodus", "Unverwundbar. Alle Waffen, Gegenstände und unbegrenzte Vorräte."],
+    editor: ["Eigene Karte", "Spiele eine gespeicherte oder importierte Karte im Stil des Profils."],
+  };
+  const features = {
+    altar:"Opferaltar", trader:"Händler", bones:"Gebeine", corpse:"Leiche", blood:"Blutspur",
+    key:"Eisenschlüssel", door:"Verschlossene Tür", gate:"Offene Tür", barricade:"Barrikade",
+    oil:"Ölfass", gas:"Giftgas", water:"Wasser", rift:"Verborgene Treppe", secret:"Geheimwand",
+    shift:"Wanderwand", rubble:"Brüchige Decke", fire:"Feuer", phantom:"Flüstertür",
+  };
+  const items = {
+    eye:["Auge des Gehängten","Zeigt Feinde durch Stein. Kostet alle 8 Züge 1 LP.",20,"charm"],
+    dice:["Fleischwürfel","Würfelt alle vier Grundwerte neu.",14],
+    crown:["Krone der Maden","Ruft einen hungrigen Schwarm als Begleiter.",28],
+    womb:["Mutterleib des Bösen","Nach 4 Zügen schlüpft ein zufälliges Wesen.",10],
+    mirror:["Spiegel des Verräters","Ruft ein kämpfendes Abbild. Es kann dich verraten.",25],
+    finger:["Gottes letzter Finger","Öffnet die Wand vor dir.",16],
+    tooth:["Schwarzer Zahn","Iss eine Leiche unter oder vor dir für 10 LP und 8 Wahn.",16,"charm"],
+    seal:["Das achte Siegel","Erschafft diese Ebene neu. Alle Feinde kehren zurück.",32],
+    mail:["Grabpanzer","Rüstung · −2 Schaden pro Treffer.",34,"armor"],
+    helm:["Grabhelm","Helm · −1 Schaden pro Treffer.",20,"helm"],
+    ring:["Grabring","Ring · +2 Stärke.",24,"ring"],
+    medallion:["Grabamulett","Amulett · +2 Wille.",22,"charm"],
+    skin:["Bluthaut","Rüstung · +2 Stärke.",22,"armor"],
+    mask:["Seuchenschnabel","Helm · schützt vor Gift.",15,"helm"],
+    luck:["Messingreif","Ring · +3 Glück.",18,"ring"],
+    leash:["Doppelte Leine","Selten · erlaubt einen zweiten Untoten.",75,"charm"],
+    bomb:["Bombe","Sprengt Wände und Feinde.",9],
+    potion:["Heiltrank","Heilt Wunden.",8],
+    heart:["Zombieherz","Bindet einen Feind.",15],
+    key:["Eisenschlüssel","Öffnet eine Tür.",6],
+    wood:["Bretter","Verrammeln eine offene Tür.",4],
+    salt:["Traumsalz","Senkt deinen Wahn um 30.",10],
+  };
+  const talents = [
+    ["Kraft","Wucht","+2 Nahkampfschaden"],["Kraft","Henker","+3 gegen verwundete Gegner"],
+    ["List","Federtritt","−2 Fallenschaden"],["List","Scharfschütze","+3 Fernkampfschaden"],
+    ["Geist","Ruhe","Halbiert Wahnzuwachs"],["Geist","Rudelführer","+3 Schaden für alle Begleiter"],
+  ];
+  const orders = { follow:"Folgen", stay:"Bewachen", hunt:"Angreifen", scout:"Erkunden" };
+  const plagues = ["Blutregen","Grabschrei","Finsternis","Hungersnot","Erdbeben","Die Jagd","Letztes Gericht"];
+  const freshBuild = () => ({ attrs:[1,1,1,1], skills:[] });
+  function newMeta(mode, clock, seed, map) {
+    return { mode, clock, map, madness:0, curses:[], kills:0, hands:0, theft:0, wave:1, rolls:0,
+      seal:0, egg:0, bag:mode === "divine" ? Object.keys(items) : ["dice","finger","wood","salt"],
+      gear:[], extra:[], lure:null, secret:false, id:Date.now().toString(36) + Math.random().toString(36).slice(2),
+      fate:Math.floor(randomFor(seed)()*2147483647) };
+  }
+  function roll(m, n) {
+    m.rolls++;
+    m.fate = (Math.imul(1664525,m.fate)+1013904223) >>> 0;
+    return Math.floor(m.fate / 4294967296 * n);
+  }
+  function values({meta:m,player:p}) {
+    const [str,dex,will,luck] = p.build.attrs;
+    const set = ["mail","helm","ring","medallion"].filter(id=>m.gear.includes(id)).length;
+    const has = id => Number(m.gear.includes(id));
+    return { str:str+2*(has("skin")+has("ring")), dex, will:will+2*has("medallion"), luck:luck+3*has("luck"),
+      armor:2*has("mail")+has("helm")+Number(set>=2), set };
+  }
+  const guards = s => [s.player.guard,...s.meta.extra].filter(Boolean);
+  const guardMax = g => bestiary[g.kind].hp + 4*(g.rank ?? 0);
+  const capacity = s => 1 + Number(s.meta.gear.includes("leash") || s.meta.mode==="divine");
+  const tiles = { "#":"Mauer", ".":"Boden", S:"Start", X:"Abstieg", C:"Truhe", T:"Falle", F:"Fackel",
+    ...features, ...Object.fromEntries(Object.entries(bestiary).map(([id,b])=>[id,b.name])) };
+  const inside = (l,x,y) => x>0 && y>0 && x<l.grid[0].length-1 && y<l.grid.length-1;
+  function custom(map, theme) {
+    if (!Array.isArray(map) || map.length!==15) throw Error("Karte muss 15 × 15 Felder haben.");
+    const l = { theme, items:[], traps:[], torches:[], enemies:[], props:[], seen:{}, grid:[] };
+    for (const [y,row] of map.entries()) {
+      if (!Array.isArray(row) || row.length!==15) throw Error("Ungültige Zeile.");
+      l.grid.push(row.map((id,x)=>{
+        if (typeof id!=="string" || !Object.hasOwn(tiles,id) || ((!x||!y||x===14||y===14)&&id!=="#")) throw Error("Ungültiges Feld oder offener Rand.");
+        const t = {x,y};
+        if (id==="S" || id==="X") {
+          const field = id==="S" ? "start":"exit";
+          if (l[field]) throw Error("Nur ein Start und ein Abstieg sind erlaubt.");
+          l[field]=t;
+        } else if (id==="C") l.items.push({...t,gold:14,potion:true,open:false,weapon:"axe"});
+        else if (id==="T") l.traps.push({...t,active:true,damage:5});
+        else if (id==="F") l.torches.push(t);
+        else if (Object.hasOwn(bestiary,id)) l.enemies.push({...t,kind:id,hp:bestiary[id].hp});
+        else if (Object.hasOwn(features,id)) l.props.push({...t,type:id});
+        return Number(id==="#" || id==="secret");
+      }));
+    }
+    if (!l.start || !l.exit) throw Error("Start und Abstieg fehlen oder sind unvollständig.");
+    const reach=distances(l,l.start.x,l.start.y);
+    if (![l.exit,...l.enemies.filter(e=>boss(e.kind))].every(t=>reach.has(key(t.x,t.y)))) throw Error("Abstieg und Bosse müssen über Boden erreichbar sein.");
+    return l;
+  }
+  function free(l,p,minimum=1) {
+    const used = new Set([p,l.exit,...l.props,...l.enemies.filter(e=>e.hp>0),...l.items,...l.traps].map(t=>key(t.x,t.y)));
+    return Array.from(distances(l,p.x,p.y),([id,d])=>{
+      const [x,y]=id.split(",").map(Number);
+      return {x,y,d};
+    }).filter(t=>t.d>=minimum&&!used.has(key(t.x,t.y)));
+  }
+  function floorFor(profile,s) {
+    const m=s.meta;
+    const floor=profile.floors[s.depth%profile.floors.length];
+    if (m?.secret) return {...floor, name:"Die Kammer unter der Haut",theme:"iron",width:13,height:13,boss:false,monsters:3,treasures:5,hall:false,ceiling:2,growth:"none"};
+    if(m?.mode==="editor"){
+      const style=m.mapStyle??{};
+      return {...floor,hall:false,ceiling:style.ceiling??floor.ceiling,growth:style.growth??floor.growth,variety:style.variety===true};
+    }
+    return floor;
+  }
+  function decorate(s,l,legacy=false) {
+    const m=s.meta;
+    l.props=[];
+    const rng=randomFor(s.seed+"|"+s.depth+"|"+m.seal+"|"+m.secret);
+    const cells=free(l,l.start,2);
+    const take=(i=Math.floor(rng()*cells.length))=>cells.splice(i,1)[0];
+    const add=(type,t)=>{ if(t)l.props.push({x:t.x,y:t.y,type}); };
+    if(m.mode==="arena"){
+      delete l.sections;
+      l.enemies=[];
+      l.traps=[];
+      for(let y=1;y<l.grid.length-1;y++) l.grid[y].fill(0,1,-1);
+      add("trader",{x:l.start.x-1,y:l.start.y});
+      return l;
+    }
+    const shop=cells.findIndex(t=>t.x===l.start.x-1&&t.y===l.start.y-2);
+    add("trader",take(Math.max(0,shop)));
+    const keyIndex=cells.findIndex(t=>t.x!==l.start.x);
+    add("key",take(Math.max(0,keyIndex)));
+    for (const type of ["altar","bones","blood","oil","water","gas","door","rubble","shift","corpse","water","blood","gate"]) add(type,take());
+    if(!m.secret) add("rift",take());
+    const walls=[];
+    for(let y=1;y<l.grid.length-1;y++) for(let x=1;x<l.grid[y].length-1;x++){
+      if(!isFloor(l,x,y) && ((isFloor(l,x-1,y)&&isFloor(l,x+1,y))||(isFloor(l,x,y-1)&&isFloor(l,x,y+1)))) walls.push({x,y});
+    }
+    add("secret",walls[Math.floor(rng()*walls.length)]);
+    if(legacy){
+      l.props=l.props.filter(t=>!at(s.player,t.x,t.y)&&!guards(s).some(g=>at(g,t.x,t.y)));
+      return l;
+    }
+    const species=["confessor","faceless","eater","thief","jaws","digger"];
+    for(let i=0;i<l.enemies.length;i++){
+      const e=l.enemies[i];
+      if(e.kind==="boss" && m.mode!=="normal") e.kind=rng()<.5?"god":"cathedral";
+      else if(!boss(e.kind) && i%3===2 && !bestiary[e.kind].detail) e.kind=species[Math.floor(rng()*species.length)];
+      e.hp=bestiary[e.kind].hp+(m.mode==="endless"?s.depth*2:0);
+    }
+    if(l.items.length>2) l.items[2+Math.floor(rng()*(l.items.length-2))].mimic=true;
+    return l;
+  }
+  function check(ok){if(!ok) throw Error("Ungültige Chronik.");}
+  const int=(v,max=Number.MAX_SAFE_INTEGER,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+  const known=(table,k)=>typeof k==="string"&&Object.hasOwn(table,k);
+  const list=(a,n,test)=>Array.isArray(a)&&a.length<=n&&a.every(test);
+  function build(raw) {
+    if(raw===undefined)return freshBuild();
+    check(list(raw.attrs,4,v=>int(v,6,1))&&raw.attrs.length===4&&list(raw.skills,6,v=>int(v,5))
+      &&new Set(raw.skills).size===raw.skills.length&&raw.skills.every(i=>i%2===0||raw.skills.includes(i-1)));
+    return {attrs:[...raw.attrs],skills:[...raw.skills]};
+  }
+  function validGuard(g,l){
+    check(g && known(bestiary,g.kind)&&!boss(g.kind)&&int(g.rank??0,5)&&int(g.hp,guardMax(g),1)
+      &&int(g.x,50)&&int(g.y,50)&&isFloor(l,g.x,g.y)&&int(g.feeds??0,100000)
+      &&(!g.order||known(orders,g.order))&&(!g.mutation||["fang","leech"].includes(g.mutation))
+      &&(g.name===undefined||typeof g.name==="string"&&g.name.length<=24));
+    return g;
+  }
+  function validLevel(l){
+    check(l && ["ember","moss","iron","gallows","ink"].includes(l.theme)
+      &&list(l.grid,51,row=>list(row,51,v=>int(v,1))&&row.length===l.grid[0].length)&&l.grid.length>=3&&l.grid[0].length>=3);
+    l.grid.forEach((row,y)=>row.forEach((v,x)=>check(v||inside(l,x,y))));
+    if(l.sections!==undefined){
+      check(Array.isArray(l.sections)&&l.sections.length===l.grid.length&&l.sections.every(row=>
+        list(row,51,id=>int(id,Dungeon.sections.length-1))&&row.length===l.grid[0].length));
+    }
+    const point=t=>t&&int(t.x,50)&&int(t.y,50)&&inside(l,t.x,t.y);
+    const tile=t=>point(t)&&isFloor(l,t.x,t.y);
+    check(tile(l.start)&&tile(l.exit)&&list(l.enemies,3000,e=>tile(e)&&known(bestiary,e.kind)&&int(e.hp,Number.MAX_SAFE_INTEGER,-100000)
+      &&int(e.frozen??0,5)&&int(e.growth??0,100000)&&int(e.stolenGold??0)&&(!e.stolen||known(items,e.stolen)))
+      &&list(l.items,300,c=>tile(c)&&int(c.gold)&&typeof c.open==="boolean"&&(!c.weapon||known(Dungeon.weapons,c.weapon)))
+      &&list(l.traps,300,t=>tile(t)&&int(t.damage,999)&&typeof t.active==="boolean")
+      &&list(l.torches,300,t=>point(t)&&Number.isFinite(t.offset??0)&&Math.abs(t.offset??0)<1)
+      &&list(l.props,10000,t=>point(t)&&known(features,t.type)&&(t.kind===undefined||known(bestiary,t.kind))&&int(t.ttl??0,100))
+      &&l.seen&&typeof l.seen==="object"&&!Array.isArray(l.seen)&&Object.keys(l.seen).every(k=>/^\d{1,2},\d{1,2}$/.test(k)));
+    return l;
+  }
+  function restore(data,hero,profile){
+    const {meta:m,player:p,level:l}=data;
+    if(p.hearts===undefined)p.hearts=1;
+    if(p.bombs===undefined)p.bombs=3;
+    delete p.charges;
+    check(known(modes,m.mode)&&int(m.madness,100)&&int(m.wave,7,1)&&typeof m.clock==="boolean"
+      &&typeof m.id==="string"&&m.id.length<=80&&typeof m.secret==="boolean"
+      &&list(m.curses,7,v=>int(v,6))&&list(m.bag,10000,id=>known(items,id))
+      &&list(m.gear,4,id=>known(items,id)&&items[id][3]&&m.bag.includes(id))
+      &&new Set(m.gear.map(id=>items[id][3])).size===m.gear.length);
+    for(const k of ["kills","hands","theft","rolls","seal","egg","fate"])check(int(m[k]));
+    if(m.mode==="editor"){
+      custom(m.map,l.theme);
+      if(m.mapStyle!==undefined){
+        const {ceiling,growth,variety}=m.mapStyle;
+        check(variety===undefined||typeof variety==="boolean");
+        check((ceiling===undefined||int(ceiling,5,1))&&
+          (growth===undefined||["none","roots","fungi","wild"].includes(growth)));
+      }
+    }
+    check(m.law===undefined||["Bluttribut","Heilverbot"].includes(m.law));
+    if(m.secret) {
+      const ret=validLevel(m.returnLevel);
+      check(int(m.home?.x,50)&&int(m.home.y,50)&&int(m.home.dir,3)&&isFloor(ret,m.home.x,m.home.y));
+      check(ret.theme===profile.floors[data.depth%profile.floors.length].theme);
+      m.home={x:m.home.x,y:m.home.y,dir:m.home.dir};
+    }
+    validLevel(l);
+    check(l.theme===floorFor(profile,data).theme&&int(p.x,50)&&int(p.y,50)&&isFloor(l,p.x,p.y));
+    for(const k of ["bombs","hearts","potions","gold"])check(int(p[k]));
+    const homeTheme=m.secret?m.returnLevel.theme:l.theme;
+    if(homeTheme==="ink"||p.light!==undefined)check(int(p.light,30)&&int(p.fuel));
+    if(homeTheme==="gallows"||p.doom!==undefined)check(int(p.doom,7)&&int(p.omens));
+    if(m.lure)check(int(m.lure.x,50)&&int(m.lure.y,50)&&int(m.lure.ttl,10));
+    if(p.guard!==undefined)validGuard(p.guard,l);
+    check(list(m.extra,1,g=>validGuard(g,l))&&(!m.extra.length||p.guard));
+    return {...data,player:{...p,...hero}};
+  }
+  window.Chronicle={modes,boss,features,items,talents,orders,plagues,newMeta,roll,values,guards,capacity,guardMax,
+    tiles,inside,custom,free,floorFor,decorate,build,restore};
+})();

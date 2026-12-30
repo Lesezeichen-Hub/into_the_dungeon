@@ -30,13 +30,13 @@
       && integer(hero.xp, 0, maxXP) && Array.isArray(hero.owned) && hero.owned.includes("sword")
       && hero.owned.every(id => typeof id === "string" && Object.hasOwn(weapons, id))
       && hero.owned.length === new Set(hero.owned).size);
-    return { name: hero.name.trim(), role: hero.role, xp: hero.xp, owned: [...new Set([...hero.owned, ...relics])] };
+    return { name: hero.name.trim(), role: hero.role, xp: hero.xp, build: Chronicle.build(hero.build), owned: [...new Set([...hero.owned, ...relics])] };
   }
   function validateRun(data, profiles, legacy = false) {
     check(typeof data?.profile === "string" && Object.hasOwn(profiles, data.profile));
     const profile = profiles[data.profile];
     const { level, player, seed, depth, turns, status, log } = data;
-    check(data.config === JSON.stringify(profile) && integer(depth, 0, profile.floors.length - 1)
+    check(data.config === JSON.stringify(profile) && integer(depth, 0, data.meta?.mode==="endless" ? Number.MAX_SAFE_INTEGER : profile.floors.length - 1)
       && typeof seed === "string" && seed.length <= 64 && integer(turns, 0, Number.MAX_SAFE_INTEGER)
       && ["playing", "dead", "won"].includes(status) && Array.isArray(log) && log.length <= 4
       && log.every(entry => typeof entry === "string" && entry.length <= 1024));
@@ -44,6 +44,11 @@
       Object.assign(player, { name: "Runa", role: "wanderer", xp: 0 });
     }
     const hero = character(player);
+    if (data.meta) {
+      check(integer(player.dir,0,3) && hero.owned.includes(player.weapon) && integer(player.health,0,profile.health+stats(hero).health)
+        && (player.health===0)===(status==="dead") && (legacy || data.meta.mode!=="iron"));
+      return Chronicle.restore(data,hero,profile);
+    }
     const original = generate(profile.floors[depth], seed, depth, level.layout ?? 1);
     const validTile = tile => Number.isInteger(tile?.x) && Number.isInteger(tile.y) && isFloor(original, tile.x, tile.y);
     check(validTile(player) && integer(player.dir, 0, 3) && hero.owned.includes(player.weapon)
@@ -97,7 +102,9 @@
       check(integer(player.doom, 0, 7) && integer(player.omens, 0, 10000));
       Object.assign(restored, { doom: player.doom, omens: player.omens });
     }
-    return { profile: data.profile, config: data.config, seed, depth, turns, status, log, level: original, player: restored };
+    const meta=Chronicle.newMeta("normal",false,seed);
+    Chronicle.decorate({meta,seed,depth,player:restored},original,true);
+    return { profile: data.profile, config: data.config, seed, depth, turns, status, log, level: original, player: restored,meta };
   }
 
   function archive({ key, profiles, current, resume, setup, update }) {
@@ -121,6 +128,7 @@
       return { format: record.format, kind: mode, name: record.name.trim(), data };
     }
     function snapshot() {
+      check(current().meta.mode!=="iron");
       const name = $("record-name").value.trim();
       const data = mode === "hero" ? { ...character(current().player), name } : current();
       return parse({ format: "into-the-dungeon/1", kind: mode, name, data });
@@ -161,7 +169,7 @@
         const detail = document.createElement("small");
         try {
           const hero = character(mode === "hero" ? record.data : record.data.player);
-          const info = mode === "hero" ? roles[hero.role].name : hero.name + " · " + profiles[record.data.profile].name + " · E" + (record.data.depth + 1) + " · Zug " + record.data.turns;
+          const info = mode === "hero" ? roles[hero.role].name : hero.name + " · " + profiles[record.data.profile].name + " · " + Chronicle.modes[record.data.meta?.mode??"normal"][0] + " · E" + (record.data.depth + 1) + " · Zug " + record.data.turns;
           detail.textContent = info + " · Stufe " + rank(hero.xp);
         } catch { detail.textContent = "Inkompatibler Eintrag"; }
         text.append(title, detail);
@@ -193,6 +201,9 @@
       $("record-label").textContent = isHero ? "Charaktername" : "Name des Spielstands";
       $("record-name").value = isHero ? player.name : (player.name.slice(0, 15) + " · E" + (depth + 1) + " · Zug " + turns).slice(0, 32);
       $("store").textContent = isHero ? "Charakter speichern" : "Spiel speichern";
+      const iron=current().meta.mode==="iron";
+      $("store").disabled=$("download").disabled=iron;
+      if(iron)$("archive-info").textContent="Permadeath · Nur die laufende Expedition wird automatisch gespeichert.";
       $("create").hidden = !isHero;
       message("");
       dialog.showModal();

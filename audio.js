@@ -4,7 +4,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
   const toggle = document.getElementById("sound-toggle");
   const slider = document.getElementById("volume");
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
-  let context, master, mix, noise;
+  let context, master, mix, noise, combat=false, madness=0, speech;
   let theme, timer, playing = false, beat = 0;
   let muted = false;
   let volume = Number(slider.value);
@@ -79,6 +79,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
   }
 
   function configure(level) {
+    silenceVoice();
     muted = level === 0;
     if (!muted) volume = level;
     controls();
@@ -92,7 +93,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
   }
 
   // Every voice has its own pitch sweep and click-free amplitude envelope.
-  function voice(type, frequency, end, duration, level, delay = 0, attack = .005) {
+  function voice(type, frequency, end, duration, level, delay = 0, attack = .005, pan=0) {
     const time = context.currentTime + delay;
     const hiss = type === "noise";
     const source = hiss ? context.createBufferSource() : context.createOscillator();
@@ -111,7 +112,11 @@ window.createGameAudio = function createGameAudio(storageKey) {
     envelope.gain.setValueAtTime(0, time);
     envelope.gain.linearRampToValueAtTime(level, time + attack);
     envelope.gain.exponentialRampToValueAtTime(.0001, time + duration);
-    node.connect(envelope).connect(mix);
+    node.connect(envelope);
+    if(pan&&context.createStereoPanner){
+      const stereo=context.createStereoPanner();
+      stereo.pan.value=pan;envelope.connect(stereo).connect(mix);
+    }else envelope.connect(mix);
     if (hiss) source.start(time, Math.random());
     else source.start(time);
     source.stop(time + duration);
@@ -138,12 +143,22 @@ window.createGameAudio = function createGameAudio(storageKey) {
     } else if (beat % 2 === 0) {
       voice("noise", 2900, 650, .53, .037, .9);
     }
+    const tempo=combat?.32:.5;
+    const tune=combat?[1,1,1.06,1,1.5,1.33,1.19,.75]:[1,1.5,2,1.78,1.19,1.5,1,.75];
+    tune.forEach((v,i)=>{
+      const f=pitch*v*(beat%2?1:1.5);
+      voice("triangle",f,f*(1+madness*.001*Math.sin(i)),tempo*2,.045,i*tempo,.04);
+      if(combat&&i%2===0)voice("sine",105,38,.22,.11,i*tempo);
+      if(i%3===0)chime(f*3,.018,1.1,i*tempo);
+    });
     beat++;
-    timer = setTimeout(ambience, 3500 + Math.random() * 800);
+    timer = setTimeout(ambience, tempo*8000);
   }
 
-  function scene(nextTheme, active) {
+  function scene(nextTheme, active, danger, insanity) {
+    combat=danger;madness=insanity;
     if (theme === nextTheme && active === playing) return;
+    silenceVoice();
     theme = nextTheme;
     playing = active;
     beat = 0;
@@ -285,10 +300,41 @@ window.createGameAudio = function createGameAudio(storageKey) {
   slider.addEventListener("change", () => play("equip"));
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
+      silenceVoice();
       clearTimeout(timer);
       timer = null;
       context?.suspend().catch(unavailable);
     } else if (context) start();
   });
-  return { start, scene, play };
+  function direction(p,e){
+    if(!context||muted||toggle.disabled||document.hidden)return;
+    const [dx,dy]=Dungeon.directions[p.dir];
+    const pan=Math.sign((e.y-p.y)*dx-(e.x-p.x)*dy);
+    voice("noise",630,95,.47,.25,0,.03,pan*.9);
+    voice("triangle",116,42,.49,.11,0,.02,pan*.9);
+  }
+  function silenceVoice(){
+    if(speech)window.speechSynthesis?.cancel();
+    speech=null;
+  }
+  function whisper(){
+    if(!context||muted||toggle.disabled||document.hidden)return;
+    // Keep the game offline even when the OS offers network-backed voices.
+    const synth=window.speechSynthesis;
+    const voiceDE=synth?.getVoices().find(v=>v.localService&&/^de(-|$)/i.test(v.lang));
+    if(voiceDE&&!synth.speaking&&!synth.pending){
+      const words=["Hinter dir.","Schau mich an.","Sie hören dich.","Geh tiefer."];
+      const phrase=new SpeechSynthesisUtterance(words[Math.floor(Math.random()*words.length)]);
+      phrase.voice=voiceDE;
+      phrase.lang=voiceDE.lang;
+      phrase.rate=.72;phrase.pitch=.45;phrase.volume=volume*.002;
+      phrase.onend=phrase.onerror=()=>{if(speech===phrase)speech=null;};
+      speech=phrase;synth.speak(phrase);
+    }
+    for(let i=0;i<6;i++){
+      const hz=[1700,460,2700,900,410,1300][i];
+      voice("noise",hz,hz*.65,.31,.085,i*.15,.06,i*.36-.9);
+    }
+  }
+  return { start, scene, play,direction,whisper };
 };

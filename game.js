@@ -16,6 +16,7 @@
   const base = location.protocol === "file:" ? location.pathname : location.pathname.match(/^\/modules\/\d+/)?.[0] ?? "/";
   const saveKey = `into-the-dungeon@1:${base}`;
   const sound = window.createGameAudio(saveKey + ":audio");
+  const { guards, capacity, guardMax, values, boss, modes } = Chronicle;
   const renderer = new Renderer($("view"), $("map"));
   $("bomb-icon").getContext("2d").drawImage(window.DungeonRenderer.bombIcon, 0, 0);
   $("heart-icon").getContext("2d").drawImage(window.DungeonRenderer.heartIcon, 0, 0);
@@ -43,14 +44,21 @@
   let guardEffect = null;
 
   const rules = () => profiles[state.profile];
-  const floor = () => rules().floors[state.depth];
+  const floor = () => Chronicle.floorFor(rules(),state);
+  const finalFloor = () => !state.meta.secret && (state.meta.mode==="editor" ||
+    (state.meta.mode!=="endless" && state.depth+1===rules().floors.length));
   const maxHealth = () => rules().health + stats(state.player).health;
-  const paused = () => settings.open || $("archive").open;
+  const paused = () => Boolean(document.querySelector("dialog[open]"));
+  const adventure=Expedition.create({current:()=>state,log,sound,damage,strike,healLimit:maxHealth,
+    advanceTurn,startFloor,snapCamera,show:tab=>book.open(tab)});
+  const book=Codex.create({current:()=>state,adventure,update,log,sound,saveKey,advanceTurn,enemyName:enemy=>enemyName(enemy)});
   const worlds = {
     gallows: { boss: "Glockenwurm", relic: "Siegel", intro: "Messingstaub fällt wie Schnee. Noch schweigt die Glocke." },
     ink: { boss: "Tiefenmaul", relic: "Grubenlicht", intro: "Etwas atmet im Schacht. Deine Fackel brennt für 30 Züge." },
   };
-  const world = () => worlds[floor().theme] ?? { boss: "Aschenkönig", relic: "Krone", intro: "Dein Abstieg beginnt. Du hörst Holz knistern." };
+  const world = () => state.profile==="wurzeldom"&&!state.meta.secret
+    ? { boss:"Borkenkönig",relic:"Herzsamen",intro:"Sporen schweben zwischen den Pfeilern. Hoch über dir knarrt das Wurzelwerk." }
+    : worlds[floor().theme] ?? { boss: "Aschenkönig", relic: "Krone", intro: "Dein Abstieg beginnt. Du hörst Holz knistern." };
   const enemyName = enemy => {
     if (enemy.kind === "boss") return world().boss;
     if (floor().theme === "gallows" && enemy.kind === "skeleton") return "Glockenbüßer";
@@ -58,7 +66,7 @@
     return bestiary[enemy.kind].name;
   };
   const lootName = () => ({ gallows: "Opferaltar", ink: "Knochenhort" })[floor().theme] ?? "Truhe";
-  const bossAlive = () => state.level.enemies.some(enemy => enemy.kind === "boss" && enemy.hp > 0);
+  const bossAlive = () => state.level.enemies.some(enemy => boss(enemy.kind) && enemy.hp > 0);
   const enemyAt = (x, y) => state.level.enemies.find(enemy => enemy.hp > 0 && at(enemy, x, y));
 
   function randomSeed() {
@@ -89,9 +97,15 @@
   }
 
   function startFloor() {
-    state.level = generate(floor(), state.seed, state.depth);
+    const m=state.meta;
+    const seed=state.seed+(m.seal?"-seal"+m.seal:"")+(m.secret?"-under":"");
+    state.level = m.mode==="editor"&&!m.secret ? Chronicle.custom(m.map,floor().theme)
+      : Chronicle.decorate(state,generate(floor(), seed, state.depth));
+    delete m.law;
+    m.lure=null;
     Object.assign(state.player, state.level.start, { dir: 0 });
-    if (state.player.guard) Object.assign(state.player.guard, state.level.start);
+    for(const g of guards(state))Object.assign(g,state.level.start);
+    if(m.mode==="arena")adventure.wave();
     snapCamera();
     if (floor().theme === "ink") {
       state.player.light = 30;
@@ -110,16 +124,21 @@
     reveal();
   }
 
-  function startGame(profile, seed, hero = newHero("Runa", "wanderer")) {
+  function startGame(profile, seed, hero = newHero("Runa", "wanderer"),mode="normal",clock=false,map=null) {
+    hero.build=Chronicle.build(hero.build);
     state = {
       profile, seed, config: JSON.stringify(profiles[profile]), depth: 0, turns: 0, status: "playing", log: [],
+      meta:Chronicle.newMeta(mode,clock,seed,map?.tiles??null),
       player: { ...hero, bombs: 3, hearts: 1, owned: [...hero.owned], health: profiles[profile].health + stats(hero).health, gold: 0,
         potions: profiles[profile].potions + Number(hero.role === "wanderer"), weapon: "sword" },
     };
+    if(map)state.meta.mapStyle=map.style;
+    if(mode==="divine")Object.assign(state.player,{owned:Object.keys(weapons),gold:999,bombs:99,potions:99,hearts:99});
     startFloor();
   }
 
   function gainXP(amount) {
+    if(state.status==="dead")return;
     const player = state.player;
     const before = stats(player);
     player.xp = Math.min(maxXP, player.xp + amount);
@@ -149,6 +168,7 @@
   }
 
   function snapCamera() {
+    Visions.clear();
     guardEffect = null;
     aim = null;
     thrown = null;
@@ -166,13 +186,14 @@
       const x = player.x + dx * distance;
       const y = player.y + dy * distance;
       level.seen[key(x, y)] = true;
-      if (!isFloor(level, x, y)) break;
+      if (!isFloor(level, x, y)||adventure.blocked(x,y)) break;
       if (level.grid[y + dx]?.[x - dy] !== undefined) level.seen[key(x - dy, y + dx)] = true;
       if (level.grid[y - dx]?.[x + dy] !== undefined) level.seen[key(x + dy, y - dx)] = true;
     }
   }
 
   function damage(amount, message) {
+    if (state.status!=="playing"||adventure.divine()) return;
     state.player.health = Math.max(0, state.player.health - amount);
     hurtAt = performance.now();
     sound.play("hurt");
@@ -180,6 +201,7 @@
     if (state.player.health === 0) {
       state.status = "dead";
       sound.play("defeat");
+      book.bury();
     }
   }
 
@@ -199,35 +221,53 @@
       if (player.doom === 7) damage(5, "Die siebte Glocke fordert 5 LP.");
       if (state.status === "dead") return;
     }
+    adventure.tick();
+    if(state.status!=="playing")return;
     const nearby = distances(level, player.x, player.y, 5);
-    window.Combat.guardTurn(state, nearby, (enemy, amount) => {
+    const lure=state.meta.lure;
+    const trail=lure&&distances(level,lure.x,lure.y,10);
+    for(const g of guards(state))window.Combat.guardTurn(state, nearby, (enemy, amount) => {
+      amount+=(g.rank??0)+(g.mutation==="fang"?3:0)+(adventure.skill(5)?3:0);
+      if(g.kind==="rat"||g.kind==="swarm")amount+=2;
+      if(g.kind==="skeleton"||g.kind==="faceless")enemy.frozen=1;
+      if(g.mutation==="leech")g.hp=Math.min(guardMax(g),g.hp+2);
+      if(g.kind==="thief")player.gold++;
+      Visions.effect(enemy,"blood");
       guardEffect = { start: performance.now(), target: { x: enemy.x, y: enemy.y } };
       sound.play("bite");
       log(`Dein Wachhund beißt zu. ${amount} Schaden.`);
       strike(enemy, amount);
-    });
-    for (const enemy of level.enemies) {
+    },g);
+    for (const enemy of [...level.enemies]) {
+      if(state.status!=="playing")break;
       if (enemy.hp <= 0) continue;
       if (enemy.frozen) {
         if (--enemy.frozen === 0) delete enemy.frozen;
         continue;
       }
-      const path = nearby.get(key(enemy.x, enemy.y));
+      if(adventure.special(enemy,nearby))continue;
+      const id=key(enemy.x,enemy.y);
+      const paths=trail?.has(id)&&nearby.get(id)!==1?trail:nearby;
+      const path = paths.get(id);
       const shade = level.theme === "ink" && enemy.kind === "slime";
       const penitent = level.theme === "gallows" && enemy.kind === "skeleton";
-      const guard = player.guard;
-      const intercepted = guard && Math.abs(guard.x - enemy.x) + Math.abs(guard.y - enemy.y) === 1;
-      if (intercepted || path === 1) {
+      const guard = guards(state).find(g=>Math.abs(g.x-enemy.x)+Math.abs(g.y-enemy.y)===1);
+      const intercepted = Boolean(guard);
+      if (intercepted || nearby.get(id)===1) {
         const curse = level.theme === "gallows" ? Math.ceil(player.doom / 3) : 0;
-        const attack = bestiary[enemy.kind].damage + curse + Number(level.theme === "ink" && !player.light);
+        const power=bestiary[enemy.kind].damage+curse+Number(level.theme==="ink"&&!player.light)
+          +(enemy.growth||0)+(state.meta.mode==="endless"?Math.floor(state.depth/2):0);
+        const attack=Math.max(1,power-(guard?Number(guard.kind==="sentinel")*2:values(state).armor));
+        Visions.effect(enemy,"attack");
+        sound.direction(player,enemy);
         if (penitent && player.doom > 0) {
-          enemy.hp = Math.min(bestiary.skeleton.hp, enemy.hp + 1);
+          enemy.hp = Math.min(bestiary.skeleton.hp+(state.meta.mode==="endless"?state.depth*2:0), enemy.hp + 1);
           log("Der Glockenbüßer regeneriert im Fluch 1 LP.");
         }
         if (intercepted) {
           guard.hp -= attack;
           if (guard.hp <= 0) {
-            delete player.guard;
+            adventure.dismiss(guard);
             sound.play("wither");
             log(`${enemyName(enemy)} vernichtet deinen Wachhund.`);
           } else {
@@ -235,15 +275,19 @@
           }
           continue;
         }
+        if(adventure.divine())continue;
+        if(adventure.rand(100)<(values(state).dex-1)*4){log("Ausgewichen!");continue;}
+        adventure.onHit(enemy);
         damage(attack, `${enemyName(enemy)} trifft dich für ${attack} Schaden.`);
         if (state.status === "dead") break;
       } else if (path > 1 && (shade ? !player.light || state.turns % 4 === 0 : state.turns % 2 === 0)) {
         const step = directions.map(([dx, dy]) => [enemy.x + dx, enemy.y + dy])
-          .find(([x, y]) => nearby.get(key(x, y)) === path - 1 && !enemyAt(x, y)
-            && !(guard && at(guard, x, y)));
+          .find(([x, y]) => paths.get(key(x, y)) === path - 1 && !enemyAt(x, y)
+            && !adventure.blocked(x,y) && !at(player,x,y) && !guards(state).some(g=>at(g,x,y)));
         if (step) [enemy.x, enemy.y] = step;
       }
     }
+    adventure.finishTurn();
   }
 
   function turn(direction) {
@@ -258,6 +302,7 @@
     const { player, level } = state;
     const [dx, dy] = directions[player.dir].map(component => component * direction);
     const x = player.x + dx, y = player.y + dy;
+    if(adventure.blocked(x,y))return log("Eine Tür blockiert den Weg. Mit E öffnen oder sprengen.");
     if (!isFloor(level, x, y)) {
       log("Eine Mauer versperrt den Weg.");
       return;
@@ -268,34 +313,51 @@
       return;
     }
     movement = { x: player.x + .5, y: player.y + .5, angle: player.dir * angleStep, dx, dy, da: 0, start: performance.now() };
-    if (player.guard && at(player.guard, x, y)) Object.assign(player.guard, { x: player.x, y: player.y });
+    for(const g of guards(state))if(at(g,x,y))Object.assign(g,{x:player.x,y:player.y});
     Object.assign(player, { x, y });
     sound.play("step");
     const trap = level.traps.find(candidate => candidate.active && at(candidate, x, y));
     if (trap) {
       trap.active = false;
       sound.play("trap");
-      const loss = player.role === "scout" ? Math.ceil(trap.damage / 2) : trap.damage;
+      const loss = Math.max(0,(player.role === "scout" ? Math.ceil(trap.damage / 2) : trap.damage)-(adventure.skill(2)?2:0));
       damage(loss, `Eine Stachelfalle verursacht ${loss} Schaden.`);
     }
     advanceTurn();
   }
 
   function strike(enemy, amount) {
+    if(enemy.hp<=0)return;
     const { gold } = bestiary[enemy.kind];
     const name = enemyName(enemy);
     enemy.hp -= amount;
     if (enemy.hp <= 0) {
       state.player.gold += gold;
       log(`${name} besiegt. +${gold} Gold.`);
-      gainXP(enemy.kind === "boss" ? 30 : gold + 3);
+      gainXP(boss(enemy.kind) ? 30 : gold + 3);
+      adventure.death(enemy);
     } else {
       log(`${name} hat noch ${enemy.hp} LP.`);
     }
   }
 
+  function power(kind){
+    return stats(state.player).damage+values(state).str-1+
+      (weapons[kind].range===1?(adventure.skill(0)?2:0):(adventure.skill(3)?3:0));
+  }
   function attack() {
-    const effect = window.Combat.attack(state, stats(state.player).damage, strike, log, maxHealth);
+    const w=state.player.weapon;
+    const front=Expedition.front(state.player);
+    const obstacle=adventure.blocked(front.x,front.y);
+    if(obstacle){
+      obstacle.type="gate";sound.play("trap");log("Du schlägst die Tür auf.");advanceTurn();return;
+    }
+    const effect = window.Combat.attack(state, power(w), (e,n)=>strike(e,n+(adventure.skill(1)&&e.hp<bestiary[e.kind].hp?3:0)), log,
+      ()=>state.meta.law==="Heilverbot"?state.player.health:maxHealth());
+    adventure.environment(w);
+    if(w==="hand"&&++state.meta.hands%5===0){
+      adventure.spawn("god");log("Deine Gebete haben den Falschen Gott geweckt.");
+    }
     attackEffect = { ...effect, start: performance.now() };
     sound.play(effect.kind);
     if (effect.targets.length) {
@@ -308,19 +370,21 @@
 
   function bindZombie() {
     const { player } = state;
-    if (player.guard) return log("Dein Wachhund ist noch an dich gebunden.");
+    if (guards(state).length>=capacity(state)) return log("Dein Gefolge ist voll.");
     if (!player.hearts) return log("Suche ein Zombieherz in der Beute.");
     const target = window.Combat.zombieTarget(state);
     if (!target) return log(floor().theme === "ink" && !player.light
       ? "Ohne Licht bindest du nur Gegner direkt vor dir."
       : "Blicke auf einen Gegner in bis zu vier Feldern Entfernung.");
-    if (target.kind === "boss") return log("Bosse widerstehen dem Zombieherz.");
+    if (boss(target.kind)) return log("Bosse widerstehen dem Zombieherz.");
     const { x, y, kind } = target;
+    if(target.stolen)adventure.give(target.stolen);
+    player.gold+=target.stolenGold??0;
     // Keep the generated slot for save validation, without awarding a kill.
     target.hp = 0;
     delete target.frozen;
     player.hearts--;
-    player.guard = { x, y, kind, hp: bestiary[kind].hp };
+    adventure.companion({ x, y, kind, hp: bestiary[kind].hp });
     guardEffect = { start: performance.now() };
     sound.play("bind");
     log(`${enemyName(target)} erhebt sich als dein Wachhund.`);
@@ -335,6 +399,9 @@
     thrown = { range, start: performance.now() };
     sound.play("bomb");
     player.bombs--;
+    adventure.environment("bomb",area);
+    const wall=Expedition.front(player,range+1);
+    adventure.drill(wall.x,wall.y);
     let hits = 0;
     for (const enemy of level.enemies) {
       const distance = area.get(key(enemy.x, enemy.y));
@@ -367,7 +434,13 @@
     } else if (action === "cancel") {
       aim = null;
     } else if (action === "bomb" || action === "attack") {
-      throwBomb();
+      if(aim.range)throwBomb();
+      else {
+        const t=Expedition.front(state.player);
+        if(adventure.drill(t.x,t.y)){
+          state.player.bombs--;aim=null;sound.play("bomb");advanceTurn();
+        }else log("Die Außenmauer hält stand.");
+      }
     } else if (action === "forward" || action === "back") {
       aim = bombTarget(state.level, state.player, aim.range + (action === "forward" ? 1 : -1));
     } else if (action === "left" || action === "right") {
@@ -394,13 +467,28 @@
 
   function interact() {
     const target = nearbyObject();
+    const m=state.meta;
+    if(!target){
+      for(const type of ["trader","key","door","barricade","secret","rift","bones","corpse","phantom","altar","gate"]){
+        if(!adventure.nearby(type))continue;
+        if(type==="altar"||type==="gate")book.open("field");
+        else adventure.useSite(type);
+        return;
+      }
+    }
     if (target?.type === "chest") {
       const chest = target.object;
       chest.open = true;
+      if(chest.mimic){
+        adventure.spawn("mimic",chest);log("Die Truhe beißt!");sound.play("bite");advanceTurn();return;
+      }
       sound.play("loot");
       state.player.gold += chest.gold;
       if (chest.potion) state.player.potions++;
       const loot = [`${chest.gold} Gold`];
+      const finds=Object.keys(Chronicle.items).slice(0,16);
+      loot.push(adventure.give(finds[adventure.rand(finds.length)]));
+      if(adventure.rand(100)<values(state).luck*6)loot.push(adventure.give("leash"));
       const index = state.level.items.indexOf(chest);
       if (index % 3 === 1) {
         state.player.hearts++;
@@ -432,8 +520,10 @@
       gainXP(state.player.role === "scout" ? 10 : 5);
       advanceTurn();
     } else if (target?.type === "exit") {
-      if (bossAlive()) log(`${world().boss} versiegelt den Durchgang.`);
-      else if (state.depth + 1 === rules().floors.length) {
+      if(m.mode==="arena")log("Überlebe alle sieben Wellen.");
+      else if (bossAlive()) log("Ein Boss versiegelt den Durchgang.");
+      else if (m.secret) adventure.portal();
+      else if (finalFloor()) {
         state.status = "won";
         sound.play("victory");
         gainXP(30);
@@ -448,6 +538,7 @@
 
   function heal() {
     const player = state.player;
+    if(state.meta.law==="Heilverbot")return log("Heilung ist verboten.");
     if (!player.potions) {
       log("Du hast keine Heiltränke mehr.");
       return;
@@ -508,17 +599,33 @@
 
   function update() {
     const { player, status, depth, seed } = state;
+    const m=state.meta;
+    if(adventure.divine())Object.assign(player,{bombs:99,potions:99,hearts:99});
+    const leader=state.level.enemies.find(e=>e.hp>0&&boss(e.kind));
+    const visible=state.level.enemies.find(e=>e.hp>0&&Math.abs(e.x-player.x)+Math.abs(e.y-player.y)<6);
     const theme = floor().theme;
-    sound.scene(theme, status === "playing");
+    sound.scene(theme,status==="playing",Boolean(visible),m.madness);
+    if(leader&&Math.hypot(leader.x-player.x,leader.y-player.y)<6&&!leader.announced){
+      leader.announced=true;Visions.intro(enemyName(leader));sound.play("doom");
+    }
+    $("mind").textContent="Wahn "+m.madness+"%"+(m.clock?" · "+m.curses.length+"/7":"")+(m.law?" · "+m.law:"");
+    $("pack").firstChild.textContent="Inventar"+(stats(player).level-1>player.build.skills.length&&player.build.skills.length<6?" ✦ ":" ");
     const bonus = stats(player);
     if (document.body.dataset.theme !== theme) {
       document.body.dataset.theme = theme;
       drawEmblem($("sigil"), theme);
     }
-    $("subtitle").textContent = rules().name;
+    if(!state.level.sections && m.mode!=="arena" && floor().variety!==false) {
+      const seed=m.mode==="editor"&&!m.secret ? JSON.stringify(m.map) : JSON.stringify([state.seed,depth]);
+      window.Dungeon.divideLevel(state.level,floor(),seed);
+    }
+    const region=state.level.sections?.[player.y][player.x];
+    const section=window.Dungeon.sections[region]??window.Dungeon.entrance(floor());
+    $("subtitle").textContent = rules().name+" · "+modes[m.mode][0]+(region!==undefined?" · "+section.name:"");
     $("hero-name").textContent = player.name;
     $("hero-title").textContent = `${roles[player.role].name} · Stufe ${bonus.level}`;
     drawPortrait($("portrait"), player.role, theme);
+    Visions.portrait($("portrait"),player.health/maxHealth(),m.madness);
     $("xp").max = bonus.next - bonus.previous;
     $("xp").value = player.xp === maxXP ? $("xp").max : player.xp - bonus.previous;
     $("growth").textContent = player.xp === maxXP ? "Höchststufe" : `Noch ${bonus.next - player.xp} EP bis Stufe ${bonus.level + 1}`;
@@ -532,7 +639,8 @@
       $("resource").title = `Glocke in ${20 - state.turns % 20} Zügen. Ein Omen senkt den Fluch um bis zu zwei Stufen.`;
     }
     $("region").textContent = floor().name;
-    $("depth").textContent = `EBENE ${String(depth + 1).padStart(2, "0")} / ${String(rules().floors.length).padStart(2, "0")}`;
+    $("depth").textContent = m.mode==="arena"?"WELLE "+m.wave+"/7":m.secret?"GEHEIME EBENE":
+      "EBENE "+(depth+1)+" / "+(m.mode==="endless"?"∞":m.mode==="editor"?1:rules().floors.length);
     $("health").textContent = `${player.health} / ${maxHealth()}`;
     $("health-bar").max = maxHealth();
     $("health-bar").value = player.health;
@@ -548,18 +656,20 @@
     $("potions").textContent = player.potions;
     const guard = player.guard;
     const zombie = window.Combat.zombieTarget(state);
-    const canBind = !guard && player.hearts && zombie && zombie.kind !== "boss";
+    const full=guards(state).length>=capacity(state);
+    const canBind = !full && player.hearts && zombie && !boss(zombie.kind);
     $("hearts").textContent = player.hearts;
-    $("zombie").disabled = status !== "playing" || !player.hearts || Boolean(guard);
+    $("zombie").disabled = status !== "playing" || !player.hearts || full;
     $("zombie").classList.toggle("ready", Boolean(canBind && !aim));
-    $("zombie").title = guard ? "Ein Wachhund ist bereits an dich gebunden."
+    $("zombie").title = full ? "Dein Gefolge ist voll."
       : "Z · Ersten Gegner vor dir als Wachhund binden. Bis zu vier Felder, keine Bosse.";
     $("guard-status").hidden = !guard;
     $("guard-key").hidden = !guard;
-    if (guard) $("guard-status").textContent = `Wachhund · ${enemyName(guard)} · ${guard.hp}/${bestiary[guard.kind].hp} LP`;
+    if (guard) $("guard-status").textContent = guards(state).map(g=>(g.name||enemyName(g))+" · "+g.hp+"/"+guardMax(g)+" LP").join("  |  ");
     $("compass").textContent = compass[player.dir];
     $("view").setAttribute("aria-label", `Egoansicht: ${floor().name}. Blickrichtung ${["Norden", "Osten", "Süden", "Westen"][player.dir]}.`);
-    $("objective").textContent = bossAlive() ? `Besiege den Boss ${world().boss}.` : depth + 1 === rules().floors.length ? `${world().relic} am Durchgang bergen.` : "Finde den Abstieg zur nächsten Ebene.";
+    $("objective").textContent = m.mode==="arena"?"Überlebe Welle "+m.wave+" von 7.":leader?"Besiege "+enemyName(leader)+".":
+      m.secret?"Finde den Rückweg.":finalFloor()?world().relic+" am Durchgang bergen.":"Finde den Abstieg zur nächsten Ebene.";
     $("seed-display").textContent = `${rules().name} · Seed ${seed}`;
     const journal = $("log");
     const entries = Array.from(journal.children, child => child.textContent);
@@ -576,14 +686,14 @@
       button.setAttribute("aria-pressed", String(player.weapon === kind));
       if (!owned) description.textContent = "Noch verborgen";
       else if (kind === "hand") description.textContent = "Ganzer Raum";
-      else description.textContent = damageText(kind, bonus.damage);
+      else description.textContent = damageText(kind, power(kind));
     }
     const weapon = weapons[player.weapon];
-    const damageLabel = weapon.damage ? damageText(player.weapon, bonus.damage) : "Ganzer Raum";
+    const damageLabel = weapon.damage ? damageText(player.weapon, power(player.weapon)) : "Ganzer Raum";
     $("weapon-info").textContent = `${weapon.name} · ${damageLabel}`;
     $("weapon-detail").textContent = weapon.detail;
     const target = nearbyObject();
-    const exitPrompt = depth + 1 === rules().floors.length ? `E · ${world().relic} bergen` : "E · Zur nächsten Ebene";
+    const exitPrompt = m.mode==="arena"?"Arena · Kein Ausgang":m.secret?"E · Zurück":finalFloor() ? `E · ${world().relic} bergen` : "E · Zur nächsten Ebene";
     const targetPrompt = { chest: `E · ${lootName()} plündern`, trap: "E · Falle entschärfen", exit: bossAlive() ? "Durchgang versiegelt" : exitPrompt };
     const { targets, area } = window.Combat.targeting(state);
     const enemy = targets[0];
@@ -595,6 +705,12 @@
     } else if (targets.length > 1) {
       $("prompt").textContent = `${weapon.name} · ${targets.length} Ziele · Leertaste`;
     }
+    const site=Object.keys(Chronicle.features).find(type=>adventure.nearby(type)&&type!=="blood");
+    const inSight=state.level.enemies.find(e=>e.hp>0&&Expedition.facing(state.level,player,e)
+      && Math.hypot(player.x-e.x,player.y-e.y)<5&&(theme!=="ink"||player.light||Math.hypot(player.x-e.x,player.y-e.y)<1.7));
+    if(inSight&&!enemy&&!target&&!aim)$("prompt").textContent=enemyName(inSight)+" · "+inSight.hp+" LP";
+    if(!target&&!enemy&&site&&!aim)$("prompt").textContent=Chronicle.features[site]+" · U Umgebung";
+    if(!target&&site==="door"&&!aim)$("prompt").textContent="E · Aufschließen oder mit Angriff aufbrechen";
     if (canBind && !aim && status === "playing") {
       const prompt = $("prompt");
       const label = enemy === zombie && targets.length === 1 && player.weapon !== "hand"
@@ -605,16 +721,18 @@
       const risk = aim.range <= 2 ? ` · Gefahr −${aim.range === 1 ? 12 : 6} LP` : "";
       $("prompt").textContent = aim.range
         ? `Wurfweite ${aim.range} · Radius 2${risk} · B werfen`
-        : "Mauer im Weg · Mit ← oder → drehen";
+        : "Mauer im Weg · B sprengt Innenwände";
     }
     const showEnding = status !== "playing";
     const openingEnding = showEnding && $("ending").hidden;
     $("ending").hidden = !showEnding;
     $("ending-title").textContent = status === "won" ? `${world().relic} geborgen` : "Dein Abstieg endet hier";
+    if(status==="won"&&m.mode==="arena")$("ending-title").textContent="Arena bezwungen";
     $("ending-text").textContent = status === "won"
       ? `${rules().name} ist bezwungen. Du hast ${player.gold} Gold geborgen.`
       : `Du bist auf Ebene ${depth + 1} gefallen und hast ${player.gold} Gold gefunden.`;
     if (openingEnding) $("restart").focus({ preventScroll: true });
+    renderer.floor = floor();
     renderer.drawMap(state, aim, area);
     save();
   }
@@ -688,6 +806,9 @@
   $("party").addEventListener("change", showCreation);
   function openSettings(selected = state.player) {
     candidates = [state.player, ...savedHeroes()];
+    $("mode").value="normal";$("clock").checked=false;
+    book.modeChanged();
+    if(state.meta.mode==="iron"&&selected===state.player)selected=null;
     let active = selected === state.player ? 0 : -1;
     if (selected && selected !== state.player) {
       active = candidates.findIndex((entry, index) => index > 0 && JSON.stringify(entry) === JSON.stringify(selected));
@@ -695,6 +816,7 @@
     }
     $("party").replaceChildren(new Option("Neuen Charakter erstellen", "new"));
     candidates.forEach((hero, index) => {
+      if(state.meta.mode==="iron"&&index===0)return;
       const source = hero === state.player ? "Aktiv" : "Gespeichert";
       $("party").add(new Option(`${hero.name} · ${roles[hero.role].name} · Stufe ${stats(hero).level} · ${source}`, index));
     });
@@ -716,7 +838,7 @@
     if (state.status === "playing") $("view").focus({ preventScroll: true });
   }
   const savedHeroes = archive({ key: saveKey, profiles, current: () => state, resume, setup: openSettings, update });
-  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"]]) {
+  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"], ["wurzeldom",null]]) {
     const profile = profiles[id];
     if (!profile) continue;
     const button = document.createElement("button");
@@ -729,7 +851,7 @@
     const label = document.createElement("span");
     label.textContent = profile.name;
     const caption = document.createElement("small");
-    caption.textContent = "Inspiriert von " + inspiration;
+    caption.textContent = inspiration ? "Inspiriert von " + inspiration : "Pilze, Wurzeln und hohe Hallen";
     label.append(caption);
     button.append(icon, label);
     button.addEventListener("click", () => {
@@ -747,9 +869,13 @@
   $("new-game").addEventListener("submit", event => {
     event.preventDefault();
     const selected = candidates[$("party").value];
-    const hero = selected ? { name: selected.name, role: selected.role, xp: selected.xp, owned: selected.owned }
+    const hero = selected ? { name: selected.name, role: selected.role, xp: selected.xp, owned: selected.owned,build:selected.build }
       : newHero($("new-name").value.trim(), $("vocation").value);
-    startGame($("profile").value, $("seed").value.trim() || randomSeed(), hero);
+    const mode=$("mode").value;
+    const map=mode==="editor"?book.map():null;
+    if(mode==="editor"&&!map)return;
+    const seed=mode==="daily"?new Date().toISOString().slice(0,10):$("seed").value.trim()||randomSeed();
+    startGame($("profile").value,seed,hero,mode,$("clock").checked,map);
     settings.close();
     update();
     sound.start();
@@ -765,6 +891,11 @@
   document.addEventListener("keydown", event => {
     if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target === $("volume") && event.key.startsWith("Arrow")) return;
+    const tab={i:"pack",g:"crew",u:"field"}[event.key.toLowerCase()];
+    if(tab){event.preventDefault();book.open(tab);return;}
+    if(event.key.toLowerCase()==="l"&&state.status==="playing"&&!event.repeat){
+      event.preventDefault();sound.start();adventure.noise();update();return;
+    }
     const action = keypad.get(event.key.toLowerCase()) ?? keypad.get(event.key);
     if (!action || (action === "attack" && event.target.closest("button, a"))) return;
     event.preventDefault();

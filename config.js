@@ -2,6 +2,16 @@
 window.DUNGEON_CONFIG = {
   defaultProfile: "aschengrund",
   profiles: {
+    wurzeldom: {
+      name: "Wurzeldom",
+      description: "Drei hohe Säulenhallen unter dem Wald. Folge den leuchtenden Pilzen bis in das Herz des Wurzelgeflechts.",
+      health: 36, potions: 3, heal: 14, rest: 8,
+      floors: [
+        { name: "Die Sporenbasilika", theme: "moss", ceiling: 3, growth: "fungi", hall: true, width: 23, height: 23, rooms: 7, loops: 9, monsters: 9, treasures: 6, traps: 4, torches: 9, enemies: ["slime","rat","skeleton"], weapon: "axe" },
+        { name: "Die wandelnden Bäume", theme: "moss", ceiling: 4, growth: "roots", hall: true, width: 25, height: 25, rooms: 8, loops: 10, monsters: 12, treasures: 7, traps: 6, torches: 12, enemies: ["faceless","rat","sentinel"], weapon: "spear" },
+        { name: "Das Herz des Urwalds", theme: "moss", ceiling: 5, growth: "wild", hall: true, width: 27, height: 27, rooms: 10, loops: 12, monsters: 16, treasures: 8, traps: 7, torches: 14, enemies: ["jaws","slime","sentinel"], boss: true },
+      ],
+    },
     aschengrund: {
       name: "Aschengrund",
       description: "Vier Etagen mit zunehmender Gefahr, vom alten Tor bis zur Kronenkammer.",
