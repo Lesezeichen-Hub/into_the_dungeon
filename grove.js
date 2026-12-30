@@ -219,7 +219,7 @@ window.createGrove = function createGrove(art, noise) {
     for(let i=0;i<78;i++){
       const t=now*.00035+i;
       const x=Math.floor(((noise(i,5)*1900-angle*302.4+Math.sin(t)*16)%1900+1900)%1900);
-      if(x>480)continue;
+      if(x>ctx.canvas.width)continue;
       const y=Math.floor(((noise(i,6)*265-t*(10+noise(i,7)*11))%270+270)%270);
       ctx.globalAlpha=(.4+.35*Math.sin(t*3))*(shade ? .25 : 1);
       ctx.fillStyle=i%4?"#a8ffe1":"#ffcb94";

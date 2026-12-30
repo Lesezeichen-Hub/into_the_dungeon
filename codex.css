@@ -1,6 +1,4 @@
-.fieldbar, #chapters, .orders, #editor-actions { display:flex; flex-wrap:wrap; gap:6px; }
-.fieldbar { background:var(--surface); padding:7px 12px; border-top:1px solid var(--border); }
-.fieldbar button { padding:6px 12px; flex:auto; font-size:12px; }
+#chapters, .orders, #editor-actions { display:flex; flex-wrap:wrap; gap:6px; }
 #chronicle { color:#ffa49c; }
 #book, #editor { width:min(760px,calc(100% - 24px)); max-height:90dvh; padding:16px; background:var(--surface); border-color:var(--gold); }
 #book h3 { margin:18px 0 6px; font:bold 17px Georgia,serif; color:var(--gold); }
@@ -39,10 +37,8 @@
 #guard-status { max-width:45%; }
 @media(max-width:780px){
   .item-grid { grid-template-columns:minmax(0,1fr); }
-  .fieldbar { gap:3px; padding:5px; }
-  .fieldbar button { font-size:11px; padding:7px 4px; }
   .fieldbar kbd { display:none; }
   #board button { font-size:9px; }
   #book, #editor { padding:10px; }
-  #guard-status { top:5px; font-size:9px; }
+  #guard-status { font-size:9px; }
 }

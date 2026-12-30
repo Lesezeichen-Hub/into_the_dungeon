@@ -213,7 +213,8 @@ window.weaponArt = function weaponArt(art, noise, icons) {
     const fade = clamp((1-t)*4);
     ctx.save();
     ctx.fillStyle = "rgba(25,7,43," + (.57*pulse(t)) + ")";
-    ctx.fillRect(0,0,480,270);
+    const left=240-ctx.canvas.width/2;
+    ctx.fillRect(left,0,ctx.canvas.width,270);
     ctx.globalAlpha = fade;
     const y = Math.floor(-102+168*rise+36*squash);
     for(let i=0;i<32;i++) {
@@ -240,7 +241,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
         ring(ctx,gold,x,py+48,w*1.7,w*.45,3);
         burst(ctx,x,py,(t-.4)*1.75,gold,48);
       }
-      for(let i=0;i<44;i++) spark(ctx,i%3 ? gold : white,noise(i,47)*480,(noise(i,30)*270+t*115)%270,Math.ceil(power*4));
+      for(let i=0;i<44;i++) spark(ctx,i%3 ? gold : white,left+noise(i,47)*ctx.canvas.width,(noise(i,30)*270+t*115)%270,Math.ceil(power*4));
     }
     ctx.restore();
   }

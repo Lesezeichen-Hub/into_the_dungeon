@@ -44,15 +44,15 @@
     </header>
 
     <div class="layout">
-      <section class="adventure" aria-label="Dungeon und Inventar">
-        <div class="viewport">
-          <div class="viewport-bar">
-            <b id="region">Die Vorkammer</b>
-            <button type="button" class="quiet small" id="resource" data-action="resource" hidden></button>
-            <span id="depth">EBENE 01 / 04</span>
-          </div>
+      <div class="adventure">
+        <section class="viewport" aria-label="Dungeon">
           <div class="scene">
             <canvas id="view" width="480" height="270" tabindex="0" role="img" aria-label="Egoansicht des Dungeons"></canvas>
+            <div class="viewport-bar">
+              <b id="region">Die Vorkammer</b>
+              <span id="depth">EBENE 01 / 04</span>
+            </div>
+            <button type="button" class="quiet small" id="resource" data-action="resource" hidden></button>
             <div class="scene-compass" id="compass" aria-hidden="true">N</div>
             <div id="guard-status" role="status" hidden></div>
             <div class="reticle" aria-hidden="true">+</div>
@@ -62,9 +62,12 @@
               <p id="ending-text"></p><button id="restart" class="primary" type="button">Neue Expedition</button>
             </div>
           </div>
-          <div class="vitals">
-            <div class="health"><span aria-hidden="true">♥</span><meter id="health-bar" min="0" max="30" value="30" aria-label="Lebenspunkte"></meter><b id="health">30 / 30</b></div>
-            <div class="stat"><span aria-hidden="true">◆</span> <b id="gold">0</b> Gold</div>
+          <div class="action-strip">
+            <div class="vitals">
+              <div class="health"><span aria-hidden="true">♥</span><meter id="health-bar" min="0" max="30" value="30" aria-label="Lebenspunkte"></meter><b id="health">30 / 30</b></div>
+              <div class="stat"><span aria-hidden="true">◆</span> <b id="gold">0</b> Gold</div>
+            </div>
+            <div class="supplies">
             <button type="button" class="stat potion" data-action="zombie" id="zombie">
               <canvas id="heart-icon" width="24" height="24" aria-hidden="true"></canvas>
               <b id="hearts"></b> Zombieherz <kbd>Z</kbd>
@@ -79,12 +82,12 @@
             <button type="button" class="quiet" id="pack">Inventar <kbd>I</kbd></button>
             <button type="button" class="quiet" id="crew">Gefolge <kbd>G</kbd></button>
             <button type="button" class="quiet" id="field">Umgebung <kbd>U</kbd></button>
-            <button type="button" class="quiet" id="chronicle" hidden></button>
           </div>
           <div class="aim-controls" id="aim-controls" hidden>
             <button class="quiet" data-action="back" type="button">↓ Näher</button>
             <button class="quiet" data-action="forward" type="button">↑ Weiter</button>
             <button class="quiet" data-action="cancel" type="button">Abbrechen <kbd>Esc</kbd></button>
+          </div>
           </div>
           <div class="touch-controls" aria-label="Spielsteuerung">
             <button type="button" data-action="left" aria-label="Links drehen">←</button>
@@ -94,32 +97,18 @@
             <button type="button" data-action="attack">Angriff</button>
             <button type="button" data-action="interact">Benutzen</button>
           </div>
-        </div>
-        <section class="gear" aria-labelledby="gear-title">
-          <div class="gear-head"><h2 id="gear-title">Ausrüstung</h2><span id="weapon-info"></span></div>
-          <div class="weapons" id="weapons"></div>
-          <p id="weapon-detail"></p>
         </section>
-        <nav class="world-links" aria-label="Themenwelten auswählen" id="world-links"></nav>
-      </section>
-
-      <aside class="sidebar" aria-label="Karte und Steuerung">
+        <div class="overview">
         <button class="panel hero-card" id="sheet" type="button" aria-label="Charakterbogen öffnen">
           <canvas id="portrait" width="32" height="32" aria-hidden="true"></canvas>
           <span><strong id="hero-name"></strong><small id="hero-title"></small>
             <progress id="xp" aria-label="Erfahrung"></progress><small id="growth"></small>
           </span>
         </button>
-        <section class="panel map-panel">
-          <div class="panel-head"><h2>Erkundung</h2><button class="quiet small" id="map-toggle" type="button" aria-controls="map-content" aria-expanded="true" title="Karte ein- oder ausblenden (M)">Karte <kbd>M</kbd></button></div>
-          <div id="map-content">
-            <canvas id="map" width="208" height="142" role="img" aria-label="Karte der erkundeten Gänge"></canvas>
-            <div class="legend"><span><i class="you"></i> Du</span><span><i class="loot"></i> Beute</span><span><i class="stairs"></i> Abstieg</span><span id="guard-key" hidden><i></i> Wachhund</span></div>
-          </div>
-        </section>
         <section class="panel journal">
           <h2>Expedition</h2>
           <p class="objective"><span aria-hidden="true">✦</span><b id="objective"></b></p>
+          <button type="button" class="quiet" id="chronicle" hidden></button>
           <ol id="log" role="log" aria-live="polite" aria-relevant="additions"></ol>
         </section>
         <section class="panel controls">
@@ -128,8 +117,24 @@
           <div class="control-row"><button data-action="attack" type="button">Leertaste</button><span id="attack-label">Angreifen</span></div>
           <div class="control-row"><button data-action="interact" type="button">E</button><span>Öffnen &amp; benutzen</span></div>
         </section>
+        </div>
+      </div>
+      <aside class="sidebar" aria-label="Waffen und Karte">
+        <section class="gear" aria-labelledby="gear-title">
+          <div class="gear-head"><h2 id="gear-title">Waffen</h2><span id="weapon-info"></span></div>
+          <div class="weapons" id="weapons"></div>
+          <p id="weapon-detail"></p>
+        </section>
+        <section class="panel map-panel">
+          <div class="panel-head"><h2>Erkundung</h2><button class="quiet small" id="map-toggle" type="button" aria-controls="map-content" aria-expanded="true" title="Karte ein- oder ausblenden (M)">Karte <kbd>M</kbd></button></div>
+          <div id="map-content">
+            <canvas id="map" width="208" height="142" role="img" aria-label="Karte der erkundeten Gänge"></canvas>
+            <div class="legend"><span><i class="you"></i> Du</span><span><i class="loot"></i> Beute</span><span><i class="stairs"></i> Abstieg</span><span id="guard-key" hidden><i></i> Wachhund</span></div>
+          </div>
+        </section>
       </aside>
     </div>
+    <nav class="world-links" aria-label="Themenwelten auswählen" id="world-links"></nav>
     <footer><span id="seed-display"></span><span id="save-status"></span></footer>
   </main>
   <dialog id="settings">

@@ -124,19 +124,20 @@
     const ctx=canvas.getContext("2d");
     if(hp<.65){ctx.fillStyle="#be293a";ctx.fillRect(10,17,2,6);ctx.fillRect(12,21,2,hp<.3?7:2);}
   }
-  function paintEffects(ctx,s,camera,now,depth){
+  function paintEffects(ctx,s,camera,now,depth,fov){
     ctx.save();
+    const width=ctx.canvas.width,center=width/2;
     if(s.level.theme==="gallows"){
       ctx.fillStyle="#ffcc785e";
-      for(let i=0;i<80;i++)ctx.fillRect((i*83+now*.026)%480,(i*71+now*.18)%270,1,6);
+      for(let i=0;i<80;i++)ctx.fillRect((i*83+now*.026)%width,(i*71+now*.18)%270,1,6);
     }
     const dx=Math.sin(camera.angle),dy=-Math.cos(camera.angle);
     for(let i=events.length-1;i>=0;i--){
       const e=events[i],t=Math.max(0,(now-e.time)/670);
       if(t>=1){events.splice(i,1);continue;}
       const rx=e.x+.5-camera.x,ry=e.y+.5-camera.y,d=rx*dx+ry*dy;
-      const x=Math.round(240+(ry*dx-rx*dy)*316/d);
-      if(d<.15||x<0||x>=480||depth[x]<d-.1)continue;
+      const x=Math.round(center+(ry*dx-rx*dy)*center/(fov*d));
+      if(d<.15||x<0||x>=width||depth[x]<d-.1)continue;
       ctx.globalAlpha=1-t;
       if(e.type==="attack"){
         ctx.fillStyle="#ffccb4";
@@ -157,9 +158,9 @@
       else{
         ctx.globalAlpha=Math.min(1,t*5,(1-t)*4);
         const w=Math.min(300,1200*t);
-        ctx.fillStyle="#120913eb";ctx.fillRect(240-w/2,50,w,38);
-        ctx.fillStyle="#ffce72";ctx.fillRect(240-w/2,50,w,2);
-        ctx.textAlign="center";ctx.font="bold 20px Georgia";ctx.fillText(title.name,240,76,w);
+        ctx.fillStyle="#120913eb";ctx.fillRect(center-w/2,50,w,38);
+        ctx.fillStyle="#ffce72";ctx.fillRect(center-w/2,50,w,2);
+        ctx.textAlign="center";ctx.font="bold 20px Georgia";ctx.fillText(title.name,center,76,w);
       }
     }
     ctx.restore();

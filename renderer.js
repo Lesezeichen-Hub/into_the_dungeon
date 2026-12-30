@@ -396,9 +396,22 @@
       this.canvas = canvas;
       this.map = map;
       this.ctx = canvas.getContext("2d", { alpha: false });
-      this.ctx.imageSmoothingEnabled = false;
-      this.frame = this.ctx.createImageData(canvas.width, canvas.height);
-      this.depth = new Float32Array(canvas.width);
+      this.resize(canvas.clientWidth,canvas.clientHeight);
+      new ResizeObserver(([entry])=>{
+        this.resize(entry.contentRect.width,entry.contentRect.height);
+      }).observe(canvas);
+    }
+
+    resize(w,h){
+      // Keep the 270-line pixel art and cast additional rays on wide screens.
+      // An even width leaves the crosshair on a whole pixel.
+      const {canvas}=this;
+      const width=h>0?Math.max(432,Math.min(720,2*Math.round(canvas.height*w/h/2))):480;
+      if(this.frame&&width===canvas.width)return;
+      canvas.width=width;
+      this.ctx.imageSmoothingEnabled=false;
+      this.frame=this.ctx.createImageData(width,canvas.height);
+      this.depth=new Float32Array(width);
     }
 
     prepare(level) {
@@ -454,7 +467,7 @@
       const style=rooms[Math.floor(camera.y)][Math.floor(camera.x)].style;
       // Keep the lens constant on the whole level, even mid-step in a doorway.
       const tallRoom=this.grove.height>1;
-      const fov = tallRoom ? .9 : .76;
+      const fov = (tallRoom ? .9 : .76)*width/480;
       const scale = height * (tallRoom ? .81 : .92);
       const horizon = Math.floor(height * ((tallRoom ? .585 : .47)-.215*lift) + camera.bob + shake*5 + Math.sin(stair*Math.PI*10)*3);
       const halfWidth = width / 2;
@@ -776,8 +789,15 @@
         }
       } else if (motion.throwing) {
         this.drawThrow(motion.throwing, width, height, horizon, scale);
-      } else drawWeapon(ctx, player.weapon, camera.bob, now, attack, points);
-      Visions.paintEffects(ctx,state,camera,now,this.depth);
+      } else {
+        // Animation keyframes use a 480-pixel stage centered on the sight.
+        const offset=halfWidth-240;
+        ctx.save();
+        ctx.translate(offset,0);
+        drawWeapon(ctx,player.weapon,camera.bob,now,attack,points.map(([x,y])=>[x-offset,y]));
+        ctx.restore();
+      }
+      Visions.paintEffects(ctx,state,camera,now,this.depth,fov);
       if (motion.hurt > 0) {
         ctx.fillStyle = `rgba(182,46,34,${motion.hurt * .32})`;
         ctx.fillRect(0, 0, width, height);
