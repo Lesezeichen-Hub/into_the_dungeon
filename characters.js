@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const { weapons, relics, fullCharges, bestiary, generate, isFloor } = window.Dungeon;
+  const { weapons, relics, bestiary, generate, isFloor } = window.Dungeon;
   const roles = {
     wanderer: { name: "Wanderer", perk: "Ein zusätzlicher Heiltrank zu Beginn." },
     guard: { name: "Schildwache", perk: "6 zusätzliche Lebenspunkte." },
@@ -77,14 +77,7 @@
     }
     const bombs = player.bombs === undefined ? 3 : player.bombs;
     check(integer(bombs, 0, 10000));
-    const charges = fullCharges();
-    if (player.charges !== undefined) {
-      for (const id of relics) {
-        check(integer(player.charges?.[id], 0, weapons[id].charges));
-        charges[id] = player.charges[id];
-      }
-    }
-    const restored = { ...hero, bombs, charges, x: player.x, y: player.y, dir: player.dir, health: player.health,
+    const restored = { ...hero, bombs, x: player.x, y: player.y, dir: player.dir, health: player.health,
       gold: player.gold, potions: player.potions, weapon: player.weapon };
     if (original.theme === "ink" || player.light !== undefined) {
       check(integer(player.light, 0, 30) && integer(player.fuel, 0, 10000));

@@ -24,26 +24,30 @@ Im Hub **Hinzufügen → Lokales Modul** wählen, eine Gruppe auswählen und den
 
 Die Steuerung ist auch anklickbar. Monster reagieren auf Aktionen wie Laufen, Angreifen und Heilen. Drehungen kosten keinen Zug. Auf ausgewählten Etagen versiegelt ein Boss den Durchgang.
 
+## Spielton
+
+Der Ton startet bei der ersten Spielaktion. Oben kannst du ihn stummschalten oder die Lautstärke einstellen. Der Browser merkt sich beides für diese Modul-URL. Die Geräusche entstehen offline im Browser. Jede Waffe klingt anders. Im Lichtschacht hörst du Tropfen, in der Gelben Vesper ferne Glocken. Beim Wechsel in einen anderen Tab pausiert der Ton.
+
 ## Waffen und Relikte
 
-Wähle die Waffe per Taste oder im Ausrüstungsgürtel und greife mit der Leertaste oder **Angriff** an. Schwert und neun Relikte stehen sofort bereit. Axt und Speer liegen in den ersten Beuteplätzen der entsprechenden Etagen. Die drei Nahkampfwaffen haben unbegrenzte Einsätze. Die Relikte laden sich bei jedem Abstieg auf. Ein Fehlschlag kostet einen Zug und erhält die Ladung.
+Wähle die Waffe per Taste oder im Ausrüstungsgürtel und greife mit der Leertaste oder **Angriff** an. Schwert und neun Relikte stehen sofort bereit. Axt und Speer liegen in den ersten Beuteplätzen der entsprechenden Etagen. Alle zwölf Waffen können unbegrenzt oft eingesetzt werden. Ein Fehlschlag kostet einen Zug.
 
-| Taste | Waffe | Wirkung | Einsätze pro Etage |
-| --- | --- | --- | --- |
-| 1 | Schwert | Schneller Hieb direkt vor dir | ∞ |
-| 2 | Streitaxt | Rundhieb nach vorn, links und rechts in zwei Zügen | ∞ |
-| 3 | Speer | Durchbohrt die ersten zwei Felder | ∞ |
-| 4 | Zahnorgel | Schießt eine Salve Backenzähne bis zu sechs Felder weit | 4 |
-| 5 | Galgenhaken | Zieht ein Ziel heran und unterbindet den Gegenangriff | 3 |
-| 6 | Höllenschlund | Verbrennt einen drei Felder langen Kegel | 3 |
-| 7 | Donnerwirbel | Kettenblitz auf bis zu vier Gegner | 3 |
-| 8 | Blutkelch | Entzieht Leben und heilt bis zu 6 LP | 2 |
-| 9 | Totenglocke | Stößt Gegner ringsum bis zu zwei Felder entfernt zurück | 3 |
-| 0 | Frostauge | Friert einen Gegner für drei Gegnerzüge ein | 3 |
-| Q | Ketzerrad | Durchsägt eine Reihe auf dem Hin- und Rückweg | 3 |
-| R | Hand Gottes | Vernichtet alle Gegner und Bosse im goldfarbenen Kartenbereich | 1 |
+| Taste | Waffe | Wirkung |
+| --- | --- | --- |
+| 1 | Schwert | Schneller Hieb direkt vor dir |
+| 2 | Streitaxt | Rundhieb nach vorn, links und rechts in zwei Zügen |
+| 3 | Speer | Durchbohrt die ersten zwei Felder |
+| 4 | Zahnorgel | Schießt eine Salve Backenzähne bis zu sechs Felder weit |
+| 5 | Galgenhaken | Zieht ein Ziel heran und unterbindet den Gegenangriff |
+| 6 | Höllenschlund | Verbrennt einen drei Felder langen Kegel |
+| 7 | Donnerwirbel | Kettenblitz auf bis zu vier Gegner |
+| 8 | Blutkelch | Entzieht Leben und heilt bis zu 6 LP |
+| 9 | Totenglocke | Stößt Gegner ringsum bis zu zwei Felder entfernt zurück |
+| 0 | Frostauge | Friert einen Gegner für drei Gegnerzüge ein |
+| Q | Ketzerrad | Durchsägt eine Reihe auf dem Hin- und Rückweg |
+| R | Hand Gottes | Vernichtet alle Gegner und Bosse im goldfarbenen Kartenbereich |
 
-Die Hand Gottes erfasst die offene Raumfläche um dich herum, auch hinter dir. Mauerecken und schmale Türen begrenzen die Wirkung. In einem Gang reicht sie bis zur nächsten Kreuzung. Beim Ausrüsten siehst du die Zahl der betroffenen Gegner. Spielstände halten Ladungen und eingefrorene Gegner fest.
+Die Hand Gottes erfasst die offene Raumfläche um dich herum, auch hinter dir. Mauerecken und schmale Türen begrenzen die Wirkung. In einem Gang reicht sie bis zur nächsten Kreuzung. Beim Ausrüsten siehst du die Zahl der betroffenen Gegner. Auch in älteren Spielständen sind alle freigeschalteten Waffen unbegrenzt nutzbar.
 
 ## Bomben
 

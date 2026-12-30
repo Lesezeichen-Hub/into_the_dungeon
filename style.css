@@ -24,6 +24,11 @@ h1, h2, p { margin: 0; }
 h1, .ending h2 { font: bold clamp(25px, 4vw, 42px)/1.07 Georgia, serif; letter-spacing: -.035em; }
 .brand p { color: var(--gold); font: 10px/1.6 var(--mono); letter-spacing: .16em; text-transform: uppercase; margin-top: 6px; }
 .header-actions { gap: 9px; }
+.sound-controls { display: flex; align-items: center; gap: 8px; }
+#sound-toggle { min-width: 80px; }
+#sound-toggle[aria-pressed=true] { color: var(--gold); }
+#volume { accent-color: var(--gold); width: 82px; margin: 0 5px 0 0; cursor: pointer; }
+#volume:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .quiet, .controls button, .touch-controls button { border: 1px solid var(--border); background: #21211e; color: #ded3bc; text-decoration: none; padding: 8px 11px; border-radius: 3px; white-space: nowrap; }
 .quiet:hover, .controls button:hover, .potion:hover { border-color: #9c7749; color: var(--gold); }
 .small { font: 11px var(--mono); padding: 5px 7px; }
@@ -60,7 +65,6 @@ h2 { font: 700 17px/1.2 Georgia, serif; }
 .weapon { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; gap: 3px; min-width: 0; padding: 5px 3px; border: 1px solid #383733; border-radius: 3px; color: var(--text); background: #24231f; }
 .weapon canvas { width: 38px; height: 38px; }
 .weapon kbd { position: absolute; top: 4px; left: 6px; }
-.weapon.spent small { color: #ef856e; }
 .weapon:hover:enabled { border-color: var(--gold); }
 #weapon-detail { color: var(--muted); font-size: 13px; margin-top: 9px; }
 .weapon b, .weapon small { display: block; overflow-wrap: anywhere; }
@@ -98,6 +102,8 @@ dialog .primary { margin-top: 14px; }
 @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr) 224px; } .legend { gap: 8px; } }
 @media (max-width: 690px) {
   .shell { padding-top: 16px; }
+  .sound-controls { order: 1; }
+  #sound-toggle { min-width: 62px; }
   .layout { grid-template-columns: 1fr; }
   .sidebar { grid-template-columns: 1fr 1fr; }
   .controls { display: none; }

@@ -105,18 +105,13 @@
     const { level, player } = state;
     const kind = player.weapon;
     const weapon = weapons[kind];
-    if (weapon.charges && !player.charges[kind]) {
-      log("Erschöpft. Beim nächsten Abstieg laden sich die Relikte auf.");
-      return null;
-    }
     const { targets } = targeting(state);
     const effect = { kind, enemies: level.enemies.filter(e => e.hp > 0).map(e => ({ ...e })),
       targets: targets.map(enemy => ({ ...enemy })) };
     if (!targets.length) {
-      log(weapon.charges ? "Kein Ziel in Reichweite. Ladung behalten." : "Dein Angriff geht ins Leere.");
+      log("Dein Angriff geht ins Leere.");
       return effect;
     }
-    if (weapon.charges) player.charges[kind]--;
     for (const enemy of targets) {
       const amount = kind === "hand" ? enemy.hp : weapon.damage + bonus;
       const drained = Math.min(amount, enemy.hp, 6);

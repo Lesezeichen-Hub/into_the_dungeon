@@ -13,6 +13,7 @@
   <script defer src="realms.js"></script>
   <script defer src="renderer.js"></script>
   <script defer src="characters.js"></script>
+  <script defer src="audio.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -23,6 +24,10 @@
         <div><h1>Into the Dungeon</h1><p id="subtitle"></p></div>
       </div>
       <div class="header-actions">
+        <div class="sound-controls" role="group" aria-label="Spielton">
+          <button type="button" class="quiet" id="sound-toggle" aria-pressed="true">Ton an</button>
+          <input type="range" id="volume" min="0" max="100" value="45" aria-label="Lautstärke">
+        </div>
         <a class="quiet" id="hub-link" href="/" hidden>↗ Zum Hub</a>
         <button class="quiet" id="characters" type="button">Charakter</button>
         <button class="quiet" id="saves" type="button">Spielstände</button>

@@ -5,18 +5,17 @@
     sword: { name: "Schwert", damage: 6, range: 1, duration: 360, detail: "Schneller Hieb direkt vor dir." },
     axe: { name: "Streitaxt", damage: 11, range: 1, turns: 2, duration: 630, detail: "Rundhieb nach vorn, links und rechts. Kostet zwei Züge." },
     spear: { name: "Speer", damage: 7, range: 2, duration: 430, detail: "Durchbohrt beide Felder vor dir." },
-    organ: { name: "Zahnorgel", damage: 13, range: 6, charges: 4, duration: 640, detail: "Eine Salve aus Backenzähnen trifft das erste Ziel auf bis zu sechs Feldern." },
-    hook: { name: "Galgenhaken", damage: 8, range: 5, charges: 3, duration: 770, detail: "Zerrt ein Ziel aus bis zu fünf Feldern Entfernung vor deine Füße und betäubt es für diesen Zug." },
-    maw: { name: "Höllenschlund", damage: 10, range: 3, charges: 3, duration: 780, detail: "Spuckt einen drei Felder langen Feuerkegel. Ab dem zweiten Feld brennen die Seiten mit." },
-    storm: { name: "Donnerwirbel", damage: 9, range: 4, charges: 3, duration: 760, detail: "Blitz auf vier Felder. Springt bis zu dreimal über jeweils zwei begehbare Felder weiter." },
-    chalice: { name: "Blutkelch", damage: 8, range: 3, charges: 2, duration: 860, detail: "Entzieht dem ersten Ziel auf drei Feldern Leben. Heilt bis zu 6 LP." },
-    bell: { name: "Totenglocke", damage: 6, range: 2, charges: 3, duration: 830, detail: "Schallwelle in alle Richtungen. Stößt Feinde in zwei Feldern Umkreis zurück." },
-    eye: { name: "Frostauge", damage: 5, range: 4, charges: 3, duration: 770, detail: "Friert das erste Ziel in vier Feldern Reichweite für drei Gegnerzüge ein." },
-    wheel: { name: "Ketzerrad", damage: 6, range: 5, charges: 3, duration: 940, detail: "Sägekranz trifft auf Hin- und Rückweg alle Gegner in einer Linie von fünf Feldern." },
-    hand: { name: "Hand Gottes", charges: 1, duration: 1500, detail: "Tilgt alle Gegner im markierten Raum, auch Bosse. In schmalen Gängen wirkt sie bis zur nächsten Kreuzung." },
+    organ: { name: "Zahnorgel", damage: 13, range: 6, relic: true, duration: 640, detail: "Eine Salve aus Backenzähnen trifft das erste Ziel auf bis zu sechs Feldern." },
+    hook: { name: "Galgenhaken", damage: 8, range: 5, relic: true, duration: 770, detail: "Zerrt ein Ziel aus bis zu fünf Feldern Entfernung vor deine Füße und betäubt es für diesen Zug." },
+    maw: { name: "Höllenschlund", damage: 10, range: 3, relic: true, duration: 780, detail: "Spuckt einen drei Felder langen Feuerkegel. Ab dem zweiten Feld brennen die Seiten mit." },
+    storm: { name: "Donnerwirbel", damage: 9, range: 4, relic: true, duration: 760, detail: "Blitz auf vier Felder. Springt bis zu dreimal über jeweils zwei begehbare Felder weiter." },
+    chalice: { name: "Blutkelch", damage: 8, range: 3, relic: true, duration: 860, detail: "Entzieht dem ersten Ziel auf drei Feldern Leben. Heilt bis zu 6 LP." },
+    bell: { name: "Totenglocke", damage: 6, range: 2, relic: true, duration: 830, detail: "Schallwelle in alle Richtungen. Stößt Feinde in zwei Feldern Umkreis zurück." },
+    eye: { name: "Frostauge", damage: 5, range: 4, relic: true, duration: 770, detail: "Friert das erste Ziel in vier Feldern Reichweite für drei Gegnerzüge ein." },
+    wheel: { name: "Ketzerrad", damage: 6, range: 5, relic: true, duration: 940, detail: "Sägekranz trifft auf Hin- und Rückweg alle Gegner in einer Linie von fünf Feldern." },
+    hand: { name: "Hand Gottes", relic: true, duration: 1500, detail: "Tilgt alle Gegner im markierten Raum, auch Bosse. In schmalen Gängen wirkt sie bis zur nächsten Kreuzung." },
   };
-  const relics = Object.keys(weapons).filter(id => weapons[id].charges);
-  const fullCharges = () => Object.fromEntries(relics.map(id => [id, weapons[id].charges]));
+  const relics = Object.keys(weapons).filter(id => weapons[id].relic);
   const bestiary = {
     rat: { name: "Gruftratte", hp: 5, damage: 2, gold: 3 },
     skeleton: { name: "Skelettwache", hp: 11, damage: 3, gold: 7 },
@@ -237,5 +236,5 @@
     return level;
   }
 
-  window.Dungeon = { directions, weapons, relics, fullCharges, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key };
+  window.Dungeon = { directions, weapons, relics, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key };
 })();

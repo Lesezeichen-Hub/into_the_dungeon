@@ -154,7 +154,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
   }
 
   function held(ctx,kind,bob,now,t) {
-    const relic = Boolean(window.Dungeon.weapons[kind].charges);
+    const relic = window.Dungeon.weapons[kind].relic;
     const swing = pulse(t), recoil = pulse(t*1.6);
     let x = relic ? 377 : 374;
     let y = 273 + bob * 1.7 + Math.sin(now/380)*1.5;

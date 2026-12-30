@@ -15,6 +15,7 @@
   }
   const base = location.protocol === "file:" ? location.pathname : location.pathname.match(/^\/modules\/\d+/)?.[0] ?? "/";
   const saveKey = `into-the-dungeon@1:${base}`;
+  const sound = window.createGameAudio(saveKey + ":audio");
   const renderer = new Renderer($("view"), $("map"));
   $("bomb-icon").getContext("2d").drawImage(window.DungeonRenderer.bombIcon, 0, 0);
   const settings = $("settings");
@@ -87,7 +88,7 @@
 
   function startFloor() {
     state.level = generate(floor(), state.seed, state.depth);
-    Object.assign(state.player, state.level.start, { dir: 0, charges: window.Dungeon.fullCharges() });
+    Object.assign(state.player, state.level.start, { dir: 0 });
     snapCamera();
     if (floor().theme === "ink") {
       state.player.light = 30;
@@ -121,6 +122,7 @@
     player.xp = Math.min(maxXP, player.xp + amount);
     const after = stats(player);
     if (after.level > before.level) {
+      sound.play("level");
       player.health += after.health - before.health;
       log(`Stufe ${after.level} erreicht! +3 LP${after.damage > before.damage ? " und +1 Schaden" : ""}.`);
     }
@@ -132,11 +134,13 @@
       if (!p.omens || !p.doom) return log(p.omens ? "Die Glocke schweigt bereits." : "Suche weitere Omen in Truhen.");
       p.omens--;
       p.doom = Math.max(0, p.doom - 2);
+      sound.play("omen");
       log("Das Omen löscht bis zu zwei Glockenschläge.");
     } else if (floor().theme === "ink") {
       if (!p.fuel || p.light === 30) return log(p.fuel ? "Die Fackel brennt noch voll." : "Suche eine Fackel in einer Truhe.");
       p.fuel--;
       p.light = 30;
+      sound.play("torch");
       log("Eine frische Fackel erhellt den Schacht.");
     }
   }
@@ -167,8 +171,12 @@
   function damage(amount, message) {
     state.player.health = Math.max(0, state.player.health - amount);
     hurtAt = performance.now();
+    sound.play("hurt");
     log(message);
-    if (state.player.health === 0) state.status = "dead";
+    if (state.player.health === 0) {
+      state.status = "dead";
+      sound.play("defeat");
+    }
   }
 
   function advanceTurn() {
@@ -182,6 +190,7 @@
     }
     if (level.theme === "gallows" && state.turns % 20 === 0) {
       player.doom = Math.min(7, player.doom + 1);
+      sound.play("doom");
       log(`Glockenschlag ${player.doom}/7. Der Fluch verstärkt die Feinde.`);
       if (player.doom === 7) damage(5, "Die siebte Glocke fordert 5 LP.");
       if (state.status === "dead") return;
@@ -236,9 +245,11 @@
     }
     movement = { x: player.x + .5, y: player.y + .5, angle: player.dir * angleStep, dx, dy, da: 0, start: performance.now() };
     Object.assign(player, { x, y });
+    sound.play("step");
     const trap = level.traps.find(candidate => candidate.active && at(candidate, x, y));
     if (trap) {
       trap.active = false;
+      sound.play("trap");
       const loss = player.role === "scout" ? Math.ceil(trap.damage / 2) : trap.damage;
       damage(loss, `Eine Stachelfalle verursacht ${loss} Schaden.`);
     }
@@ -260,8 +271,12 @@
 
   function attack() {
     const effect = window.Combat.attack(state, stats(state.player).damage, strike, log, maxHealth);
-    if (!effect) return;
     attackEffect = { ...effect, start: performance.now() };
+    sound.play(effect.kind);
+    if (effect.targets.length) {
+      const impact = effect.kind === "hand" ? .51 : .42;
+      sound.play("hit", impact * weapons[effect.kind].duration / 1000);
+    }
     const turns = weapons[effect.kind].turns ?? 1;
     for (let turnIndex = 0; turnIndex < turns; turnIndex++) advanceTurn();
   }
@@ -272,6 +287,7 @@
     const { area, range } = aim;
     aim = null;
     thrown = { range, start: performance.now() };
+    sound.play("bomb");
     player.bombs--;
     let hits = 0;
     for (const enemy of level.enemies) {
@@ -335,6 +351,7 @@
     if (target?.type === "chest") {
       const chest = target.object;
       chest.open = true;
+      sound.play("loot");
       state.player.gold += chest.gold;
       if (chest.potion) state.player.potions++;
       const loot = [`${chest.gold} Gold`];
@@ -359,6 +376,7 @@
       advanceTurn();
     } else if (target?.type === "trap") {
       target.object.active = false;
+      sound.play("disarm");
       log("Du entschärfst die Stachelfalle.");
       gainXP(state.player.role === "scout" ? 10 : 5);
       advanceTurn();
@@ -366,10 +384,12 @@
       if (bossAlive()) log(`${world().boss} versiegelt den Durchgang.`);
       else if (state.depth + 1 === rules().floors.length) {
         state.status = "won";
+        sound.play("victory");
         gainXP(30);
         log(`Geborgen · ${world().relic}`);
       } else {
         state.depth++;
+        sound.play("descent");
         startFloor();
       }
     } else log("Hier gibt es gerade nichts zu benutzen.");
@@ -387,6 +407,7 @@
       return;
     }
     player.potions--;
+    sound.play("heal");
     player.health += amount;
     log(`Der Heiltrank gibt dir ${amount} Lebenspunkte zurück.`);
     advanceTurn();
@@ -394,6 +415,7 @@
 
   function command(action) {
     if (paused()) return;
+    sound.start();
     if (action === "map") {
       mapOpen = !mapOpen;
       $("map-content").hidden = !mapOpen;
@@ -421,15 +443,21 @@
       case "resource": useResource(); break;
       default:
         if (!state.player.owned.includes(action)) return;
+        if (state.player.weapon !== action) sound.play("equip");
         state.player.weapon = action;
     }
     reveal();
     update();
   }
 
+  function damageText(kind, bonus) {
+    return `${kind === "wheel" ? "2 × " : ""}${weapons[kind].damage + bonus} Schaden`;
+  }
+
   function update() {
     const { player, status, depth, seed } = state;
     const theme = floor().theme;
+    sound.scene(theme, status === "playing");
     const bonus = stats(player);
     if (document.body.dataset.theme !== theme) {
       document.body.dataset.theme = theme;
@@ -483,16 +511,14 @@
       const owned = player.owned.includes(kind);
       button.disabled = !owned || status !== "playing";
       button.setAttribute("aria-pressed", String(player.weapon === kind));
-      const weapon = weapons[kind];
-      button.classList.toggle("spent", player.charges[kind] === 0);
       if (!owned) description.textContent = "Noch verborgen";
-      else if (weapon.charges) description.textContent = `${player.charges[kind]} / ${weapon.charges} ${weapon.charges === 1 ? "Ladung" : "Ladungen"}`;
-      else description.textContent = `${weapon.damage + bonus.damage} Schaden`;
+      else if (kind === "hand") description.textContent = "Ganzer Raum";
+      else description.textContent = damageText(kind, bonus.damage);
     }
     const weapon = weapons[player.weapon];
-    const damageLabel = weapon.damage ? `${player.weapon === "wheel" ? "2 × " : ""}${weapon.damage + bonus.damage} Schaden` : "Raum vernichten";
+    const damageLabel = weapon.damage ? damageText(player.weapon, bonus.damage) : "Ganzer Raum";
     $("weapon-info").textContent = `${weapon.name} · ${damageLabel}`;
-    $("weapon-detail").textContent = weapon.detail + (weapon.charges ? " Lädt sich beim Abstieg auf." : "");
+    $("weapon-detail").textContent = weapon.detail;
     const target = nearbyObject();
     const exitPrompt = depth + 1 === rules().floors.length ? `E · ${world().relic} bergen` : "E · Zur nächsten Ebene";
     const targetPrompt = { chest: `E · ${lootName()} plündern`, trap: "E · Falle entschärfen", exit: bossAlive() ? "Durchgang versiegelt" : exitPrompt };
@@ -501,9 +527,7 @@
     $("prompt").textContent = status !== "playing" ? "" : enemy
       ? `${enemyName(enemy)} · Leertaste zum Angriff`
       : (targetPrompt[target?.type] ?? (state.turns === 0 ? "↑ · Vorwärts in den Dungeon" : ""));
-    if (status === "playing" && player.charges[player.weapon] === 0) {
-      $("prompt").textContent = "Relikt erschöpft · Waffe wechseln";
-    } else if (status === "playing" && player.weapon === "hand") {
+    if (status === "playing" && player.weapon === "hand") {
       $("prompt").textContent = `Hand Gottes · ${targets.length} Gegner im Wirkungsbereich`;
     } else if (targets.length > 1) {
       $("prompt").textContent = `${weapon.name} · ${targets.length} Ziele · Leertaste`;
@@ -522,7 +546,7 @@
       ? `${rules().name} ist bezwungen. Du hast ${player.gold} Gold geborgen.`
       : `Du bist auf Ebene ${depth + 1} gefallen und hast ${player.gold} Gold gefunden.`;
     if (openingEnding) $("restart").focus({ preventScroll: true });
-    renderer.drawMap(state, aim, player.charges.hand ? area : null);
+    renderer.drawMap(state, aim, area);
     save();
   }
 
@@ -617,6 +641,7 @@
     state = saved;
     snapCamera();
     update();
+    sound.start();
     renderer.draw(state, camera, performance.now(), { hurt: 0 });
     if (state.status === "playing") $("view").focus({ preventScroll: true });
   }
@@ -657,6 +682,8 @@
     startGame($("profile").value, $("seed").value.trim() || randomSeed(), hero);
     settings.close();
     update();
+    sound.start();
+    sound.play("descent");
     $("view").focus({ preventScroll: true });
   });
   document.addEventListener("click", event => {
@@ -667,6 +694,7 @@
   });
   document.addEventListener("keydown", event => {
     if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target === $("volume") && event.key.startsWith("Arrow")) return;
     const action = keypad.get(event.key.toLowerCase()) ?? keypad.get(event.key);
     if (!action || (action === "attack" && event.target.closest("button, a"))) return;
     event.preventDefault();
