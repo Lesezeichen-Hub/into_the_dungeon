@@ -8,6 +8,9 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="config.js"></script>
   <script defer src="dungeon.js"></script>
+  <script defer src="combat.js"></script>
+  <script defer src="weapon-art.js"></script>
+  <script defer src="realms.js"></script>
   <script defer src="renderer.js"></script>
   <script defer src="characters.js"></script>
   <script defer src="game.js"></script>
@@ -48,7 +51,16 @@
           <div class="vitals">
             <div class="health"><span aria-hidden="true">♥</span><meter id="health-bar" min="0" max="30" value="30" aria-label="Lebenspunkte"></meter><b id="health">30 / 30</b></div>
             <div class="stat"><span aria-hidden="true">◆</span> <b id="gold">0</b> Gold</div>
+            <button type="button" class="stat potion" data-action="bomb" id="bomb" title="Bombe anvisieren (B)">
+              <canvas id="bomb-icon" width="24" height="24" aria-hidden="true"></canvas>
+              <b id="bombs"></b> <span id="bomb-action">Bomben</span> <kbd>B</kbd>
+            </button>
             <button type="button" class="stat potion" data-action="heal" title="Heiltrank trinken (H)"><span aria-hidden="true">✚</span> <b id="potions">2</b> <span>Tränke</span> <kbd>H</kbd></button>
+          </div>
+          <div class="aim-controls" id="aim-controls" hidden>
+            <button class="quiet" data-action="back" type="button">↓ Näher</button>
+            <button class="quiet" data-action="forward" type="button">↑ Weiter</button>
+            <button class="quiet" data-action="cancel" type="button">Abbrechen <kbd>Esc</kbd></button>
           </div>
           <div class="touch-controls" aria-label="Spielsteuerung">
             <button type="button" data-action="left" aria-label="Links drehen">←</button>
@@ -62,7 +74,9 @@
         <section class="gear" aria-labelledby="gear-title">
           <div class="gear-head"><h2 id="gear-title">Ausrüstung</h2><span id="weapon-info"></span></div>
           <div class="weapons" id="weapons"></div>
+          <p id="weapon-detail"></p>
         </section>
+        <nav class="world-links" aria-label="Themenwelten auswählen" id="world-links"></nav>
       </section>
 
       <aside class="sidebar" aria-label="Karte und Steuerung">
@@ -87,7 +101,7 @@
         <section class="panel controls">
           <h2>Steuerung</h2>
           <div class="control-row"><div class="keypad"><button data-action="forward" aria-label="Vorwärts" type="button">↑</button><button data-action="left" aria-label="Links drehen" type="button">←</button><button data-action="back" aria-label="Rückwärts" type="button">↓</button><button data-action="right" aria-label="Rechts drehen" type="button">→</button></div><span>Gehen &amp; drehen</span></div>
-          <div class="control-row"><button data-action="attack" type="button">Leertaste</button><span>Angreifen</span></div>
+          <div class="control-row"><button data-action="attack" type="button">Leertaste</button><span id="attack-label">Angreifen</span></div>
           <div class="control-row"><button data-action="interact" type="button">E</button><span>Öffnen &amp; benutzen</span></div>
         </section>
       </aside>

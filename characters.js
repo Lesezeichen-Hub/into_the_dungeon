@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const { weapons, bestiary, generate, isFloor } = window.Dungeon;
+  const { weapons, relics, fullCharges, bestiary, generate, isFloor } = window.Dungeon;
   const roles = {
     wanderer: { name: "Wanderer", perk: "Ein zusätzlicher Heiltrank zu Beginn." },
     guard: { name: "Schildwache", perk: "6 zusätzliche Lebenspunkte." },
@@ -19,7 +19,7 @@
       damage: Math.floor((level - 1) / 2) + (hero.role === "hunter" ? 1 : 0),
     };
   }
-  const newHero = (name, role) => ({ name, role, xp: 0, owned: ["sword"] });
+  const newHero = (name, role) => ({ name, role, xp: 0, owned: ["sword", ...relics] });
   const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
   const validName = name => typeof name === "string" && name.trim() && name.length <= 32 && !/[\x00-\x1f]/.test(name);
   function check(condition) {
@@ -30,7 +30,7 @@
       && integer(hero.xp, 0, maxXP) && Array.isArray(hero.owned) && hero.owned.includes("sword")
       && hero.owned.every(id => typeof id === "string" && Object.hasOwn(weapons, id))
       && hero.owned.length === new Set(hero.owned).size);
-    return { name: hero.name.trim(), role: hero.role, xp: hero.xp, owned: [...hero.owned] };
+    return { name: hero.name.trim(), role: hero.role, xp: hero.xp, owned: [...new Set([...hero.owned, ...relics])] };
   }
   function validateRun(data, profiles, legacy = false) {
     check(typeof data?.profile === "string" && Object.hasOwn(profiles, data.profile));
@@ -44,7 +44,7 @@
       Object.assign(player, { name: "Runa", role: "wanderer", xp: 0 });
     }
     const hero = character(player);
-    const original = generate(profile.floors[depth], seed, depth);
+    const original = generate(profile.floors[depth], seed, depth, level.layout ?? 1);
     const validTile = tile => Number.isInteger(tile?.x) && Number.isInteger(tile.y) && isFloor(original, tile.x, tile.y);
     check(validTile(player) && integer(player.dir, 0, 3) && hero.owned.includes(player.weapon)
       && integer(player.gold, 0, 10000000) && integer(player.potions, 0, 10000)
@@ -63,6 +63,10 @@
       const saved = level.enemies[index];
       check(validTile(saved) && saved.kind === enemy.kind && integer(saved.hp, -32, bestiary[enemy.kind].hp));
       Object.assign(enemy, { x: saved.x, y: saved.y, hp: saved.hp });
+      if (saved.frozen !== undefined) {
+        check(integer(saved.frozen, 1, 3));
+        enemy.frozen = saved.frozen;
+      }
     });
     check(level.seen && typeof level.seen === "object" && !Array.isArray(level.seen));
     for (const id of Object.keys(level.seen)) {
@@ -71,7 +75,16 @@
       check(original.grid[y]?.[x] !== undefined);
       original.seen[id] = true;
     }
-    const restored = { ...hero, x: player.x, y: player.y, dir: player.dir, health: player.health,
+    const bombs = player.bombs === undefined ? 3 : player.bombs;
+    check(integer(bombs, 0, 10000));
+    const charges = fullCharges();
+    if (player.charges !== undefined) {
+      for (const id of relics) {
+        check(integer(player.charges?.[id], 0, weapons[id].charges));
+        charges[id] = player.charges[id];
+      }
+    }
+    const restored = { ...hero, bombs, charges, x: player.x, y: player.y, dir: player.dir, health: player.health,
       gold: player.gold, potions: player.potions, weapon: player.weapon };
     if (original.theme === "ink" || player.light !== undefined) {
       check(integer(player.light, 0, 30) && integer(player.fuel, 0, 10000));

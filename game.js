@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const { directions, weapons, bestiary, normalizeProfiles, isFloor, distances, generate, at, key } = window.Dungeon;
+  const { directions, weapons, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key } = window.Dungeon;
   const { Renderer, iconArt, drawPortrait, drawEmblem } = window.DungeonRenderer;
   const { roles, newHero, stats, maxXP, validateRun, archive } = window.Characters;
   const $ = id => document.getElementById(id);
@@ -16,13 +16,15 @@
   const base = location.protocol === "file:" ? location.pathname : location.pathname.match(/^\/modules\/\d+/)?.[0] ?? "/";
   const saveKey = `into-the-dungeon@1:${base}`;
   const renderer = new Renderer($("view"), $("map"));
+  $("bomb-icon").getContext("2d").drawImage(window.DungeonRenderer.bombIcon, 0, 0);
   const settings = $("settings");
   if (/^\/modules\/\d+$/.test(base)) $("hub-link").hidden = false;
   const weaponButtons = new Map();
   const keypad = new Map([
+    ["b", "bomb"], ["Escape", "cancel"],
     ["ArrowUp", "forward"], ["ArrowDown", "back"], ["ArrowLeft", "left"], ["ArrowRight", "right"],
     [" ", "attack"], ["e", "interact"], ["h", "heal"], ["m", "map"],
-    ["1", "sword"], ["2", "axe"], ["3", "spear"], ["f", "resource"],
+    ["f", "resource"],
   ]);
   const compass = ["N", "O", "S", "W"];
   const angleStep = Math.PI / 2;
@@ -30,10 +32,12 @@
   let state;
   let mapOpen = true;
   let lastFrame = 0;
-  let attackAt = -Infinity;
+  let attackEffect = null;
   let hurtAt = -Infinity;
   let movement = null;
   let camera;
+  let aim = null;
+  let thrown = null;
 
   const rules = () => profiles[state.profile];
   const floor = () => rules().floors[state.depth];
@@ -44,7 +48,13 @@
     ink: { boss: "Tiefenmaul", relic: "Grubenlicht", intro: "Etwas atmet im Schacht. Deine Fackel brennt für 30 Züge." },
   };
   const world = () => worlds[floor().theme] ?? { boss: "Aschenkönig", relic: "Krone", intro: "Dein Abstieg beginnt. Du hörst Holz knistern." };
-  const enemyName = enemy => enemy.kind === "boss" ? world().boss : bestiary[enemy.kind].name;
+  const enemyName = enemy => {
+    if (enemy.kind === "boss") return world().boss;
+    if (floor().theme === "gallows" && enemy.kind === "skeleton") return "Glockenbüßer";
+    if (floor().theme === "ink" && enemy.kind === "slime") return "Nachtzehrer";
+    return bestiary[enemy.kind].name;
+  };
+  const lootName = () => ({ gallows: "Opferaltar", ink: "Knochenhort" })[floor().theme] ?? "Truhe";
   const bossAlive = () => state.level.enemies.some(enemy => enemy.kind === "boss" && enemy.hp > 0);
   const enemyAt = (x, y) => state.level.enemies.find(enemy => enemy.hp > 0 && at(enemy, x, y));
 
@@ -77,7 +87,7 @@
 
   function startFloor() {
     state.level = generate(floor(), state.seed, state.depth);
-    Object.assign(state.player, state.level.start, { dir: 0 });
+    Object.assign(state.player, state.level.start, { dir: 0, charges: window.Dungeon.fullCharges() });
     snapCamera();
     if (floor().theme === "ink") {
       state.player.light = 30;
@@ -99,7 +109,7 @@
   function startGame(profile, seed, hero = newHero("Runa", "wanderer")) {
     state = {
       profile, seed, config: JSON.stringify(profiles[profile]), depth: 0, turns: 0, status: "playing", log: [],
-      player: { ...hero, owned: [...hero.owned], health: profiles[profile].health + stats(hero).health, gold: 0,
+      player: { ...hero, bombs: 3, owned: [...hero.owned], health: profiles[profile].health + stats(hero).health, gold: 0,
         potions: profiles[profile].potions + Number(hero.role === "wanderer"), weapon: "sword" },
     };
     startFloor();
@@ -132,9 +142,11 @@
   }
 
   function snapCamera() {
+    aim = null;
+    thrown = null;
     camera = { x: state.player.x + .5, y: state.player.y + .5, angle: state.player.dir * angleStep, bob: 0 };
     movement = null;
-    attackAt = -Infinity;
+    attackEffect = null;
     hurtAt = -Infinity;
   }
 
@@ -177,13 +189,23 @@
     const nearby = distances(level, player.x, player.y, 5);
     for (const enemy of level.enemies) {
       if (enemy.hp <= 0) continue;
+      if (enemy.frozen) {
+        if (--enemy.frozen === 0) delete enemy.frozen;
+        continue;
+      }
       const path = nearby.get(key(enemy.x, enemy.y));
+      const shade = level.theme === "ink" && enemy.kind === "slime";
+      const penitent = level.theme === "gallows" && enemy.kind === "skeleton";
       if (path === 1) {
         const curse = level.theme === "gallows" ? Math.ceil(player.doom / 3) : 0;
         const attack = bestiary[enemy.kind].damage + curse + Number(level.theme === "ink" && !player.light);
+        if (penitent && player.doom > 0) {
+          enemy.hp = Math.min(bestiary.skeleton.hp, enemy.hp + 1);
+          log("Der Glockenbüßer regeneriert im Fluch 1 LP.");
+        }
         damage(attack, `${enemyName(enemy)} trifft dich für ${attack} Schaden.`);
         if (state.status === "dead") break;
-      } else if (path > 1 && state.turns % 2 === 0) {
+      } else if (path > 1 && (shade ? !player.light || state.turns % 4 === 0 : state.turns % 2 === 0)) {
         const step = directions.map(([dx, dy]) => [enemy.x + dx, enemy.y + dy])
           .find(([x, y]) => nearby.get(key(x, y)) === path - 1 && !enemyAt(x, y));
         if (step) [enemy.x, enemy.y] = step;
@@ -223,35 +245,73 @@
     advanceTurn();
   }
 
-  function targetWithin(range) {
-    const { player, level } = state;
-    const [dx, dy] = directions[player.dir];
-    for (let step = 1; step <= range; step++) {
-      const x = player.x + dx * step, y = player.y + dy * step;
-      if (!isFloor(level, x, y)) break;
-      const enemy = enemyAt(x, y);
-      if (enemy) return enemy;
+  function strike(enemy, amount) {
+    const { gold } = bestiary[enemy.kind];
+    const name = enemyName(enemy);
+    enemy.hp -= amount;
+    if (enemy.hp <= 0) {
+      state.player.gold += gold;
+      log(`${name} besiegt. +${gold} Gold.`);
+      gainXP(enemy.kind === "boss" ? 30 : gold + 3);
+    } else {
+      log(`${name} hat noch ${enemy.hp} LP.`);
     }
-    return null;
   }
 
   function attack() {
-    const weapon = weapons[state.player.weapon];
-    const enemy = targetWithin(weapon.range);
-    attackAt = performance.now();
-    if (enemy) {
-      const { gold } = bestiary[enemy.kind];
-      const name = enemyName(enemy);
-      enemy.hp -= weapon.damage + stats(state.player).damage;
-      if (enemy.hp <= 0) {
-        state.player.gold += gold;
-        log(`${name} besiegt. +${gold} Gold.`);
-        gainXP(enemy.kind === "boss" ? 30 : gold + 3);
-      } else {
-        log(`${name}: ${enemy.hp} LP nach deinem Treffer.`);
+    const effect = window.Combat.attack(state, stats(state.player).damage, strike, log, maxHealth);
+    if (!effect) return;
+    attackEffect = { ...effect, start: performance.now() };
+    const turns = weapons[effect.kind].turns ?? 1;
+    for (let turnIndex = 0; turnIndex < turns; turnIndex++) advanceTurn();
+  }
+
+  function throwBomb() {
+    if (!aim.range) return;
+    const { player, level } = state;
+    const { area, range } = aim;
+    aim = null;
+    thrown = { range, start: performance.now() };
+    player.bombs--;
+    let hits = 0;
+    for (const enemy of level.enemies) {
+      const distance = area.get(key(enemy.x, enemy.y));
+      if (enemy.hp <= 0 || distance === undefined) continue;
+      strike(enemy, [18, 12, 6][distance]);
+      hits++;
+    }
+    let traps = 0;
+    for (const trap of level.traps) {
+      if (trap.active && area.has(key(trap.x, trap.y))) {
+        trap.active = false;
+        traps++;
       }
-    } else log("Dein Angriff geht ins Leere.");
-    for (let turnIndex = 0; turnIndex < weapon.turns; turnIndex++) advanceTurn();
+    }
+    log(`Explosion · ${hits} Gegner getroffen, ${traps} Fallen zerstört.`);
+    if (range <= 2) {
+      const loss = range === 1 ? 12 : 6;
+      damage(loss, `Die eigene Bombe kostet dich ${loss} LP.`);
+    }
+    advanceTurn();
+  }
+
+  function aimBomb(action) {
+    if (!aim) {
+      if (!state.player.bombs) {
+        log("Deine Bomben sind verbraucht. Suche weitere Beute.");
+        return;
+      }
+      aim = bombTarget(state.level, state.player, 3);
+    } else if (action === "cancel") {
+      aim = null;
+    } else if (action === "bomb" || action === "attack") {
+      throwBomb();
+    } else if (action === "forward" || action === "back") {
+      aim = bombTarget(state.level, state.player, aim.range + (action === "forward" ? 1 : -1));
+    } else if (action === "left" || action === "right") {
+      turn(action === "left" ? -1 : 1);
+      aim = bombTarget(state.level, state.player, aim.range || 3);
+    }
   }
 
   function nearbyObject() {
@@ -278,6 +338,10 @@
       state.player.gold += chest.gold;
       if (chest.potion) state.player.potions++;
       const loot = [`${chest.gold} Gold`];
+      if (state.level.items.indexOf(chest) % 2 === 0) {
+        state.player.bombs++;
+        loot.push("1 Bombe");
+      }
       if (floor().theme === "ink") {
         state.player.fuel++;
         loot.push("1 Fackel");
@@ -290,7 +354,7 @@
         state.player.owned.push(chest.weapon);
         loot.push(weapons[chest.weapon].name);
       }
-      log(`Truhe geöffnet: ${loot.join(", ")}.`);
+      log(`${lootName()} geplündert · ${loot.join(", ")}.`);
       gainXP(floor().theme === "ink" ? 20 : 10);
       advanceTurn();
     } else if (target?.type === "trap") {
@@ -337,6 +401,15 @@
       return;
     }
     if (state.status !== "playing") return;
+    attackEffect = null;
+    thrown = null;
+    if (aim && !["bomb", "attack", "forward", "back", "left", "right", "cancel"].includes(action)) aim = null;
+    if (aim || action === "bomb") {
+      aimBomb(action);
+      reveal();
+      update();
+      return;
+    }
     switch (action) {
       case "forward": move(1); break;
       case "back": move(-1); break;
@@ -384,6 +457,14 @@
     $("health-bar").max = maxHealth();
     $("health-bar").value = player.health;
     $("gold").textContent = player.gold;
+    $("bombs").textContent = player.bombs;
+    $("bomb-action").textContent = aim ? "Werfen" : "Bomben";
+    $("bomb").setAttribute("aria-pressed", String(Boolean(aim)));
+    $("bomb").disabled = status !== "playing" || !player.bombs;
+    $("bomb").title = aim ? "Bombe werfen (B oder Leertaste)" : "Bombe anvisieren (B)";
+    $("aim-controls").hidden = !aim;
+    $("attack-label").textContent = aim ? "Bombe werfen" : "Angreifen";
+    document.querySelector(".touch-controls [data-action=attack]").textContent = aim ? "Werfen" : "Angriff";
     $("potions").textContent = player.potions;
     $("compass").textContent = compass[player.dir];
     $("view").setAttribute("aria-label", `Egoansicht: ${floor().name}. Blickrichtung ${["Norden", "Osten", "Süden", "Westen"][player.dir]}.`);
@@ -402,16 +483,37 @@
       const owned = player.owned.includes(kind);
       button.disabled = !owned || status !== "playing";
       button.setAttribute("aria-pressed", String(player.weapon === kind));
-      description.textContent = owned ? weapons[kind].detail.replace(/^\d+/, weapons[kind].damage + bonus.damage) : "Im Dungeon zu finden";
+      const weapon = weapons[kind];
+      button.classList.toggle("spent", player.charges[kind] === 0);
+      if (!owned) description.textContent = "Noch verborgen";
+      else if (weapon.charges) description.textContent = `${player.charges[kind]} / ${weapon.charges} ${weapon.charges === 1 ? "Ladung" : "Ladungen"}`;
+      else description.textContent = `${weapon.damage + bonus.damage} Schaden`;
     }
-    $("weapon-info").textContent = `${weapons[player.weapon].name} ausgerüstet`;
+    const weapon = weapons[player.weapon];
+    const damageLabel = weapon.damage ? `${player.weapon === "wheel" ? "2 × " : ""}${weapon.damage + bonus.damage} Schaden` : "Raum vernichten";
+    $("weapon-info").textContent = `${weapon.name} · ${damageLabel}`;
+    $("weapon-detail").textContent = weapon.detail + (weapon.charges ? " Lädt sich beim Abstieg auf." : "");
     const target = nearbyObject();
     const exitPrompt = depth + 1 === rules().floors.length ? `E · ${world().relic} bergen` : "E · Zur nächsten Ebene";
-    const targetPrompt = { chest: "E · Truhe öffnen", trap: "E · Falle entschärfen", exit: bossAlive() ? "Durchgang versiegelt" : exitPrompt };
-    const enemy = targetWithin(weapons[player.weapon].range);
+    const targetPrompt = { chest: `E · ${lootName()} plündern`, trap: "E · Falle entschärfen", exit: bossAlive() ? "Durchgang versiegelt" : exitPrompt };
+    const { targets, area } = window.Combat.targeting(state);
+    const enemy = targets[0];
     $("prompt").textContent = status !== "playing" ? "" : enemy
       ? `${enemyName(enemy)} · Leertaste zum Angriff`
       : (targetPrompt[target?.type] ?? (state.turns === 0 ? "↑ · Vorwärts in den Dungeon" : ""));
+    if (status === "playing" && player.charges[player.weapon] === 0) {
+      $("prompt").textContent = "Relikt erschöpft · Waffe wechseln";
+    } else if (status === "playing" && player.weapon === "hand") {
+      $("prompt").textContent = `Hand Gottes · ${targets.length} Gegner im Wirkungsbereich`;
+    } else if (targets.length > 1) {
+      $("prompt").textContent = `${weapon.name} · ${targets.length} Ziele · Leertaste`;
+    }
+    if (aim) {
+      const risk = aim.range <= 2 ? ` · Gefahr −${aim.range === 1 ? 12 : 6} LP` : "";
+      $("prompt").textContent = aim.range
+        ? `Wurfweite ${aim.range} · Radius 2${risk} · B werfen`
+        : "Mauer im Weg · Mit ← oder → drehen";
+    }
     const showEnding = status !== "playing";
     const openingEnding = showEnding && $("ending").hidden;
     $("ending").hidden = !showEnding;
@@ -420,16 +522,19 @@
       ? `${rules().name} ist bezwungen. Du hast ${player.gold} Gold geborgen.`
       : `Du bist auf Ebene ${depth + 1} gefallen und hast ${player.gold} Gold gefunden.`;
     if (openingEnding) $("restart").focus({ preventScroll: true });
-    renderer.drawMap(state);
+    renderer.drawMap(state, aim, player.charges.hand ? area : null);
     save();
   }
 
   function animate(now) {
     requestAnimationFrame(animate);
-    if (paused() || state.status !== "playing") return;
-    const swinging = Math.max(0, 1 - (now - attackAt) / 260);
+    if (paused() || (state.status !== "playing" && !thrown && !attackEffect)) return;
+    if (attackEffect) {
+      attackEffect.progress = Math.max(0, now - attackEffect.start) / weapons[attackEffect.kind].duration;
+      if (attackEffect.progress >= 1) attackEffect = null;
+    }
     const hurt = Math.max(0, 1 - (now - hurtAt) / 270);
-    if (now - lastFrame < (movement || swinging || hurt ? 30 : 83)) return;
+    if (now - lastFrame < (movement || attackEffect || hurt || thrown ? 16 : 83)) return;
     lastFrame = now;
     if (movement) {
       const time = Math.max(0, Math.min(1, (now - movement.start) / motionDuration));
@@ -440,7 +545,9 @@
       camera.bob = (Math.abs(movement.dx) + Math.abs(movement.dy)) * Math.sin(progress * Math.PI) * 4;
       if (time === 1) movement = null;
     }
-    renderer.draw(state, camera, now, { swing: Math.sin(swinging * Math.PI), hurt });
+    if (thrown && now - thrown.start >= 650) thrown = null;
+    const throwing = thrown && { range: thrown.range, progress: Math.max(0, now - thrown.start) / 650 };
+    renderer.draw(state, camera, now, { attack: attackEffect, hurt, aim, throwing });
   }
 
   for (const [index, [kind, weapon]] of Object.entries(weapons).entries()) {
@@ -448,7 +555,9 @@
     button.className = "weapon";
     button.type = "button";
     button.dataset.action = kind;
-    button.title = `${weapon.name} ausrüsten (${index + 1})`;
+    const hotkey = "1234567890qr"[index];
+    keypad.set(hotkey, kind);
+    button.title = `${weapon.name} (${hotkey.toUpperCase()}) · ${weapon.detail}`;
     const icon = iconArt[kind];
     icon.setAttribute("aria-hidden", "true");
     const label = document.createElement("span");
@@ -456,7 +565,7 @@
     name.textContent = weapon.name;
     const description = document.createElement("small");
     const shortcut = document.createElement("kbd");
-    shortcut.textContent = index + 1;
+    shortcut.textContent = hotkey.toUpperCase();
     label.append(name, description);
     button.append(icon, label, shortcut);
     $("weapons").append(button);
@@ -508,10 +617,33 @@
     state = saved;
     snapCamera();
     update();
-    renderer.draw(state, camera, performance.now(), { swing: 0, hurt: 0 });
+    renderer.draw(state, camera, performance.now(), { hurt: 0 });
     if (state.status === "playing") $("view").focus({ preventScroll: true });
   }
   const savedHeroes = archive({ key: saveKey, profiles, current: () => state, resume, setup: openSettings, update });
+  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"]]) {
+    const profile = profiles[id];
+    if (!profile) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.theme = profile.floors[0].theme;
+    const icon = document.createElement("canvas");
+    icon.width = icon.height = 48;
+    icon.setAttribute("aria-hidden", "true");
+    drawEmblem(icon, button.dataset.theme);
+    const label = document.createElement("span");
+    label.textContent = profile.name;
+    const caption = document.createElement("small");
+    caption.textContent = "Inspiriert von " + inspiration;
+    label.append(caption);
+    button.append(icon, label);
+    button.addEventListener("click", () => {
+      openSettings();
+      $("profile").value = id;
+      describeProfile();
+    });
+    $("world-links").append(button);
+  }
   $("setup").addEventListener("click", () => openSettings());
   $("restart").addEventListener("click", () => openSettings());
   $("close-setup").addEventListener("click", () => settings.close());
@@ -539,6 +671,7 @@
     if (!action || (action === "attack" && event.target.closest("button, a"))) return;
     event.preventDefault();
     if (event.repeat && !["forward", "back", "left", "right"].includes(action)) return;
+    if (event.repeat && aim && ["forward", "back"].includes(action)) return;
     if (event.repeat && movement && performance.now() - movement.start < motionDuration) return;
     command(action);
   });
@@ -547,6 +680,6 @@
   if (state) snapCamera();
   else startGame(defaultProfile, randomSeed());
   update();
-  renderer.draw(state, camera, performance.now(), { swing: 0, hurt: 0 });
+  renderer.draw(state, camera, performance.now(), { hurt: 0 });
   requestAnimationFrame(animate);
 })();

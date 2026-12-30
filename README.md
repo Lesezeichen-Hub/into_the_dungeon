@@ -14,12 +14,42 @@ Im Hub **Hinzufügen → Lokales Modul** wählen, eine Gruppe auswählen und den
 | ← / → | Um 90° drehen |
 | Leertaste | Mit der ausgerüsteten Waffe angreifen |
 | E | Truhe öffnen, benachbarte Falle entschärfen oder Durchgang benutzen |
-| 1 / 2 / 3 | Schwert, Streitaxt oder Speer ausrüsten |
+| 1 bis 0, Q, R | Waffe ausrüsten |
 | H | Einen Heiltrank trinken |
 | M | Die Karte ein- oder ausblenden |
 | F | In Gelbe Vesper ein Omen einsetzen, im Lichtschacht eine Fackel entzünden |
+| B | Bombe anvisieren, mit B oder der Leertaste werfen |
+| ↑ / ↓ beim Zielen | Wurfweite erhöhen oder verringern |
+| Esc | Zielen abbrechen |
 
-Die Steuerung ist auch anklickbar. Monster reagieren auf Aktionen wie Laufen, Angreifen und Heilen. Drehungen kosten keinen Zug. Das Schwert ist von Beginn an verfügbar, die Axt verbraucht für hohen Schaden zwei Züge und der Speer trifft bis zu zwei Felder weit. Waffen und Heiltränke liegen in Truhen. Auf ausgewählten Etagen ist der Durchgang versiegelt, solange der Aschenkönig lebt.
+Die Steuerung ist auch anklickbar. Monster reagieren auf Aktionen wie Laufen, Angreifen und Heilen. Drehungen kosten keinen Zug. Auf ausgewählten Etagen versiegelt ein Boss den Durchgang.
+
+## Waffen und Relikte
+
+Wähle die Waffe per Taste oder im Ausrüstungsgürtel und greife mit der Leertaste oder **Angriff** an. Schwert und neun Relikte stehen sofort bereit. Axt und Speer liegen in den ersten Beuteplätzen der entsprechenden Etagen. Die drei Nahkampfwaffen haben unbegrenzte Einsätze. Die Relikte laden sich bei jedem Abstieg auf. Ein Fehlschlag kostet einen Zug und erhält die Ladung.
+
+| Taste | Waffe | Wirkung | Einsätze pro Etage |
+| --- | --- | --- | --- |
+| 1 | Schwert | Schneller Hieb direkt vor dir | ∞ |
+| 2 | Streitaxt | Rundhieb nach vorn, links und rechts in zwei Zügen | ∞ |
+| 3 | Speer | Durchbohrt die ersten zwei Felder | ∞ |
+| 4 | Zahnorgel | Schießt eine Salve Backenzähne bis zu sechs Felder weit | 4 |
+| 5 | Galgenhaken | Zieht ein Ziel heran und unterbindet den Gegenangriff | 3 |
+| 6 | Höllenschlund | Verbrennt einen drei Felder langen Kegel | 3 |
+| 7 | Donnerwirbel | Kettenblitz auf bis zu vier Gegner | 3 |
+| 8 | Blutkelch | Entzieht Leben und heilt bis zu 6 LP | 2 |
+| 9 | Totenglocke | Stößt Gegner ringsum bis zu zwei Felder entfernt zurück | 3 |
+| 0 | Frostauge | Friert einen Gegner für drei Gegnerzüge ein | 3 |
+| Q | Ketzerrad | Durchsägt eine Reihe auf dem Hin- und Rückweg | 3 |
+| R | Hand Gottes | Vernichtet alle Gegner und Bosse im goldfarbenen Kartenbereich | 1 |
+
+Die Hand Gottes erfasst die offene Raumfläche um dich herum, auch hinter dir. Mauerecken und schmale Türen begrenzen die Wirkung. In einem Gang reicht sie bis zur nächsten Kreuzung. Beim Ausrüsten siehst du die Zahl der betroffenen Gegner. Spielstände halten Ladungen und eingefrorene Gegner fest.
+
+## Bomben
+
+Du beginnst mit drei Bomben. Weitere findest du bei jedem zweiten Beuteplatz, angefangen mit dem ersten auf jeder Etage. Mit **B** oder einem Klick auf **Bomben** zielst du bis zu fünf Felder geradeaus. Die Pfeiltasten ändern Wurfweite und Blickrichtung. Boden und Karte zeigen die Gefahrenzone. Zum Werfen drückst du **B**, die **Leertaste** oder **Werfen**. Nur der Wurf kostet einen Zug.
+
+Die Explosion verursacht im Zentrum 18 Schaden, ein Feld entfernt 12 und zwei Felder entfernt 6. Sie breitet sich über begehbare Felder in den vier Hauptrichtungen aus und zerstört aktive Fallen. Mauern blockieren den direkten Weg. Bei kurzer Wurfweite trifft die Explosion auch die eigene Figur.
 
 ## Charaktere und Spielstände
 
@@ -35,10 +65,10 @@ Der Browser speichert nach jeder Aktion automatisch für diese Modul-URL. Das St
 
 ## Zwei weitere Welten
 
-Unter **Spiel einrichten → Dungeon-Profil** stehen zwei eigene Kampagnen mit jeweils drei Etagen zur Auswahl. Die Pixelgrafiken und Abenteuer wurden für dieses Spiel entwickelt.
+Die beiden Weltenschaltflächen unter der Ausrüstung öffnen die Einrichtung für jeweils drei Etagen. Die Pixelgrafiken und Abenteuer wurden für dieses Spiel entwickelt.
 
-- **Gelbe Vesper** greift die apokalyptische Stimmung von [MÖRK BORG](https://www.morkborg.com/) auf. Alle 20 Züge schlägt eine Glocke. Je nach Fluchstufe richten Gegner 1 bis 3 Punkte mehr Schaden an. Ab dem siebten Schlag kostet jedes Läuten zusätzlich 5 LP. Mit F verbrauchst du ein Omen und senkst den Fluch um bis zu zwei Stufen. Truhen enthalten weitere Omen. Besiege den Glockenwurm und birg das Siegel.
-- **Lichtschacht** greift die Lichtknappheit und Schatzsuche aus [Shadowdark](https://www.thearcanelibrary.com/pages/shadowdark) auf. Eine Fackel brennt hier 30 Spielzüge. Ohne Licht schrumpft die Sicht und Gegner verursachen einen Punkt mehr Schaden. Jede Etage beginnt mit einer brennenden Fackel und einer Reserve. Truhen liefern Nachschub und 20 EP. Im letzten Gewölbe bewacht das Tiefenmaul das Grubenlicht.
+- **Gelbe Vesper** greift die apokalyptische Stimmung von [MÖRK BORG](https://www.morkborg.com/) auf. Unter der schwarzen Sonne durchquerst du Glockenhöfe mit Opferaltären. Alle 20 Züge schlägt eine Glocke. Je nach Fluchstufe richten Gegner 1 bis 3 Punkte mehr Schaden an. Glockenbüßer heilen sich bei jedem Angriff um 1 LP, solange der Fluch wirkt. Ab dem siebten Schlag kostet jedes Läuten zusätzlich 5 LP. Mit F verbrauchst du ein Omen und senkst den Fluch um bis zu zwei Stufen. Altäre enthalten weitere Omen. Besiege den Glockenwurm und birg das Siegel.
+- **Lichtschacht** greift die Lichtknappheit und Schatzsuche aus [Shadowdark](https://www.thearcanelibrary.com/pages/shadowdark) auf. Die Fackel brennt in den Tropfsteingängen 30 Züge. Ohne Licht schrumpft die Sicht und Gegner verursachen einen Punkt mehr Schaden. Nachtzehrer bewegen sich im Licht jeden vierten Zug, im Dunkeln jeden Zug. Jede Etage beginnt mit einer brennenden Fackel und einer Reserve. Knochenhorte liefern Nachschub und 20 EP. Im letzten Gewölbe bewacht das Tiefenmaul das Grubenlicht.
 
 ## Eigene Dungeon-Profile
 

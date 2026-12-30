@@ -74,6 +74,15 @@
     return canvas;
   }
 
+  const realms = window.createRealms(art, noise);
+  const bombIcon = art(24,24,(r,p) => {
+    r("#c7974f",10,5,7,5); r("#efbc59",13,3,2,4); r("#ede0bd",14,2,6,2);
+    r("#ff5837",19,0,2,7); r("#ffd55f",17,2,6,2);
+    p("#15131c",[[2,12],[8,7],[16,7],[21,12],[21,19],[16,24],[7,24],[2,19]]);
+    p("#717580",[[3,12],[8,8],[15,8],[20,12],[20,18],[15,22],[7,22],[3,18]]);
+    p("#2b2936",[[5,16],[11,11],[17,10],[20,15],[17,20],[9,21]]);
+    r("#fff1cc",7,11,4,2);r("#a8a6ac",5,13,2,3);
+  });
   const torchFrames = [0, 1, 2].map(frame => art(32, 64, (r, p) => {
     r("#1c1517", 9, 60, 14, 4); r("#49322e", 12, 54, 8, 7);
     r("#271b20", 13, 26, 6, 30); r("#8a5540", 14, 29, 2, 26); r("#c5824b", 15, 32, 1, 12);
@@ -310,6 +319,8 @@
     }),
   };
 
+  const drawWeapon = window.weaponArt(art, noise, iconArt);
+
   function ray(level, x, y, dx, dy) {
     let mx = Math.floor(x), my = Math.floor(y);
     const scaleX = Math.abs(1 / dx), scaleY = Math.abs(1 / dy);
@@ -364,6 +375,7 @@
       const { width, height } = this.canvas;
       const { data } = this.frame;
       const palette = palettes[level.theme];
+      const realm = realms[level.theme];
       const ink = level.theme === "ink";
       const cursed = level.theme === "gallows";
       const darkness = ink && player.light === 0;
@@ -374,15 +386,14 @@
       const scale = height * .92;
       const horizon = Math.floor(height * .47 + camera.bob);
       const halfWidth = width / 2;
+      const paint = (index, texture, pixel, intensity) => {
+        data[index] = texture[pixel] * intensity;
+        data[index + 1] = texture[pixel + 1] * intensity;
+        data[index + 2] = texture[pixel + 2] * intensity;
+        data[index + 3] = 255;
+      };
+      const glow = darkness ? .25 : ink ? .81 + Math.min(10, player.light) * .04 : 1.18;
       const write = (index, color, value, light, torch, fog) => {
-        if (ink) {
-          const hatch = ((index / 4 + Math.floor(index / 4 / width)) % 4 === 0) ? .78 : 1;
-          light *= hatch * (darkness ? .3 : .8 + Math.min(player.light, 10) * .04);
-          value = Math.floor(value * 5) / 4;
-        } else if (cursed) {
-          value = Math.max(.12, Math.floor(value * 4) / 3);
-          light *= 1 + player.doom * .025;
-        }
         data[index] = (color[0] * light * (1 + (palette.warm[0] - 1) * torch) * value) + darkR * fog;
         data[index + 1] = (color[1] * light * (1 + (palette.warm[1] - 1) * torch) * value) + darkG * fog;
         data[index + 2] = (color[2] * light * (1 + (palette.warm[2] - 1) * torch) * value) + darkB * fog;
@@ -397,14 +408,26 @@
         const top = horizon - projected / 2;
         const bottom = horizon + projected / 2;
         const wallTexture = wallTextures[(wall.mx * 3 + wall.my * 7) % wallTextures.length];
+        const relief = realm?.walls[(wall.mx * 5 + wall.my * 7) % 3];
+        const skyX = Math.floor((camera.angle + Math.atan(screen)) * (3 * 512 / (2 * Math.PI)) + 256) & 511;
         const wallWarmth = this.lightGrid[wall.my]?.[wall.mx] ?? 0;
         const wallFog = 1 - 1 / (1 + wall.distance * .22);
         const wallLight = (.18 + .81 / (1 + wall.distance * .50) + wallWarmth * flicker * .8) * (wall.side ? 1 : .79);
         for (let row = 0; row < height; row++) {
           const index = (row * width + col) * 4;
+          if (cursed && row < top) {
+            const skyY = Math.max(0, Math.min(127, Math.floor(row - camera.bob)));
+            paint(index, realm.sky, (skyY * 512 + skyX) * 4, 1 - player.doom * .045);
+            continue;
+          }
           if (row >= top && row <= bottom) {
             const v = Math.min(textureSize - 1, Math.floor((row - top) / projected * textureSize));
             const edge = ((col - halfWidth) / halfWidth) ** 2;
+            if (realm) {
+              const light = (.28 + 1 / (1 + wall.distance * .22) + wallWarmth * flicker * .32) * glow;
+              paint(index, relief, (v * 64 + wall.u) * 4, light * (wall.side ? 1 : .79) * (1 - edge * .3));
+              continue;
+            }
             write(index, palette.stone, wallTexture[v * textureSize + wall.u] * (1 - edge * .26), wallLight, wallWarmth, wallFog);
             continue;
           }
@@ -418,17 +441,49 @@
           const warmth = this.lightGrid[ty]?.[tx] ?? 0;
           const light = (.15 + .63 / (1 + distance * .66) + warmth * flicker * .71) * (below ? 1 : .57);
           const surface = below ? floorTexture : ceilingTexture;
-          write(index, palette.floor, surface[v * textureSize + u], light, warmth, 1 - 1 / (1 + distance * .22));
+          if (realm) {
+            const rune = cursed && (tx + 2 * ty) % 4 === 1;
+            const tile = rune ? realm.runes : below ? realm.floor : realm.ceiling;
+            const intensity = below ? .44 + light : .27 + light * .85;
+            paint(index, tile, (v * 64 + u) * 4, intensity * glow);
+          } else {
+            write(index, palette.floor, surface[v * textureSize + u], light, warmth, 1 - 1 / (1 + distance * .22));
+          }
+          if (below && motion.aim) {
+            const hit = motion.aim.area.get(tx + "," + ty);
+            if (hit !== undefined) {
+              const edge = u < 3 || v < 3 || u > 60 || v > 60;
+              data[index] = edge ? 255 : 140 + data[index] * .4;
+              data[index + 1] = hit === 0 ? 40 : edge ? 206 : 68;
+              data[index + 2] = edge ? 20 : 49;
+            }
+          }
         }
       }
       const ctx = this.ctx;
       ctx.putImageData(this.frame, 0, 0);
+      const attack = motion.attack;
+      const impact = attack?.kind === "hand" ? .51 : .42;
+      const enemies = attack && attack.progress < impact ? attack.enemies : level.enemies;
+      const points = [];
+      if (attack) {
+        for (const target of attack.targets) {
+          const sx = target.x + .5 - camera.x, sy = target.y + .5 - camera.y;
+          const distance = sx * dx + sy * dy;
+          if (distance < .2) continue;
+          const col = Math.round(halfWidth + halfWidth * (sy * dx - sx * dy) / (distance * fov));
+          if (col < 0 || col >= width || distance > this.depth[col] + .02) continue;
+          const targetY = horizon + scale * (.5 - sizes[target.kind][1] * .53) / distance;
+          points.push([col, Math.round(targetY)]);
+        }
+        if (!points.length) points.push([halfWidth,horizon]);
+      }
       const objects = [
         { ...level.exit, sprite: "exit" },
         ...level.items.map(item => ({ ...item, sprite: item.open ? "open" : "chest" })),
         ...level.traps.map(trap => ({ ...trap, sprite: trap.active ? "trap" : "sprung" })),
         ...level.torches.map(torch => ({ ...torch, sprite: "torch" })),
-        ...level.enemies.filter(enemy => enemy.hp > 0).map(enemy => ({ ...enemy, sprite: enemy.kind })),
+        ...enemies.filter(enemy => enemy.hp > 0).map(enemy => ({ ...enemy, sprite: enemy.kind })),
       ].map(object => {
         const sx = object.x + .5 + (object.offset ?? 0) - camera.x;
         const sy = object.y + .5 - camera.y;
@@ -437,10 +492,16 @@
         .sort((a, b) => b.distance - a.distance);
       for (const object of objects) {
         if (darkness && object.distance > 1.7 && object.sprite !== "torch") continue;
-        const [wide, tall] = sizes[object.sprite];
+        let [wide, tall] = sizes[object.sprite];
         let sprite = sprites[object.sprite];
         if (object.sprite === "torch") sprite = torchFrames[Math.floor(now / 95 + object.x + object.y) % torchFrames.length];
         if (object.sprite === "boss" && bosses[level.theme]) sprite = bosses[level.theme];
+        if (realm?.sprites[object.sprite]) {
+          sprite = realm.sprites[object.sprite];
+          if (object.sprite === "chest" || object.sprite === "open") wide = tall = .98;
+          if (object.sprite === "torch") { wide = .6; tall = 1.2; }
+          if (object.sprite === "slime") { wide = .98; tall = .86; }
+        }
         const screenX = halfWidth + object.lateral / (object.distance * fov) * halfWidth;
         const spriteWidth = scale * wide / object.distance;
         const spriteHeight = scale * tall / object.distance;
@@ -451,35 +512,70 @@
           if (object.distance > this.depth[col] + .02) continue;
           const sourceX = Math.min(sprite.width - 1, Math.floor((col - left) / spriteWidth * sprite.width));
           ctx.drawImage(sprite, sourceX, 0, 1, sprite.height, col, top, 1, Math.ceil(spriteHeight));
+          if (object.frozen) {
+            ctx.fillStyle = col % 7 === 0 ? "#ddffffaf" : "#47cdff64";
+            const frost = Math.floor(spriteHeight * (.54 + .25 * noise(Math.floor(col / 4), 3)));
+            ctx.fillRect(col, top + Math.ceil(spriteHeight) - frost, 1, frost);
+          }
         }
       }
       ctx.globalAlpha = 1;
-      this.drawWeapon(player.weapon, width, height, camera.bob, motion.swing);
+      if (ink) {
+        const flame = torchFrames[Math.floor(now / 95) % torchFrames.length];
+        const y = Math.floor(height - 128 + camera.bob);
+        if (darkness) {
+          ctx.drawImage(flame, 0, 24, 32, 40, 15, y + 72, 96, 120);
+        } else {
+          const halo = ctx.createRadialGradient(64, y+52, 4, 64, y+52, 98);
+          halo.addColorStop(0, "rgba(255,154,53,.42)");
+          halo.addColorStop(1, "rgba(255,126,37,0)");
+          ctx.fillStyle = halo;
+          ctx.fillRect(0,y-52,166,210);
+          ctx.drawImage(flame, 15, y, 96, 192);
+        }
+      }
+      if (motion.aim) {
+        ctx.drawImage(bombIcon, width - 113, height - 90, 84, 84);
+        if (motion.aim.range) {
+          const targetY = Math.min(height - 18, Math.floor(horizon + scale * .43 / motion.aim.range));
+          ctx.fillStyle = "#ffcc58";
+          ctx.fillRect(halfWidth - 10, targetY, 20, 2);
+          ctx.fillRect(halfWidth - 1, targetY - 7, 2, 15);
+        }
+      } else if (motion.throwing) {
+        this.drawThrow(motion.throwing, width, height, horizon, scale);
+      } else drawWeapon(ctx, player.weapon, camera.bob, now, attack, points);
       if (motion.hurt > 0) {
         ctx.fillStyle = `rgba(182,46,34,${motion.hurt * .32})`;
         ctx.fillRect(0, 0, width, height);
       }
     }
 
-    drawWeapon(kind, width, height, bob, swing) {
+    drawThrow({ progress, range }, width, height, horizon, scale) {
       const ctx = this.ctx;
-      const size = kind === "spear" ? 144 : 127;
-      ctx.save();
-      ctx.translate(width * .78 - swing * 86, height + 9 + bob * 1.8 - swing * 27);
-      ctx.rotate(-.27 - swing * .78);
-      ctx.drawImage(iconArt[kind], -27, -size, size, size);
-      ctx.fillStyle = "#302329";
-      ctx.fillRect(-18, -31, 30, 39);
-      ctx.fillStyle = "#805141";
-      ctx.fillRect(-20, -35, 27, 16);
-      ctx.fillStyle = "#aa7559";
-      ctx.fillRect(-20, -35, 19, 4);
-      ctx.fillStyle = "#52373a";
-      ctx.fillRect(-16, -18, 25, 26);
-      ctx.restore();
+      const x = width / 2;
+      const y = Math.min(height - 14, horizon + scale * .42 / range);
+      if (progress < .5) {
+        const t = progress * 2;
+        const size = 58 * (1 - t) + 35 / range;
+        ctx.drawImage(bombIcon, Math.floor(x + (1 - t) * 130 - size / 2),
+          Math.floor(height * (1 - t) + y * t - 120 * Math.sin(t * Math.PI) - size), size, size);
+        return;
+      }
+      const t = progress * 2 - 1;
+      const radius = (19 + t * 88) / Math.sqrt(range);
+      ctx.globalAlpha = 1 - t * t;
+      for (let i = 0; i < 95; i++) {
+        const angle = i * 2.4, speed = noise(i, 7);
+        const size = Math.ceil((1 - t) * 12 + speed * 7);
+        ctx.fillStyle = ["#ff6327", "#fff4a8", "#ffcb26", "#dd462d", "#8d7971"][i % 5];
+        ctx.fillRect(Math.floor(x + Math.cos(angle) * radius * speed),
+          Math.floor(y + (Math.sin(angle) - .55) * radius * speed - t * 25), size, size);
+      }
+      ctx.globalAlpha = 1;
     }
 
-    drawMap(state) {
+    drawMap(state, aim, area) {
       const { level, player } = state;
       const { width, height } = this.map;
       const ctx = this.map.getContext("2d");
@@ -498,11 +594,19 @@
       };
       for (const id of Object.keys(level.seen)) {
         const [x, y] = id.split(",").map(Number);
-        tile(x, y, isFloor(level, x, y) ? "#5d5547" : "#303432");
+        const path = area?.has(id) && !aim ? "#c3923e" : "#5d5547";
+        tile(x, y, isFloor(level, x, y) ? path : "#303432");
       }
       for (const item of level.items) if (!item.open && level.seen[`${item.x},${item.y}`]) tile(item.x, item.y, "#c99254", 1);
       for (const trap of level.traps) if (trap.active && level.seen[`${trap.x},${trap.y}`]) tile(trap.x, trap.y, "#b2685b", 1);
       if (level.seen[`${level.exit.x},${level.exit.y}`]) tile(level.exit.x, level.exit.y, "#8cc3b3");
+      if (aim) {
+        for (const [id, distance] of aim.area) {
+          if (!level.seen[id]) continue;
+          const [x,y] = id.split(",").map(Number);
+          tile(x, y, ["#fff196","#ff8f3f","#ba4e35"][distance]);
+        }
+      }
       const cx = left + (player.x + .5) * size, cy = top + (player.y + .5) * size;
       const marker = Math.max(3, size / 2 + 1);
       ctx.save();
@@ -519,5 +623,5 @@
     }
   }
 
-  window.DungeonRenderer = { Renderer, iconArt, drawPortrait, drawEmblem };
+  window.DungeonRenderer = { Renderer, iconArt, bombIcon, drawPortrait, drawEmblem };
 })();
