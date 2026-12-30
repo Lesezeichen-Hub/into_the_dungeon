@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 global.window = global;
-for (const name of ["config", "dungeon", "chronicle", "combat", "characters", "expedition"]) require("../" + name + ".js");
+for (const name of ["config", "dungeon", "chronicle", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
 const profiles = Dungeon.normalizeProfiles(DUNGEON_CONFIG);
 test("Wurzeldom has connected aisles and a clear central nave at all heights",()=>{
   const floors=profiles.wurzeldom.floors;
@@ -38,6 +38,91 @@ function runtime(s){
     healLimit:()=>30,advanceTurn:noop,strike:(e,n)=>e.hp-=n});
   return game;
 }
+test("All ten landmarks have reachable exits and both storeys survive a save round trip",()=>{
+  const profile=profiles.nachtlande;
+  assert.equal(new Set(profile.floors.map(f=>f.architecture)).size,10);
+  for(const [depth,floor] of profile.floors.entries())for(let i=0;i<12;i++){
+    const s=stateFor("nachtlande",String(i));
+    s.depth=depth;
+    const l=s.level=Chronicle.decorate(s,Dungeon.generate(floor,s.seed,depth));
+    const reachable=Dungeon.distances(l,l.start.x,l.start.y);
+    for(const t of [l.exit,...l.items,...l.enemies,...(l.stairs??[])])assert(reachable.has(Dungeon.key(t.x,t.y)));
+    if(floor.architecture==="library")assert(l.props.some(t=>t.type==="secret"));
+    if(floor.architecture==="abyss"){
+      assert(!Dungeon.isFloor(l,l.start.x-1,l.start.y-4));
+      assert(Dungeon.gap(l,l.start.x-1,l.start.y-4));
+      assert(!runtime(s).drill(l.start.x-1,l.start.y-4));
+      assert(Dungeon.isFloor(l,l.start.x,l.start.y-4));
+    }
+    if(!l.stairs)continue;
+    assert(!Chronicle.changeStorey(s));
+    const ground=structuredClone(l);
+    Object.assign(s.player,l.stairs[0]);
+    assert(Chronicle.changeStorey(s));
+    assert(l.upper);
+    assert(Dungeon.distances(l,l.start.x,l.start.y).has(Dungeon.key(l.exit.x,l.exit.y)));
+    l.items[0].open=true;
+    const saved=Characters.validateRun(JSON.parse(JSON.stringify(s)),profiles);
+    assert.deepEqual(saved,s);
+    Object.assign(saved.player,l.stairs[1]);
+    assert(Chronicle.changeStorey(saved));
+    assert.deepEqual(saved.level.enemies,ground.enemies);
+    assert.deepEqual(saved.level.grid,ground.grid);
+    assert(saved.level.other.items[0].open);
+    const corrupt=structuredClone(saved);
+    corrupt.level.other.grid[1].pop();
+    assert.throws(()=>Characters.validateRun(corrupt,profiles));
+  }
+});
+test("Impact effects wait for contact, keep skeletons fighting and save border marks",()=>{
+  const s=stateFor();
+  const l=s.level;
+  Impacts.clear();
+  Impacts.wall(l,{...l.start,dir:2},"hole",6);
+  assert.equal(l.marks[0].y,l.grid.length-1);
+  const e=l.enemies[0];
+  e.kind="skeleton";e.hp=4;
+  Impacts.hit(s,e,"sword",500,true);
+  assert.equal(e.hp,4);
+  assert(e.headless);
+  assert.equal(Impacts.frame(499).visible.length,0);
+  assert(Impacts.frame(520).visible.some(v=>v.mode==="head"&&!v.headless));
+  assert(Impacts.frame(521).shake>0);
+  for(let i=0;i<300;i++)Impacts.mark(l,e.x,e.y,"blood");
+  assert.equal(l.marks.length,256);
+  Impacts.wall(l,{...l.start,dir:2},"hole",6);
+  assert.deepEqual(Characters.validateRun(structuredClone(s),profiles),s);
+  l.marks[0].x=100;
+  assert.throws(()=>Characters.validateRun(s,profiles));
+  assert.equal(Impacts.frame(2000).visible.length,0);
+});
+test("Frozen, burnt, electrified and boss deaths have distinct finishes",()=>{
+  const s=stateFor();
+  for(const [kind,w,expected] of [["rat","eye","ice"],["rat","maw","ash"],["rat","storm","shock"],
+    ["boss","axe","king"],["god","axe","halo"],["cathedral","axe","cathedral"]]){
+    Impacts.clear();
+    Impacts.hit(s,{...s.level.start,kind,hp:0},w,0);
+    assert.equal(Impacts.frame(100).visible[0].mode,expected);
+  }
+});
+test("Knockback stops at traps, walls, companions and doors",()=>{
+  const s=stateFor("wurzeldom");
+  const {level:l,player:p}=s;
+  const e={x:p.x,y:p.y-1,hp:30,kind:"sentinel"};
+  const landing={x:p.x,y:p.y-2};
+  l.enemies=[e];l.props=[];l.traps=[{...landing,active:true,damage:5}];
+  const push=(guards=[])=>Combat.repel(l,p,[e],p,(v,n)=>v.hp-=n,guards);
+  push([landing]);assert.equal(e.y,p.y-1);
+  push();assert.equal(e.y,landing.y);
+  runtime(s).finishTurn();
+  assert.equal(e.hp,21);assert(!l.traps[0].active);
+  l.props=[{x:e.x,y:e.y-1,type:"door"}];
+  push();assert.equal(e.hp,17);
+  l.props=[];l.grid[e.y-1][e.x]=1;
+  push();assert.equal(e.hp,13);
+  l.grid[e.y-1][e.x]=0;
+  push();assert.equal(e.y,p.y-4);
+});
 test("Bomb debris includes oil kills and shattered wood, but no survivors or old corpses",()=>{
   const s=stateFor("wurzeldom");
   const {level:l}=s;

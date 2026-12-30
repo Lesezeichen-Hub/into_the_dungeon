@@ -133,21 +133,31 @@
     return { targets };
   }
 
-  function repel(level, player, targets) {
-    const distance = enemy => Math.abs(enemy.x - player.x) + Math.abs(enemy.y - player.y);
+  function repel(level, player, targets, origin, strike, guards, launch) {
+    const distance = enemy => Math.abs(enemy.x - origin.x) + Math.abs(enemy.y - origin.y);
     // Move the outer ring first so a nearer target can take its place.
     for (const enemy of [...targets].sort((a,b) => distance(b) - distance(a))) {
       if (enemy.hp <= 0) continue;
-      const x = enemy.x + Math.sign(enemy.x - player.x);
-      const y = enemy.y + Math.sign(enemy.y - player.y);
-      if (clear(level, x, y) && !(player.guard && at(player.guard, x, y))
-        && !level.enemies.some(e => e.hp > 0 && at(e, x, y))) {
-        Object.assign(enemy, { x, y });
+      if (!distance(enemy)) continue;
+      const dx=enemy.x-origin.x,dy=enemy.y-origin.y;
+      const horizontal=Math.abs(dx)>=Math.abs(dy);
+      const vx=horizontal?Math.sign(dx):0,vy=horizontal?0:Math.sign(dy);
+      const start={x:enemy.x,y:enemy.y};
+      for(let step=0;step<2;step++){
+        const x=enemy.x+vx,y=enemy.y+vy;
+        if(!clear(level,x,y)){
+          strike(enemy,4);
+          break;
+        }
+        if(at(player,x,y)||guards.some(g=>at(g,x,y))||level.enemies.some(e=>e.hp>0&&at(e,x,y)))break;
+        Object.assign(enemy,{x,y});
+        if(level.traps.some(t=>t.active&&at(t,x,y)))break;
       }
+      if(enemy.hp>0&&!at(enemy,start.x,start.y))launch?.(enemy,start);
     }
   }
 
-  function attack(state, bonus, strike, log, maxHealth) {
+  function attack(state, bonus, strike, log, maxHealth, launch) {
     const { level, player } = state;
     const kind = player.weapon;
     const weapon = weapons[kind];
@@ -178,7 +188,7 @@
         }
       }
     }
-    if (kind === "bell") repel(level, player, targets);
+    if (kind === "bell") repel(level, player, targets, player, strike, Chronicle.guards(state),launch);
     if (kind === "hand") log(`Das Urteil fällt. ${targets.length} Gegner ausgelöscht.`);
     return effect;
   }
@@ -203,5 +213,5 @@
     };
   }
 
-  window.Combat = { targeting, attack, zombieTarget, guardTurn, roomArea, blastTargets };
+  window.Combat = { targeting, attack, zombieTarget, guardTurn, roomArea, blastTargets, repel };
 })();

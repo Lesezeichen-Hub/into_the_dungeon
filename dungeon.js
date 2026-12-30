@@ -58,6 +58,8 @@
             enemies: enemies.length ? enemies : ["rat", "skeleton"],
             weapon: Object.hasOwn(weapons, floor.weapon) ? floor.weapon : null,
             boss: floor.boss === true,
+            ...(sections.some(s=>s?.architecture && s.architecture===floor.architecture)
+              && floor.width>=15 && floor.height>=17 ? {architecture:floor.architecture} : {}),
             ...(floor.hall === true ? { hall:true } : {}),
             ...(floor.variety === false ? { variety:false } : {}),
             ...(Number.isFinite(floor.ceiling) ? { ceiling:clampInt(floor.ceiling, 1, 1, 5) } : {}),
@@ -146,9 +148,17 @@
     { name:"Pilzgewölbe", height:2, style:"fungi", color:"#397d83" },
     { name:"Wurzelhalle", height:3, style:"roots", color:"#61784e" },
     { name:"Wildwuchsdom", height:5, style:"wild", color:"#665679" },
+    ...[
+      ["glass","Kathedrale",5,"#9385c8"],["forest","Pilzwald",3,"#2c9383"],
+      ["lake","Unterirdischer See",3,"#236586"],["prison","Folterkammer",2,"#8d4844"],
+      ["bones","Knochenkapelle",3,"#a18c65"],["flesh","Fleischgewölbe",2,"#95294e"],
+      ["library","Bibliothek",4,"#9f683d"],["abyss","Abgrund",4,"#493761"],
+      ["flood","Überflutete Gruft",2,"#407492"],["city","Verlassene Stadt",4,"#706480"]
+    ].map(([architecture,name,height,color])=>({architecture,name,height,color,style:architecture==="forest"?"fungi":"none"}))
   ];
 
   function entrance(floor) {
+    if(floor.architecture)return sections.find(s=>s?.architecture===floor.architecture);
     const height=floor.ceiling??(floor.hall||floor.theme==="iron"?3:floor.theme==="moss"?2:1);
     const style=floor.growth??(floor.theme==="moss"?"wild":"none");
     return {height,style,name:floor.hall?"Säulenschiff":"Vorhalle",color:"#5d5547"};
@@ -157,6 +167,11 @@
   function divideLevel(level, floor, seed) {
     if(floor.variety===false)return;
     const {grid,start}=level;
+    if(level.architecture){
+      const id=sections.indexOf(entrance(floor));
+      level.sections=grid.map((row,y)=>row.map((_,x)=>at(start,x,y)?1:y===1&&x!==start.x?0:id));
+      return;
+    }
     const plan=grid.map(row=>row.map(tile=>tile===0 ? -1 : 0));
     const free=(x,y)=>plan[y]?.[x]===-1;
     const random=randomFor("rooms:"+seed);
@@ -168,7 +183,8 @@
       }
       return ids;
     }
-    const rooms=cycle([4,5,6,7]);
+    const rooms=cycle(sections.map((_,i)=>i).slice(8));
+    cycle([4,5,6,7]).forEach((id,i)=>rooms.splice(2+i*3,0,id));
     const passages=cycle([0,2,3]);
     // Rotate styles and prefer a contrasting material at each shared edge.
     function assign(cells, choices) {
@@ -178,7 +194,7 @@
         if(id===1)bordering.add(door.style);
         else if(id>=0&&isFloor(level,x+dx,y+dy))bordering.add(sections[id].style);
       }
-      const id=choices.find(id=>!bordering.has(sections[id].style))??choices[0];
+      const id=choices.find(id=>sections[id].architecture||!bordering.has(sections[id].style))??choices[0];
       choices.splice(choices.indexOf(id),1);
       choices.push(id);
       for(const [x,y] of cells)plan[y][x]=id;
@@ -230,6 +246,27 @@
     level.sections=plan.map(row=>row.map(id=>Math.max(0,id)));
   }
 
+  // Large landmarks keep a central route and two side aisles. At the edges
+  // the seeded maze still determines the shortcuts and dead ends.
+  function landmark(l, kind) {
+    const {grid,start:{x:c,y:end}}=l;
+    l.architecture=kind;
+    for(let y=2;y<=end;y++)for(let x=c-5;x<=c+5;x++){
+      const d=Math.abs(x-c), band=(end-y)%5;
+      let wall=false;
+      if(kind==="city")wall=d>=2&&(band===1||band===4||band===2&&d===2||band===3&&d===5);
+      if(kind==="library")wall=d===2&&band>0;
+      if(kind==="glass"||kind==="bones"||kind==="prison")wall=d===2&&band===3;
+      if(kind==="forest"||kind==="flesh")wall=d>1&&d<5&&(x*7+y*13)%9<2;
+      if(kind==="abyss")wall=d>0&&d<5&&y>2&&y<end-1&&y!==end-6;
+      if(kind==="flood")wall=d===3&&band>1;
+      grid[y][x]=Number(wall);
+    }
+    if(["glass","library","city"].includes(kind)){
+      l.stairs=[{x:c-1,y:end-2},{x:c+1,y:3}];
+    }
+  }
+
   function generate(floor, seed, depth, layout = 2) {
     const random = randomFor(JSON.stringify([seed, depth]));
     const integer = max => Math.floor(random() * max);
@@ -242,7 +279,7 @@
     }
     const { width, height } = floor;
     const grid = Array.from({ length: height }, () => Array(width).fill(1));
-    const start = { x: floor.hall ? Math.floor(width / 4) * 2 + 1 : 3, y: height - 2 };
+    const start = { x: floor.architecture ? width>>1 : floor.hall ? Math.floor(width / 4) * 2 + 1 : 3, y: height - 2 };
     const level = { grid, start, exit: null, enemies: [], items: [], traps: [], torches: [], seen: {}, theme: floor.theme };
     const stack = [[start.x, start.y]];
     grid[start.y][start.x] = 0;
@@ -288,11 +325,13 @@
         }
       }
     }
+    if(floor.architecture)landmark(level,floor.architecture);
     const reachable = [...distances(level, start.x, start.y)].map(([id, distance]) => {
       const [x, y] = id.split(",").map(Number);
       return { x, y, distance };
     });
     reachable.sort((a, b) => b.distance - a.distance);
+    if(level.stairs)for(const t of level.stairs)reachable.splice(reachable.findIndex(p=>at(t,p.x,p.y)),1);
     const [exit, ...remaining] = reachable;
     level.exit = { x: exit.x, y: exit.y };
     const chest = { x: start.x, y: start.y - 3 };
@@ -344,6 +383,13 @@
     return level;
   }
 
-  window.Dungeon = { directions, weapons, relics, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key, randomFor,
-    sections, entrance, divideLevel };
+  function gap(l,x,y){
+    return l.architecture==="abyss"&&Math.abs(x-l.start.x)<5&&y>2&&y<l.start.y-1&&l.grid[y][x]===1;
+  }
+  function blade(l,x,y){
+    return isFloor(l,x,y)&&!l.upper&&(x*13+y*7)%9===1&&
+      (sections[l.sections?.[y][x]]?.architecture??l.architecture)==="prison";
+  }
+  window.Dungeon = { directions, weapons, relics, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key, randomFor, blade,
+    sections, entrance, divideLevel, gap };
 })();

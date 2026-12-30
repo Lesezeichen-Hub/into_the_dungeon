@@ -44,6 +44,7 @@
   const flightMs = 320;
   const explosionMs = 680;
   let guardEffect = null;
+  let stairTime = -Infinity;
 
   const rules = () => profiles[state.profile];
   const floor = () => Chronicle.floorFor(rules(),state);
@@ -52,7 +53,7 @@
   const maxHealth = () => rules().health + stats(state.player).health;
   const paused = () => Boolean(document.querySelector("dialog[open]"));
   const adventure=Expedition.create({current:()=>state,log,sound,damage,strike,healLimit:maxHealth,
-    advanceTurn,startFloor,snapCamera,show:tab=>book.open(tab)});
+    advanceTurn,startFloor,snapCamera,door:Impacts.queue,show:tab=>book.open(tab)});
   const book=Codex.create({current:()=>state,adventure,update,log,sound,saveKey,advanceTurn,enemyName:enemy=>enemyName(enemy)});
   const worlds = {
     gallows: { boss: "Glockenwurm", relic: "Siegel", intro: "Messingstaub fällt wie Schnee. Noch schweigt die Glocke." },
@@ -170,7 +171,9 @@
   }
 
   function snapCamera() {
+    stairTime=-Infinity;
     Visions.clear();
+    Impacts.clear();
     guardEffect = null;
     aim = null;
     thrown = null;
@@ -306,7 +309,7 @@
     const x = player.x + dx, y = player.y + dy;
     if(adventure.blocked(x,y))return log("Eine Tür blockiert den Weg. Mit E öffnen oder sprengen.");
     if (!isFloor(level, x, y)) {
-      log("Eine Mauer versperrt den Weg.");
+      log(level.upper||Dungeon.gap(level,x,y)?"Hier endet der Steg.":"Eine Mauer versperrt den Weg.");
       return;
     }
     const enemy = enemyAt(x, y);
@@ -328,11 +331,12 @@
     advanceTurn();
   }
 
-  function strike(enemy, amount) {
+  function strike(enemy, amount, weapon="impact", time=performance.now(), critical=false) {
     if(enemy.hp<=0)return;
     const { gold } = bestiary[enemy.kind];
     const name = enemyName(enemy);
     enemy.hp -= amount;
+    if(weapon!=="bomb"||boss(enemy.kind))Impacts.hit(state,enemy,weapon,time,critical);
     if (enemy.hp <= 0) {
       state.player.gold += gold;
       log(`${name} besiegt. +${gold} Gold.`);
@@ -352,15 +356,26 @@
     const front=Expedition.front(state.player);
     const obstacle=adventure.blocked(front.x,front.y);
     if(obstacle){
-      obstacle.type="gate";sound.play("trap");log("Du schlägst die Tür auf.");advanceTurn();return;
+      Impacts.queue(obstacle,"kick");
+      obstacle.type="gate";sound.play("trap");log("Du trittst die Tür ein.");advanceTurn();return;
     }
-    const effect = window.Combat.attack(state, power(w), (e,n)=>strike(e,n+(adventure.skill(1)&&e.hp<bestiary[e.kind].hp?3:0)), log,
-      ()=>state.meta.law==="Heilverbot"?state.player.health:maxHealth());
+    const start=performance.now();
+    const impact=w==="hand"?.51:.42;
+    const time=start+impact*weapons[w].duration;
+    let slow=false;
+    const effect = window.Combat.attack(state, power(w), (e,n)=>{
+      const critical=w!=="hand"&&adventure.rand(100)<8+values(state).luck*2;
+      const amount=n+(adventure.skill(1)&&e.hp<bestiary[e.kind].hp?3:0);
+      if(critical){slow=true;log("Kritischer Treffer!");}
+      strike(e,critical?Math.ceil(amount*1.5):amount,w,time,critical);
+    }, log,
+      ()=>state.meta.law==="Heilverbot"?state.player.health:maxHealth(),(e,from)=>Impacts.launch(e,from,time));
+    if(w==="organ")for(let i=0;i<4;i++)Impacts.wall(state.level,state.player,"hole",weapons[w].range);
     adventure.environment(w);
     if(w==="hand"&&++state.meta.hands%5===0){
       adventure.spawn("god");log("Deine Gebete haben den Falschen Gott geweckt.");
     }
-    attackEffect = { ...effect, start: performance.now() };
+    attackEffect = { ...effect, start, slow, impact };
     sound.play(effect.kind);
     if (effect.targets.length) {
       const impact = effect.kind === "hand" ? .51 : .42;
@@ -395,6 +410,10 @@
 
   function throwBomb() {
     const wall = Expedition.front(state.player, aim.range + 1);
+    if (!aim.range && (state.level.upper||Dungeon.gap(state.level,wall.x,wall.y))) {
+      log("Kein Boden für den Aufprall.");
+      return;
+    }
     if (!aim.range && !Chronicle.inside(state.level, wall.x, wall.y)) {
       log("Die Außenmauer hält stand.");
       return;
@@ -415,13 +434,16 @@
       return;
     }
     const targets = Combat.blastTargets(level, area);
+    Impacts.mark(level,thrown.x,thrown.y,"scorch");
     adventure.environment("bomb",area);
     adventure.drill(wall.x,wall.y);
+    const knocked=[];
     let hits = 0;
     for (const enemy of level.enemies) {
       const distance = area.get(key(enemy.x, enemy.y));
       if (enemy.hp <= 0 || distance === undefined) continue;
-      strike(enemy, [18, 12, 6][distance]);
+      strike(enemy, [18, 12, 6][distance],"bomb");
+      if(enemy.hp>0)knocked.push(enemy);
       hits++;
     }
     let traps = 0;
@@ -431,7 +453,8 @@
         traps++;
       }
     }
-    thrown.fragments = targets.destroyed();
+    Combat.repel(level,player,knocked,thrown,(e,n)=>strike(e,n,"bomb"),guards(state),Impacts.launch);
+    thrown.fragments = targets.destroyed().filter(e=>!boss(e.sprite));
     log(`Explosion · ${hits} Gegner getroffen, ${traps} Fallen zerstört.`);
     if (range <= 2) {
       const loss = range === 1 ? 12 : 6;
@@ -469,12 +492,21 @@
       if (chest) return { type: "chest", object: chest };
       const trap = level.traps.find(item => item.active && at(item, x, y));
       if (trap) return { type: "trap", object: trap };
-      if (at(level.exit, x, y)) return { type: "exit" };
+      if (!level.upper && at(level.exit, x, y)) return { type: "exit" };
     }
     return null;
   }
 
   function interact() {
+    if(onStairs()){
+      if(!Chronicle.changeStorey(state))return log("Ein Gegner blockiert den Treppenabsatz.");
+      snapCamera();
+      stairTime=performance.now();
+      sound.play("step");
+      log(state.level.upper?"Du steigst zur Galerie hinauf.":"Du kehrst ins Erdgeschoss zurück.");
+      advanceTurn();
+      return;
+    }
     const target = nearbyObject();
     const m=state.meta;
     if(!target){
@@ -606,6 +638,9 @@
     return `${kind === "wheel" ? "2 × " : ""}${weapons[kind].damage + bonus} Schaden`;
   }
 
+  function onStairs(){
+    return state.level.stairs?.some(t=>at(t,state.player.x,state.player.y));
+  }
   function update() {
     const { player, status, depth, seed } = state;
     const m=state.meta;
@@ -632,7 +667,7 @@
     }
     const region=state.level.sections?.[player.y][player.x];
     const section=window.Dungeon.sections[region]??window.Dungeon.entrance(floor());
-    $("subtitle").textContent = rules().name+" · "+modes[m.mode][0]+(region!==undefined?" · "+section.name:"");
+    $("subtitle").textContent = rules().name+" · "+modes[m.mode][0]+(region!==undefined?" · "+section.name:"")+(state.level.upper?" · Galerie":"");
     $("hero-name").textContent = player.name;
     $("hero-title").textContent = `${roles[player.role].name} · Stufe ${bonus.level}`;
     drawPortrait($("portrait"), player.role, theme);
@@ -729,11 +764,17 @@
         ? "Z · Binden" : `Z · ${enemyName(zombie)} binden`;
       prompt.textContent += (prompt.textContent ? " · " : "") + label;
     }
+    if(state.level.upper)$("objective").textContent="Galerie · Goldene Treppe betreten und E drücken.";
+    if(section.architecture==="flood")$("objective").textContent="Wasserstand "+(5+Math.floor((state.level.tide??0)/2))+" cm · Finde den Abstieg.";
+    const next=Expedition.front(player);
+    if(Dungeon.blade(state.level,next.x,next.y)&&!aim&&!enemy&&!target)
+      $("prompt").textContent=state.turns%2?"Pendelklinge · Nächster Zug gefährlich":"Pendelklinge · Nächster Zug frei";
+    if(onStairs())$("prompt").textContent=state.level.upper?"E · Treppe hinunter":"E · Zur Galerie hinauf";
     if (aim) {
       const risk = aim.range <= 2 ? ` · Gefahr −${aim.range === 1 ? 12 : 6} LP` : "";
       $("prompt").textContent = aim.range
         ? `Wurfweite ${aim.range} · Radius 2${risk} · B werfen`
-        : "Mauer im Weg · B sprengt Innenwände";
+        : state.level.upper||Dungeon.gap(state.level,next.x,next.y)?"Kein Boden · Wurfrichtung ändern":"Mauer im Weg · B sprengt Innenwände";
     }
     if (thrown) $("prompt").textContent = "";
     const showEnding = status !== "playing" && !thrown;
@@ -754,12 +795,14 @@
     requestAnimationFrame(animate);
     if (paused() || (state.status !== "playing" && !thrown && !attackEffect)) return;
     if (attackEffect) {
-      attackEffect.progress = Math.max(0, now - attackEffect.start) / weapons[attackEffect.kind].duration;
+      const progress=Math.max(0, now - attackEffect.start) / weapons[attackEffect.kind].duration;
+      attackEffect.progress=attackEffect.slow&&progress>attackEffect.impact
+        ? attackEffect.impact+(progress-attackEffect.impact)*.54 : progress;
       if (attackEffect.progress >= 1) attackEffect = null;
     }
     const hurt = Math.max(0, 1 - (now - hurtAt) / 270);
     if (guardEffect && now - guardEffect.start >= 540) guardEffect = null;
-    if (now - lastFrame < (movement || attackEffect || guardEffect || hurt || thrown ? 16 : 83)) return;
+    if (now - lastFrame < (movement || attackEffect || guardEffect || hurt || thrown || Impacts.active() || now-stairTime<500 ? 16 : 83)) return;
     lastFrame = now;
     if (movement) {
       const time = Math.max(0, Math.min(1, (now - movement.start) / motionDuration));
@@ -786,7 +829,8 @@
       blast: thrown.impact === null ? null : (now - thrown.impact) / explosionMs,
       fragments: thrown.fragments,
     };
-    renderer.draw(state, camera, now, { attack: attackEffect, hurt, aim, throwing, guardEffect });
+    const stair=Math.min(1,Math.max(0,(now-stairTime)/460));
+    renderer.draw(state, camera, now, { attack: attackEffect, hurt, aim, throwing, guardEffect,stair });
   }
 
   for (const [index, [kind, weapon]] of Object.entries(weapons).entries()) {
@@ -865,7 +909,7 @@
     if (state.status === "playing") $("view").focus({ preventScroll: true });
   }
   const savedHeroes = archive({ key: saveKey, profiles, current: () => state, resume, setup: openSettings, update });
-  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"], ["wurzeldom",null]]) {
+  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"], ["wurzeldom",null],["nachtlande",null]]) {
     const profile = profiles[id];
     if (!profile) continue;
     const button = document.createElement("button");
@@ -878,7 +922,7 @@
     const label = document.createElement("span");
     label.textContent = profile.name;
     const caption = document.createElement("small");
-    caption.textContent = inspiration ? "Inspiriert von " + inspiration : "Pilze, Wurzeln und hohe Hallen";
+    caption.textContent = inspiration ? "Inspiriert von " + inspiration : id==="nachtlande"?"Zehn Bauwerke und Galerien":"Pilze, Wurzeln und hohe Hallen";
     label.append(caption);
     button.append(icon, label);
     button.addEventListener("click", () => {

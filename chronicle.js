@@ -122,7 +122,7 @@
     return l;
   }
   function free(l,p,minimum=1) {
-    const used = new Set([p,l.exit,...l.props,...l.enemies.filter(e=>e.hp>0),...l.items,...l.traps].map(t=>key(t.x,t.y)));
+    const used = new Set([p,l.exit,...(l.stairs??[]),...l.props,...l.enemies.filter(e=>e.hp>0),...l.items,...l.traps].map(t=>key(t.x,t.y)));
     return Array.from(distances(l,p.x,p.y),([id,d])=>{
       const [x,y]=id.split(",").map(Number);
       return {x,y,d};
@@ -131,12 +131,36 @@
   function floorFor(profile,s) {
     const m=s.meta;
     const floor=profile.floors[s.depth%profile.floors.length];
-    if (m?.secret) return {...floor, name:"Die Kammer unter der Haut",theme:"iron",width:13,height:13,boss:false,monsters:3,treasures:5,hall:false,ceiling:2,growth:"none"};
+    if (m?.secret) return {...floor, architecture:undefined,name:"Die Kammer unter der Haut",theme:"iron",width:13,height:13,boss:false,monsters:3,treasures:5,hall:false,ceiling:2,growth:"none"};
     if(m?.mode==="editor"){
       const style=m.mapStyle??{};
-      return {...floor,hall:false,ceiling:style.ceiling??floor.ceiling,growth:style.growth??floor.growth,variety:style.variety===true};
+      return {...floor,architecture:undefined,hall:false,ceiling:style.ceiling??floor.ceiling,growth:style.growth??floor.growth,variety:style.variety===true};
     }
     return floor;
+  }
+  function gallery(l) {
+    const [south,north]=l.stairs;
+    const c=south.x+1;
+    const grid=l.grid.map((row,y)=>row.map((_,x)=>Number(
+      y<north.y||y>south.y||Math.abs(x-c)>1||
+      x===c&&![north.y,south.y,south.y-4].includes(y)
+    )));
+    return {grid,theme:l.theme,start:{...south},exit:{...north},seen:{},props:[],traps:[],
+      enemies:[{x:c+1,y:south.y-5,kind:"sentinel",hp:bestiary.sentinel.hp}],
+      items:[{x:c,y:south.y-4,gold:35,potion:true,open:false,weapon:null}],
+      torches:[{x:c,y:north.y,offset:0}],marks:[]};
+  }
+  function changeStorey(s){
+    const {level:l,player:p}=s;
+    if(!l.other||!l.stairs.some(t=>at(t,p.x,p.y)))return false;
+    if(l.other.enemies.some(e=>e.hp>0&&at(e,p.x,p.y)))return false;
+    for(const field of ["grid","start","exit","seen","props","traps","enemies","items","torches","marks"]){
+      [l[field],l.other[field]]=[l.other[field],l[field]];
+    }
+    l.upper=!l.upper;
+    s.meta.lure=null;
+    for(const g of guards(s))Object.assign(g,{x:p.x,y:p.y});
+    return true;
   }
   function decorate(s,l,legacy=false) {
     const m=s.meta;
@@ -147,13 +171,20 @@
     const add=(type,t)=>{ if(t)l.props.push({x:t.x,y:t.y,type}); };
     if(m.mode==="arena"){
       delete l.sections;
+      delete l.stairs;
+      delete l.architecture;
       l.enemies=[];
       l.traps=[];
       for(let y=1;y<l.grid.length-1;y++) l.grid[y].fill(0,1,-1);
       add("trader",{x:l.start.x-1,y:l.start.y});
       return l;
     }
-    const shop=cells.findIndex(t=>t.x===l.start.x-1&&t.y===l.start.y-2);
+    if(l.stairs){
+      l.marks=[];
+      l.other=gallery(l);
+      l.upper=false;
+    }
+    const shop=cells.findIndex(t=>t.x===l.start.x-(l.stairs?3:1)&&t.y===l.start.y-2);
     add("trader",take(Math.max(0,shop)));
     const keyIndex=cells.findIndex(t=>t.x!==l.start.x);
     add("key",take(Math.max(0,keyIndex)));
@@ -161,9 +192,11 @@
     if(!m.secret) add("rift",take());
     const walls=[];
     for(let y=1;y<l.grid.length-1;y++) for(let x=1;x<l.grid[y].length-1;x++){
-      if(!isFloor(l,x,y) && ((isFloor(l,x-1,y)&&isFloor(l,x+1,y))||(isFloor(l,x,y-1)&&isFloor(l,x,y+1)))) walls.push({x,y});
+      if(!isFloor(l,x,y)&&!Dungeon.gap(l,x,y)&&((isFloor(l,x-1,y)&&isFloor(l,x+1,y))||(isFloor(l,x,y-1)&&isFloor(l,x,y+1)))) walls.push({x,y});
     }
-    add("secret",walls[Math.floor(rng()*walls.length)]);
+    const shelves=walls.filter(t=>Dungeon.sections[l.sections?.[t.y][t.x]]?.architecture==="library");
+    const hidden=shelves.length?shelves:walls;
+    add("secret",hidden[Math.floor(rng()*hidden.length)]);
     if(legacy){
       l.props=l.props.filter(t=>!at(s.player,t.x,t.y)&&!guards(s).some(g=>at(g,t.x,t.y)));
       return l;
@@ -195,7 +228,7 @@
       &&(g.name===undefined||typeof g.name==="string"&&g.name.length<=24));
     return g;
   }
-  function validLevel(l){
+  function validLevel(l,nested=false){
     check(l && ["ember","moss","iron","gallows","ink"].includes(l.theme)
       &&list(l.grid,51,row=>list(row,51,v=>int(v,1))&&row.length===l.grid[0].length)&&l.grid.length>=3&&l.grid[0].length>=3);
     l.grid.forEach((row,y)=>row.forEach((v,x)=>check(v||inside(l,x,y))));
@@ -207,8 +240,19 @@
     if(Array.isArray(l.enemies))for(const e of l.enemies)if(e?.stolen==="salt")e.stolen="potion";
     const point=t=>t&&int(t.x,50)&&int(t.y,50)&&inside(l,t.x,t.y);
     const tile=t=>point(t)&&isFloor(l,t.x,t.y);
+    check(l.architecture===undefined||Dungeon.sections.some(t=>t?.architecture===l.architecture));
+    if(l.other!==undefined){
+      check(!nested&&typeof l.upper==="boolean"&&l.other.theme===l.theme);
+      validLevel(l.other,true);
+      check(l.other.grid.length===l.grid.length&&l.other.grid[0].length===l.grid[0].length
+        &&list(l.stairs,2,t=>tile(t)&&isFloor(l.other,t.x,t.y))&&l.stairs.length===2);
+    }else check(!l.stairs&&!l.upper);
+    if(l.marks!==undefined)check(list(l.marks,256,t=>t&&int(t.x,l.grid[0].length-1)&&int(t.y,l.grid.length-1)&&int(t.u,63)&&int(t.v,63)
+      &&["blood","hole","scorch"].includes(t.type)&&int(t.side,3,-1)));
+    check(int(l.tide??0,60));
     check(tile(l.start)&&tile(l.exit)&&list(l.enemies,3000,e=>tile(e)&&known(bestiary,e.kind)&&int(e.hp,Number.MAX_SAFE_INTEGER,-100000)
-      &&int(e.frozen??0,5)&&int(e.growth??0,100000)&&int(e.stolenGold??0)&&(!e.stolen||known(items,e.stolen)))
+      &&int(e.frozen??0,5)&&int(e.growth??0,100000)&&int(e.stolenGold??0)&&(!e.stolen||known(items,e.stolen))
+      &&(e.headless===undefined||typeof e.headless==="boolean"))
       &&list(l.items,300,c=>tile(c)&&int(c.gold)&&typeof c.open==="boolean"&&(!c.weapon||known(Dungeon.weapons,c.weapon)))
       &&list(l.traps,300,t=>tile(t)&&int(t.damage,999)&&typeof t.active==="boolean")
       &&list(l.torches,300,t=>point(t)&&Number.isFinite(t.offset??0)&&Math.abs(t.offset??0)<1)
@@ -264,5 +308,5 @@
     return {...data,player:{...p,...hero}};
   }
   window.Chronicle={modes,boss,features,items,talents,orders,plagues,newMeta,roll,values,guards,capacity,guardMax,
-    tiles,inside,custom,migrateMap,free,floorFor,decorate,build,restore};
+    tiles,inside,custom,migrateMap,free,floorFor,decorate,build,restore,changeStorey};
 })();

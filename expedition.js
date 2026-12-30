@@ -15,7 +15,7 @@
     for(let i=1;i<d*2;i++)if(!isFloor(l,Math.round(p.x+x*i/(d*2)),Math.round(p.y+y*i/(d*2))))return false;
     return true;
   }
-  function create({current,log,sound,damage,strike,healLimit,advanceTurn,startFloor,snapCamera,show}) {
+  function create({current,log,sound,damage,strike,healLimit,advanceTurn,startFloor,snapCamera,show,door=()=>{}}) {
     const divine=()=>current().meta.mode==="divine";
     const has=id=>current().meta.gear.includes(id);
     const skill=i=>current().player.build.skills.includes(i);
@@ -71,7 +71,7 @@
     }
     function drill(x,y){
       const l=current().level;
-      if(!inside(l,x,y)||isFloor(l,x,y))return false;
+      if(l.upper||!inside(l,x,y)||isFloor(l,x,y)||Dungeon.gap(l,x,y))return false;
       l.grid[y][x]=0;
       l.props=l.props.filter(t=>!at(t,x,y)||!["shift","secret","rubble"].includes(t.type));
       log("Der Stein bricht. Ein neuer Weg!");
@@ -79,6 +79,7 @@
     }
     function collapse(t){
       const {level:l,player:p}=current();
+      if(l.upper||l.architecture==="abyss"||l.stairs?.some(v=>at(v,t.x,t.y)))return;
       if([p,l.start,l.exit,...l.items,...l.traps,...guards(current()),...l.enemies,...l.torches].some(e=>at(e,t.x,t.y)))return;
       if(!isFloor(l,t.x,t.y)){l.grid[t.y][t.x]=0;return;}
       const before=distances(l,p.x,p.y).size;
@@ -151,9 +152,15 @@
         consume("wood");t.type="barricade";log("Der Weg ist verrammelt.");
       }else if(type==="door"){
         if(!m.bag.includes("key"))return log("Ein Schlüssel fehlt. Bomben öffnen Türen.");
-        consume("key");t.type="gate";log("Die Tür schwingt auf.");
-      }else if(type==="barricade"){t.type="gate";give("wood");}
-      else if(type==="secret"){drill(t.x,t.y);}
+        consume("key");door(t,"swing");t.type="gate";log("Die Tür schwingt auf.");
+      }else if(type==="barricade"){door(t,"kick");t.type="gate";give("wood");}
+      else if(type==="secret"){
+        if(s.level.architecture==="library"){
+          door({...t,type:"shelf"},"shelf");
+          log("Das Bücherregal gleitet zur Seite.");
+        }
+        drill(t.x,t.y);
+      }
       else if(type==="key"){give("key");remove(t);log("Eisenschlüssel gefunden.");}
       else if(["bones","corpse"].includes(type)){
         remove(t);const gold=2+rand(7)+values(s).luck;
@@ -220,7 +227,6 @@
         l.props.push({x:e.x,y:e.y,type:"corpse",kind:e.kind});
       }
       l.props.push({x:e.x,y:e.y,type:"blood",ttl:18});
-      Visions.effect(e,e.kind==="slime"?"slime":boss(e.kind)?"soul":"blood");
       m.kills++;
       if(m.kills%10===0){
         spawn("jaws");log("Der Blutgeruch lockt ein Tausendmaul an.");
@@ -260,6 +266,11 @@
     }
     function tick(){
       const s=current(),{level:l,meta:m,player:p,turns}=s;
+      l.tide=Math.min(60,(l.tide??0)+1);
+      if(turns%2===0){
+        if(Dungeon.blade(l,p.x,p.y))damage(4,"Die Pendelklinge trifft dich. −4 LP.");
+        for(const e of l.enemies)if(e.hp>0&&Dungeon.blade(l,e.x,e.y))strike(e,6);
+      }
       if(has("eye")&&turns%8===0)damage(1,"Das Auge trinkt 1 LP.");
       if(m.clock&&turns%35===0){
         if(m.curses.length===7) damage(10,"Die Welt bricht auseinander. −10 LP.");

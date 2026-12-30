@@ -2,6 +2,21 @@
 window.DUNGEON_CONFIG = {
   defaultProfile: "aschengrund",
   profiles: {
+    nachtlande: {
+      name: "Die Nachtlande",
+      description: "Zehn Bauwerke, von der gläsernen Kathedrale bis zur verlassenen Stadt. Goldene Treppen führen mit E auf die Galerien.",
+      health: 40, potions: 4, heal: 16, rest: 12,
+      floors: [
+        ["Dom der neun Sonnen","glass"], ["Der Myzelhain","forest"], ["Der schwarze Spiegel","lake"],
+        ["Das Pendel","prison"], ["Ossuarium","bones"], ["Die schlafende Bestie","flesh"],
+        ["Archiv der Ketzer","library"], ["Brücke der Verdammten","abyss"],
+        ["Flut der Namenlosen","flood"], ["Die leere Stadt","city"]
+      ].map(([name,architecture],i)=>({
+        name, architecture, width:15, height:17, theme:"iron", ceiling:4,
+        monsters:6+i, treasures:5, traps:3, torches:8, enemies:["rat","slime","skeleton","sentinel"],
+        weapon:["axe","spear"][i], boss:[3,6,9].includes(i)
+      }))
+    },
     wurzeldom: {
       name: "Wurzeldom",
       description: "Drei hohe Säulenhallen unter dem Wald. Folge den leuchtenden Pilzen bis in das Herz des Wurzelgeflechts.",

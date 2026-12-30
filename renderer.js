@@ -348,7 +348,7 @@
 
   const drawWeapon = window.weaponArt(art, noise, iconArt);
 
-  function ray(level, x, y, dx, dy, rooms, spans, horizon, scale) {
+  function ray(level, x, y, dx, dy, rooms, spans, horizon, scale,eye) {
     let mx = Math.floor(x), my = Math.floor(y);
     let room=rooms[my][mx];
     spans.length=0;
@@ -369,15 +369,15 @@
         edgeY += scaleY;
         my += stepY;
       }
-      if(!isFloor(level,mx,my))break;
+      if(!isFloor(level,mx,my)&&!Dungeon.gap(level,mx,my))break;
       const next=rooms[my][mx];
       if(next.height!==room.height && distance>.00001){
         // A low ceiling hides the top of everything beyond it. At a descent
         // the exposed wall above the passage is visible from the taller side.
-        const top=horizon-(room.height-.5)*scale/distance;
+        const top=horizon-(room.height-eye)*scale/distance;
         if(top>0)spans.push({end:top, distance, height:room.height});
         if(next.height<room.height){
-          const end=horizon-(next.height-.5)*scale/distance;
+          const end=horizon-(next.height-eye)*scale/distance;
           if(end>0){
             const hit=side ? x+distance*dx : y+distance*dy;
             spans.push({end,distance,face:true,top,u:Math.floor(hit*64)&63});
@@ -402,9 +402,11 @@
     }
 
     prepare(level) {
-      if (this.level === level && this.torchCount===level.torches.length) return;
+      if (this.level === level && this.torchCount===level.torches.length && this.upper===level.upper) return;
+      this.upper=level.upper;
       this.torchCount=level.torches.length;
       this.grove=grove.prepare(level,this.floor??{});
+      this.details=Architecture.details(level,this.grove.rooms);
       this.level = level;
       this.lightGrid = level.grid.map((row, y) => row.map((_, x) => {
         let intensity = 0;
@@ -433,12 +435,28 @@
       const flicker = 1 + .055 * Math.sin(now / 83) + .038 * Math.sin(now / 39);
       const dx = Math.sin(camera.angle), dy = -Math.cos(camera.angle);
       const {rooms}=this.grove;
+      const impacts=Impacts.frame(now);
+      const marks=Impacts.decals(level);
+      const ground=level.upper?level.other:level;
+      const upper=level.upper?level:level.other;
+      const elevation=level.upper?1.35:0;
+      const stair=motion.stair??1;
+      const lift=level.upper?stair:1-stair;
+      const eye=.5+1.35*lift;
+      const water=.05+(level.tide??0)/200;
+      const shake=impacts.shake*Math.sin(now*.147);
+      const markPixel=(index,pixel)=>{
+        if(!pixel)return;
+        data[index]=data[index]*.18+(pixel>>16)*.79;
+        data[index+1]=data[index+1]*.18+((pixel>>8)&255)*.79;
+        data[index+2]=data[index+2]*.18+(pixel&255)*.79;
+      };
       const style=rooms[Math.floor(camera.y)][Math.floor(camera.x)].style;
       // Keep the lens constant on the whole level, even mid-step in a doorway.
       const tallRoom=this.grove.height>1;
       const fov = tallRoom ? .9 : .76;
       const scale = height * (tallRoom ? .81 : .92);
-      const horizon = Math.floor(height * (tallRoom ? .585 : .47) + camera.bob);
+      const horizon = Math.floor(height * ((tallRoom ? .585 : .47)-.215*lift) + camera.bob + shake*5 + Math.sin(stair*Math.PI*10)*3);
       const halfWidth = width / 2;
       const paint = (index, texture, pixel, intensity) => {
         data[index] = texture[pixel] * intensity;
@@ -457,13 +475,17 @@
       for (let col = 0; col < width; col++) {
         const screen = (col / halfWidth - 1) * fov;
         const rx = dx - dy * screen, ry = dy + dx * screen;
-        const wall = ray(level,camera.x,camera.y,rx,ry,rooms,spans,horizon,scale);
+        const wall = ray(ground,camera.x,camera.y,rx,ry,rooms,spans,horizon,scale,eye);
         const ceiling=wall.room.height;
         let spanIndex=0;
         this.depth[col] = wall.distance;
         const projected = scale / wall.distance;
-        const top = horizon - projected * (ceiling-.5);
-        const bottom = horizon + projected / 2;
+        const top = horizon - projected * (ceiling-eye);
+        const bottom = horizon + projected * (eye-(wall.room.architecture==="flood"?water:0));
+        const kind=wall.room.architecture;
+        const custom=kind&&kind!=="forest"?Architecture.wall(kind,ceiling,(wall.mx*3+wall.my)%4):null;
+        const dir=wall.side?(ry<0?0:2):(rx>0?1:3);
+        const scars=marks?.get((wall.my*64+wall.mx)*5+dir+1);
         const wallTexture = wallTextures[(wall.mx * 3 + wall.my * 7) % wallTextures.length];
         const relief = realm?.walls[(wall.mx * 5 + wall.my * 7) % 3];
         const growth=wall.room.style!=="none"?this.grove.material(wall.mx,wall.my,wall.side,wall.room):null;
@@ -475,6 +497,10 @@
           const index = (row * width + col) * 4;
           while(spanIndex<spans.length&&row>=spans[spanIndex].end)spanIndex++;
           const span=spans[spanIndex];
+          if(level.architecture==="city"&&row<top&&!span){
+            paint(index,Architecture.night,(Math.min(159,row)*512+skyX)*4,1);
+            continue;
+          }
           if(span?.face){
             const v=Math.floor((row-span.top)*span.distance/scale*64);
             const u=span.u;
@@ -493,24 +519,28 @@
             const fullV = Math.min(ceiling*textureSize - 1, Math.floor((row - top) / projected * textureSize));
             const v=fullV%textureSize;
             const edge = ((col - halfWidth) / halfWidth) ** 2;
-            if(growth){
+            if(custom){
+              const phase=now*.004+wall.mx;
+              const u=kind==="flesh"?(wall.u+Math.round(2*Math.sin(phase+v*.12)))&63:wall.u;
+              const k=(fullV*64+u)*4;
+              const lit=custom[k]+custom[k+1]+custom[k+2]>430;
+              const light=.31+.76/(1+wall.distance*.24)+wallWarmth*flicker*.32;
+              paint(index,custom,k,(lit?1.15:light*(wall.side?1:.8))*(darkness?.22:kind==="flesh"?1+.17*Math.sin(phase):1));
+            }else if(growth){
               const k=(fullV*64+wall.u)*4;
               const light=.23+.9/(1+wall.distance*.24)+wallWarmth*flicker*.32;
               const emission=growth[k+3]/255;
               const shine=emission*(.68+.12*Math.sin(now/530+wall.mx));
               paint(index,growth,k,(light*(wall.side ? .95 : .82)+shine)*(darkness ? .25 : 1));
-              continue;
-            }
-            if (realm) {
+            }else if (realm) {
               const light = (.28 + 1 / (1 + wall.distance * .22) + wallWarmth * flicker * .32) * glow;
               paint(index, relief, (v * 64 + wall.u) * 4, light * (wall.side ? 1 : .79) * (1 - edge * .3));
-              continue;
-            }
-            write(index, palette.stone, wallTexture[v * textureSize + wall.u] * (1 - edge * .26), wallLight, wallWarmth, wallFog);
+            }else write(index, palette.stone, wallTexture[v * textureSize + wall.u] * (1 - edge * .26), wallLight, wallWarmth, wallFog);
+            if(scars&&fullV>=(ceiling-1)*64)markPixel(index,scars[v*64+wall.u]);
             continue;
           }
           const below = row > horizon;
-          const distance = scale * (below ? .5 : (span?.height??ceiling)-.5) / Math.max(1, Math.abs(row - horizon));
+          const distance = scale * (below ? eye-(kind==="flood"?water:0) : (span?.height??ceiling)-eye) / Math.max(1, Math.abs(row - horizon));
           const wx = camera.x + rx * distance;
           const wy = camera.y + ry * distance;
           const tx = Math.floor(wx), ty = Math.floor(wy);
@@ -527,7 +557,31 @@
           } else {
             write(index, palette.floor, surface[v * textureSize + u], light, warmth, 1 - 1 / (1 + distance * .22));
           }
-          if (below && motion.aim) {
+          if(below){
+            const room=rooms[ty]?.[tx]?.architecture;
+            if(room==="lake"||room==="flood"||room==="abyss"){
+              const bridge=room==="abyss"&&!Dungeon.gap(ground,tx,ty)&&u>2&&u<61;
+              if(bridge||room==="lake"&&(tx===ground.start.x||ty%6===0)){
+                const grain=(u*3+v*17)%11;
+                const plank=(v%12>0&&u>1&&u<62)?1:.28;
+                write(index,[151,96,60],plank*(.83+grain*.035),.33+light,warmth,.25);
+              }else if(room==="abyss"){
+                write(index,[42,19,66],(v+u)%17===1?.7:.25,1,0,0);
+              }else{
+                const wave=Math.sin(now*.003+row*.43+wx*1.5);
+                const mirror=(Math.max(0,Math.floor(horizon*2-row+wave*4))*width+col)*4;
+                const tint=room==="flood"?.54+water:.76;
+                const shine=(v+Math.floor(wave*5))%17===2&&u<38?65:0;
+                for(let k=0;k<3;k++)data[index+k]=data[index+k]*(1-tint)
+                  +tint*(data[mirror+k]*.53+[6,47,63][k]+shine);
+              }
+            }else if(room==="glass"&&((wx+.58*wy)%3)<1.25){
+              const pane=Math.floor((wx+.58*wy)%3*4);
+              data[index]+=pane%2?70:18;data[index+1]+=pane%2?14:64;data[index+2]+=76;
+            }
+            if(marks&&!level.upper)markPixel(index,marks.get((ty*64+tx)*5)?.[v*64+u]);
+          }
+          if (below && motion.aim&&!level.upper) {
             const hit = motion.aim.area.get(tx + "," + ty);
             if (hit !== undefined) {
               const edge = u < 3 || v < 3 || u > 60 || v > 60;
@@ -538,6 +592,8 @@
           }
         }
         if(!darkness)grove.archColumn(this.grove,camera,rx,ry,wall.distance,horizon,scale,data,width,col,spans);
+        if(level.architecture==="glass")Architecture.shafts(camera,rx,ry,wall.distance,horizon,eye,scale,data,width,height,col);
+        if(upper)Architecture.deck(upper,camera,rx,ry,wall.distance,horizon,eye,scale,data,width,height,col,level.upper?motion.aim:null,level.upper?marks:null,markPixel);
       }
       const ctx = this.ctx;
       if(flesh){
@@ -572,14 +628,19 @@
       const bite = motion.guardEffect?.target;
       const objects = [
         ...this.grove.clumps.filter(t=>isFloor(level,Math.round(t.x),Math.round(t.y))),
-        { ...level.exit, sprite: "exit" },
+        ...this.details,
+        ...(level.upper?[]:[{ ...level.exit, sprite: "exit" }]),
+        ...(level.stairs??[]).map(t=>({...t,sprite:level.upper?"descending":"ascending"})),
+        ...(level.upper?ground.enemies.filter(e=>e.hp>0).map(e=>({...e,sprite:e.kind,lower:true})):[]),
         ...level.items.map(item => ({ ...item, sprite: item.open ? "open" : "chest" })),
         ...level.traps.map(trap => ({ ...trap, sprite: trap.active ? "trap" : "sprung" })),
-        ...level.torches.map(torch => ({ ...torch, sprite: "torch" })),
-        ...level.props.map(t=>({...t,sprite:t.type})),
+        ...level.torches.filter(t=>!Dungeon.gap(level,t.x,t.y)&&!level.stairs?.some(st=>Dungeon.at(st,t.x,t.y))).map(torch => ({ ...torch, sprite: "torch" })),
+        ...level.props.filter(t=>!(attack&&attack.progress<impact&&["blood","corpse"].includes(t.type)
+          &&attack.targets.some(enemy=>Dungeon.at(t,enemy.x,enemy.y)))).map(t=>({...t,sprite:t.type})),
         ...state.meta.extra.map(g=>({...g,sprite:g.kind,ally:true})),
-        ...enemies.filter(enemy => enemy.hp > 0).map(enemy => ({ ...enemy, sprite: enemy.kind })),
+        ...enemies.filter(enemy => enemy.hp > 0).map(enemy => ({ ...Impacts.pose(enemy,now), sprite: enemy.kind })),
         ...(motion.throwing?.fragments ?? []),
+        ...impacts.visible,
         ...(guard && (guard.x !== player.x || guard.y !== player.y) ? [{
           sprite: guard.kind, ally: true,
           x: guard.x + (bite ? (bite.x - guard.x) * pulse * .32 : 0),
@@ -594,9 +655,9 @@
       for (const object of objects) {
         const xray=(object.hp>0||object.debris==="enemy")&&!object.ally&&state.meta.gear.includes("eye");
         if (!xray&&darkness && object.distance > 1.7 && object.sprite !== "torch") continue;
-        let [wide, tall] = sizes[object.sprite];
+        let [wide, tall] = sizes[object.sprite]??Architecture.sizes[object.sprite];
         if(object.sprite==="key"){wide=.38;tall=.29;}
-        let sprite = sprites[object.sprite];
+        let sprite = sprites[object.sprite]??Architecture.sprites[object.sprite];
         if(object.sprite==="cluster")sprite=grove.clusters[object.variant];
         if (object.sprite === "torch") sprite = torchFrames[Math.floor(now / 95 + object.x + object.y) % torchFrames.length];
         if (object.sprite === "boss" && bosses[level.theme]) sprite = bosses[level.theme];
@@ -606,6 +667,7 @@
           if (object.sprite === "torch") { wide = .6; tall = 1.2; }
           if (object.sprite === "slime") { wide = .98; tall = .86; }
         }
+        if(object.headless)sprite=Impacts.headless(sprite);
         if (object.ally) {
           sprite = undead(sprite);
           wide *= .78;
@@ -619,12 +681,28 @@
         const spriteWidth = scale * wide / object.distance;
         const spriteHeight = scale * tall / object.distance;
         const left = screenX - spriteWidth / 2;
-        const top = Math.floor(horizon + scale * .5 / object.distance - spriteHeight);
+        const bob=object.sprite==="leviathan"?.11*Math.sin(now*.003+object.y):-(object.lift??0);
+        const top = Math.floor(horizon + scale * ((object.lower?eye:eye-elevation)+bob) / object.distance - spriteHeight);
+        if(object.sprite==="pendulum"){
+          if(this.depth[Math.round(screenX)]>=object.distance-.02){
+            ctx.save();
+            ctx.translate(screenX,top);
+            ctx.rotate(Math.sin(now*.004+object.x)*.32);
+            ctx.drawImage(sprite,-spriteWidth/2,0,spriteWidth,spriteHeight);
+            ctx.restore();
+          }
+          continue;
+        }
+        if(object.mode&&object.t!==undefined){
+          if(this.depth[Math.round(screenX)]>=object.distance-.02)
+            Impacts.draw(ctx,object,sprite,sprites.skeleton,left,top,spriteWidth,spriteHeight);
+          continue;
+        }
         if (object.debris && motion.throwing) {
           this.drawFragments(object, sprite, left, top, spriteWidth, spriteHeight, motion.throwing.blast);
           continue;
         }
-        if(object.hp&&this.depth[Math.round(screenX)]>object.distance){
+        if(!object.lower&&object.hp&&this.depth[Math.round(screenX)]>object.distance){
           ctx.fillStyle="#09051087";ctx.beginPath();
           ctx.ellipse(screenX+Math.sin(now/340)*spriteWidth*.12,top+spriteHeight*.96,spriteWidth*.52,spriteHeight*.08,0,0,Math.PI*2);ctx.fill();
         }
@@ -638,7 +716,19 @@
             continue;
           }
           const sourceX = Math.min(sprite.width - 1, Math.floor((col - left) / spriteWidth * sprite.width));
-          ctx.drawImage(sprite, sourceX, 0, 1, sprite.height, col, top, 1, Math.ceil(spriteHeight));
+          const flooded=rooms[Math.floor(object.y)]?.[Math.floor(object.x)]?.architecture==="flood";
+          let visible=flooded?Math.max(.4,1-water/tall):1;
+          if(object.lower){
+            const s=(col/halfWidth-1)*fov;
+            const vx=dx-dy*s,vy=dy+dx*s;
+            for(let py=top;py<top+spriteHeight;py+=2){
+              const d=scale*.5/(py-horizon);
+              if(d>0&&d<object.distance&&isFloor(level,Math.floor(camera.x+vx*d),Math.floor(camera.y+vy*d))){
+                visible=(py-top)/spriteHeight;break;
+              }
+            }
+          }
+          if(visible>0)ctx.drawImage(sprite, sourceX, 0, 1, sprite.height*visible, col, top, 1, Math.ceil(spriteHeight*visible));
           if (object.frozen) {
             ctx.fillStyle = col % 7 === 0 ? "#ddffffaf" : "#47cdff64";
             const frost = Math.floor(spriteHeight * (.54 + .25 * noise(Math.floor(col / 4), 3)));
@@ -790,10 +880,12 @@
         const tint=Dungeon.sections[level.sections?.[y][x]]?.color;
         const path = area?.has(id) && !aim ? "#c3923e" : tint??"#5d5547";
         tile(x, y, isFloor(level, x, y) ? path : "#303432");
+        if(Dungeon.blade(level,x,y))tile(x,y,state.turns%2?"#ff3e47":"#ffba80",1);
       }
       for (const item of level.items) if (!item.open && level.seen[`${item.x},${item.y}`]) tile(item.x, item.y, "#c99254", 1);
       for (const trap of level.traps) if (trap.active && level.seen[`${trap.x},${trap.y}`]) tile(trap.x, trap.y, "#b2685b", 1);
-      if (level.seen[`${level.exit.x},${level.exit.y}`]) tile(level.exit.x, level.exit.y, "#8cc3b3");
+      if (!level.upper&&level.seen[`${level.exit.x},${level.exit.y}`]) tile(level.exit.x, level.exit.y, "#8cc3b3");
+      for(const t of level.stairs??[])if(level.seen[t.x+","+t.y])tile(t.x,t.y,"#ffd451");
       if (aim) {
         for (const [id, distance] of aim.area) {
           if (!level.seen[id]) continue;

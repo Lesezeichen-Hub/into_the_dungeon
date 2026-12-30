@@ -1,6 +1,6 @@
 # Into the Dungeon
 
-Ein rundenbasierter 3D-Dungeon-Crawler in eigener Pixelgrafik. Erkunde sechs Dungeon-Profile, entschärfe Fallen, sammle Beute und besiege die Wächter der Gewölbe.
+Ein rundenbasierter 3D-Dungeon-Crawler in eigener Pixelgrafik. Erkunde sieben Dungeon-Profile, entschärfe Fallen, sammle Beute und besiege die Wächter der Gewölbe.
 
 ## Start im Lesezeichen-Hub
 
@@ -97,6 +97,14 @@ Wähle die Waffe per Taste oder im Ausrüstungsgürtel und greife mit der Leerta
 
 Die Hand Gottes erfasst die offene Raumfläche um dich herum, auch hinter dir. Mauerecken und schmale Türen begrenzen die Wirkung. In einem Gang reicht sie bis zur nächsten Kreuzung. Beim Ausrüsten siehst du die Zahl der betroffenen Gegner. Auch in älteren Spielständen sind alle freigeschalteten Waffen unbegrenzt nutzbar.
 
+### Treffer und Rückstoß
+
+Ein kritischer Waffentreffer verursacht 50 % mehr Schaden, aufgerundet. Die Chance beträgt 8 % plus zwei Prozentpunkte pro Glückspunkt. Die Hand Gottes braucht keinen kritischen Treffer. Ein kurzes Beben und Zeitlupe markieren den Einschlag.
+
+Mit Schwert, Axt, Haken oder Rad kannst du einer Skelettwache den Kopf abschlagen. Solange sie Lebenspunkte hat, kämpft sie weiter. Frost zersprengt Gegner in Eissplitter, Feuer lässt sie zu Asche zerfallen und Blitze machen kurz das Skelett sichtbar. Die letzten 256 Blutspuren, Brandflecken und Einschusslöcher pro Stockwerk bleiben im Spielstand.
+
+Bomben und Totenglocke schleudern Überlebende bis zu zwei Felder vom Zentrum weg. Ein Aufprall auf eine Wand oder geschlossene Tür verursacht 4 zusätzliche Schadenspunkte. Stachelfallen stoppen den Flug und lösen aus. Du und dein Gefolge blockiert den Rückstoß.
+
 ## Zombieherz
 
 Du startest mit einem Zombieherz. Weitere Herzen liegen auf jeder Ebene im zweiten, fünften und jedem dritten weiteren Beuteplatz. Auch ältere Spielstände erhalten ein Herz.
@@ -135,6 +143,15 @@ Auf derselben Zufallsebene wechseln sich niedrige Stein-, Sporen- und Rankengän
 
 Der Seed bestimmt die Abfolge. Die Raumaufteilung bleibt beim Zurückgehen, nach Wanddurchbrüchen und im Spielstand erhalten. Arena und eigene Karten behalten zunächst ihren einheitlichen Stil. Für eigene Karten kannst du im Editor **Raumhöhen und Bewuchs abwechseln** einschalten. Die Einstellung wird mit der Karte exportiert.
 
+## Die Nachtlande
+
+Wähle **Die Nachtlande** über die Themenwelten oder unter **Spiel einrichten**. Die zehn Etagen führen durch eine Kathedrale mit Buntglasfenstern, einen Pilzwald, einen unterirdischen See mit Stegen, eine Folterkammer, eine Knochenkapelle, ein pulsierendes Fleischgewölbe, eine Bibliothek, einen Abgrund mit schmalen Brücken, eine überflutete Gruft und eine verlassene Stadt.
+
+- In Kathedrale, Bibliothek und Stadt betrittst du eine goldene Treppe und drückst **E**. Die Galerie hat eine eigene Karte, eine bewachte Truhe und einen zweiten Treppenabgang. Das jeweils andere Stockwerk pausiert. Dein Gefolge kommt mit.
+- Die Pendelklingen der Folterkammer treffen in jedem geraden Zug. Die Karte warnt in Rot, wenn der nächste Zug gefährlich ist. Auf der Klinge verlierst du 4 LP, deine Gegner 6 LP.
+- In der Bibliothek öffnest du das verborgene Regal mit **E**. In der Gruft steigt das Wasser während der ersten 60 Züge von 5 auf 35 cm und verdeckt zunehmend den Boden.
+- Die Raumstile kommen auch in neu generierten Mischdungeons vor. Die großen Grundrisse mit Galerien und Brücken entstehen auf den dafür konfigurierten Etagen.
+
 ## Wurzeldom
 
 Über **Spiel einrichten → Dungeon-Profil → Wurzeldom** betrittst du die Sporenbasilika. Leuchtende Pilzkolonien wachsen an Steinpfeilern und Sporen treiben zwischen den Bögen. Auf der zweiten Etage überwuchern Baumstämme und Ranken die Halle. Im fünf Stockwerke hohen Herz des Urwalds bewacht der Borkenkönig den Herzsamen.
@@ -150,7 +167,7 @@ Die beiden Weltenschaltflächen unter der Ausrüstung öffnen die Einrichtung f�
 
 ## Eigene Dungeon-Profile
 
-In [config.js](config.js) stehen sechs Profile. Weitere Profile können unter `profiles` ergänzt werden. Jedes Profil erhält einen Namen, eine Beschreibung, Startwerte und ein Array von Etagen. `defaultProfile` wählt das Profil für den ersten Start.
+In [config.js](config.js) stehen sieben Profile. Weitere Profile können unter `profiles` ergänzt werden. Jedes Profil erhält einen Namen, eine Beschreibung, Startwerte und ein Array von Etagen. `defaultProfile` wählt das Profil für den ersten Start.
 
 | Einstellung | Bedeutung |
 | --- | --- |
@@ -158,6 +175,7 @@ In [config.js](config.js) stehen sechs Profile. Weitere Profile können unter `p
 | `floors` | 1 bis 20 Etagen in ihrer Spielreihenfolge |
 | `width`, `height` | Kartenmaße von 11 bis 51 Feldern, gerade Werte werden auf die nächste ungerade Zahl gesetzt |
 | `hall` | Bei `true` beginnt eine Zufallskarte in einem Mittelschiff mit massiven Pfeilern, Querbögen und Seitengängen. |
+| `architecture` | Ab 15 × 17 Feldern legt `glass`, `forest`, `lake`, `prison`, `bones`, `flesh`, `library`, `abyss`, `flood` oder `city` das Bauwerk der Etage fest. |
 | `variety` | Standardmäßig wechseln die Räume ihren Stil. Mit `false` gelten `ceiling` und `growth` auf der ganzen Etage, sonst nur im Eingangsbereich. |
 | `ceiling` | Raumhöhe von 1 bis 5. Ohne Angabe sind Hallen und Eisenetagen 3 Einheiten hoch, Moosetagen 2 und übrige Etagen 1. |
 | `growth` | `fungi` für Leuchtpilze, `roots` für Baumstämme und Ranken, `wild` für beides, `none` für kahle Wände. Moosetagen verwenden standardmäßig `wild`. |

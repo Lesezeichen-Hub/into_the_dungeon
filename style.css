@@ -179,7 +179,7 @@ dialog:is([data-theme=ink], [data-theme=gallows]), :is([data-theme=ink], [data-t
 }
 .world-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .world-links:empty { display: none; }
-.world-links button[data-theme=moss] { grid-column:1/-1; background:linear-gradient(110deg,#102526,#14221d 55%,#211925); color:#a0f4cd; border-color:#426950; }
+.world-links button[data-theme=moss] { background:linear-gradient(110deg,#102526,#14221d 55%,#211925); color:#a0f4cd; border-color:#426950; }
 .world-links button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 8px; background: var(--surface); color: var(--gold); border: 1px solid var(--border); font: bold 16px Georgia, serif; }
 .world-links button:hover { border-color: var(--gold); }
 .world-links small { display: block; color: var(--muted); font: 12px system-ui, sans-serif; margin-top: 3px; }
