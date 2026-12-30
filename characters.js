@@ -77,8 +77,18 @@
     }
     const bombs = player.bombs === undefined ? 3 : player.bombs;
     check(integer(bombs, 0, 10000));
-    const restored = { ...hero, bombs, x: player.x, y: player.y, dir: player.dir, health: player.health,
+    const hearts = player.hearts === undefined ? 1 : player.hearts;
+    check(integer(hearts, 0, 10000));
+    const restored = { ...hero, bombs, hearts, x: player.x, y: player.y, dir: player.dir, health: player.health,
       gold: player.gold, potions: player.potions, weapon: player.weapon };
+    if (player.guard !== undefined) {
+      const guard = player.guard;
+      check(validTile(guard) && typeof guard.kind === "string" && guard.kind !== "boss"
+        && Object.hasOwn(bestiary, guard.kind) && integer(guard.hp, 1, bestiary[guard.kind].hp)
+        && !original.enemies.some(e => e.hp > 0 && e.x === guard.x && e.y === guard.y));
+      const { x, y, kind, hp } = guard;
+      restored.guard = { x, y, kind, hp };
+    }
     if (original.theme === "ink" || player.light !== undefined) {
       check(integer(player.light, 0, 30) && integer(player.fuel, 0, 10000));
       Object.assign(restored, { light: player.light, fuel: player.fuel });

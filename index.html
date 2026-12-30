@@ -46,6 +46,7 @@
           <div class="scene">
             <canvas id="view" width="480" height="270" tabindex="0" role="img" aria-label="Egoansicht des Dungeons"></canvas>
             <div class="scene-compass" id="compass" aria-hidden="true">N</div>
+            <div id="guard-status" role="status" hidden></div>
             <div class="reticle" aria-hidden="true">+</div>
             <div class="scene-prompt" id="prompt"></div>
             <div class="ending" id="ending" hidden>
@@ -56,6 +57,10 @@
           <div class="vitals">
             <div class="health"><span aria-hidden="true">♥</span><meter id="health-bar" min="0" max="30" value="30" aria-label="Lebenspunkte"></meter><b id="health">30 / 30</b></div>
             <div class="stat"><span aria-hidden="true">◆</span> <b id="gold">0</b> Gold</div>
+            <button type="button" class="stat potion" data-action="zombie" id="zombie">
+              <canvas id="heart-icon" width="24" height="24" aria-hidden="true"></canvas>
+              <b id="hearts"></b> Zombieherz <kbd>Z</kbd>
+            </button>
             <button type="button" class="stat potion" data-action="bomb" id="bomb" title="Bombe anvisieren (B)">
               <canvas id="bomb-icon" width="24" height="24" aria-hidden="true"></canvas>
               <b id="bombs"></b> <span id="bomb-action">Bomben</span> <kbd>B</kbd>
@@ -95,7 +100,7 @@
           <div class="panel-head"><h2>Erkundung</h2><button class="quiet small" id="map-toggle" type="button" aria-controls="map-content" aria-expanded="true" title="Karte ein- oder ausblenden (M)">Karte <kbd>M</kbd></button></div>
           <div id="map-content">
             <canvas id="map" width="208" height="142" role="img" aria-label="Karte der erkundeten Gänge"></canvas>
-            <div class="legend"><span><i class="you"></i> Du</span><span><i class="loot"></i> Beute</span><span><i class="stairs"></i> Abstieg</span></div>
+            <div class="legend"><span><i class="you"></i> Du</span><span><i class="loot"></i> Beute</span><span><i class="stairs"></i> Abstieg</span><span id="guard-key" hidden><i></i> Wachhund</span></div>
           </div>
         </section>
         <section class="panel journal">

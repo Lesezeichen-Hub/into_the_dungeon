@@ -18,6 +18,7 @@
   const sound = window.createGameAudio(saveKey + ":audio");
   const renderer = new Renderer($("view"), $("map"));
   $("bomb-icon").getContext("2d").drawImage(window.DungeonRenderer.bombIcon, 0, 0);
+  $("heart-icon").getContext("2d").drawImage(window.DungeonRenderer.heartIcon, 0, 0);
   const settings = $("settings");
   if (/^\/modules\/\d+$/.test(base)) $("hub-link").hidden = false;
   const weaponButtons = new Map();
@@ -25,7 +26,7 @@
     ["b", "bomb"], ["Escape", "cancel"],
     ["ArrowUp", "forward"], ["ArrowDown", "back"], ["ArrowLeft", "left"], ["ArrowRight", "right"],
     [" ", "attack"], ["e", "interact"], ["h", "heal"], ["m", "map"],
-    ["f", "resource"],
+    ["f", "resource"], ["z", "zombie"],
   ]);
   const compass = ["N", "O", "S", "W"];
   const angleStep = Math.PI / 2;
@@ -39,6 +40,7 @@
   let camera;
   let aim = null;
   let thrown = null;
+  let guardEffect = null;
 
   const rules = () => profiles[state.profile];
   const floor = () => rules().floors[state.depth];
@@ -89,6 +91,7 @@
   function startFloor() {
     state.level = generate(floor(), state.seed, state.depth);
     Object.assign(state.player, state.level.start, { dir: 0 });
+    if (state.player.guard) Object.assign(state.player.guard, state.level.start);
     snapCamera();
     if (floor().theme === "ink") {
       state.player.light = 30;
@@ -110,7 +113,7 @@
   function startGame(profile, seed, hero = newHero("Runa", "wanderer")) {
     state = {
       profile, seed, config: JSON.stringify(profiles[profile]), depth: 0, turns: 0, status: "playing", log: [],
-      player: { ...hero, bombs: 3, owned: [...hero.owned], health: profiles[profile].health + stats(hero).health, gold: 0,
+      player: { ...hero, bombs: 3, hearts: 1, owned: [...hero.owned], health: profiles[profile].health + stats(hero).health, gold: 0,
         potions: profiles[profile].potions + Number(hero.role === "wanderer"), weapon: "sword" },
     };
     startFloor();
@@ -146,6 +149,7 @@
   }
 
   function snapCamera() {
+    guardEffect = null;
     aim = null;
     thrown = null;
     camera = { x: state.player.x + .5, y: state.player.y + .5, angle: state.player.dir * angleStep, bob: 0 };
@@ -196,6 +200,12 @@
       if (state.status === "dead") return;
     }
     const nearby = distances(level, player.x, player.y, 5);
+    window.Combat.guardTurn(state, nearby, (enemy, amount) => {
+      guardEffect = { start: performance.now(), target: { x: enemy.x, y: enemy.y } };
+      sound.play("bite");
+      log(`Dein Wachhund beißt zu. ${amount} Schaden.`);
+      strike(enemy, amount);
+    });
     for (const enemy of level.enemies) {
       if (enemy.hp <= 0) continue;
       if (enemy.frozen) {
@@ -205,18 +215,32 @@
       const path = nearby.get(key(enemy.x, enemy.y));
       const shade = level.theme === "ink" && enemy.kind === "slime";
       const penitent = level.theme === "gallows" && enemy.kind === "skeleton";
-      if (path === 1) {
+      const guard = player.guard;
+      const intercepted = guard && Math.abs(guard.x - enemy.x) + Math.abs(guard.y - enemy.y) === 1;
+      if (intercepted || path === 1) {
         const curse = level.theme === "gallows" ? Math.ceil(player.doom / 3) : 0;
         const attack = bestiary[enemy.kind].damage + curse + Number(level.theme === "ink" && !player.light);
         if (penitent && player.doom > 0) {
           enemy.hp = Math.min(bestiary.skeleton.hp, enemy.hp + 1);
           log("Der Glockenbüßer regeneriert im Fluch 1 LP.");
         }
+        if (intercepted) {
+          guard.hp -= attack;
+          if (guard.hp <= 0) {
+            delete player.guard;
+            sound.play("wither");
+            log(`${enemyName(enemy)} vernichtet deinen Wachhund.`);
+          } else {
+            log(`Dein Wachhund fängt den Treffer ab. −${attack} LP.`);
+          }
+          continue;
+        }
         damage(attack, `${enemyName(enemy)} trifft dich für ${attack} Schaden.`);
         if (state.status === "dead") break;
       } else if (path > 1 && (shade ? !player.light || state.turns % 4 === 0 : state.turns % 2 === 0)) {
         const step = directions.map(([dx, dy]) => [enemy.x + dx, enemy.y + dy])
-          .find(([x, y]) => nearby.get(key(x, y)) === path - 1 && !enemyAt(x, y));
+          .find(([x, y]) => nearby.get(key(x, y)) === path - 1 && !enemyAt(x, y)
+            && !(guard && at(guard, x, y)));
         if (step) [enemy.x, enemy.y] = step;
       }
     }
@@ -244,6 +268,7 @@
       return;
     }
     movement = { x: player.x + .5, y: player.y + .5, angle: player.dir * angleStep, dx, dy, da: 0, start: performance.now() };
+    if (player.guard && at(player.guard, x, y)) Object.assign(player.guard, { x: player.x, y: player.y });
     Object.assign(player, { x, y });
     sound.play("step");
     const trap = level.traps.find(candidate => candidate.active && at(candidate, x, y));
@@ -279,6 +304,27 @@
     }
     const turns = weapons[effect.kind].turns ?? 1;
     for (let turnIndex = 0; turnIndex < turns; turnIndex++) advanceTurn();
+  }
+
+  function bindZombie() {
+    const { player } = state;
+    if (player.guard) return log("Dein Wachhund ist noch an dich gebunden.");
+    if (!player.hearts) return log("Suche ein Zombieherz in der Beute.");
+    const target = window.Combat.zombieTarget(state);
+    if (!target) return log(floor().theme === "ink" && !player.light
+      ? "Ohne Licht bindest du nur Gegner direkt vor dir."
+      : "Blicke auf einen Gegner in bis zu vier Feldern Entfernung.");
+    if (target.kind === "boss") return log("Bosse widerstehen dem Zombieherz.");
+    const { x, y, kind } = target;
+    // Keep the generated slot for save validation, without awarding a kill.
+    target.hp = 0;
+    delete target.frozen;
+    player.hearts--;
+    player.guard = { x, y, kind, hp: bestiary[kind].hp };
+    guardEffect = { start: performance.now() };
+    sound.play("bind");
+    log(`${enemyName(target)} erhebt sich als dein Wachhund.`);
+    advanceTurn();
   }
 
   function throwBomb() {
@@ -355,7 +401,12 @@
       state.player.gold += chest.gold;
       if (chest.potion) state.player.potions++;
       const loot = [`${chest.gold} Gold`];
-      if (state.level.items.indexOf(chest) % 2 === 0) {
+      const index = state.level.items.indexOf(chest);
+      if (index % 3 === 1) {
+        state.player.hearts++;
+        loot.push("1 Zombieherz");
+      }
+      if (index % 2 === 0) {
         state.player.bombs++;
         loot.push("1 Bombe");
       }
@@ -440,6 +491,7 @@
       case "attack": attack(); break;
       case "interact": interact(); break;
       case "heal": heal(); break;
+      case "zombie": bindZombie(); break;
       case "resource": useResource(); break;
       default:
         if (!state.player.owned.includes(action)) return;
@@ -494,6 +546,17 @@
     $("attack-label").textContent = aim ? "Bombe werfen" : "Angreifen";
     document.querySelector(".touch-controls [data-action=attack]").textContent = aim ? "Werfen" : "Angriff";
     $("potions").textContent = player.potions;
+    const guard = player.guard;
+    const zombie = window.Combat.zombieTarget(state);
+    const canBind = !guard && player.hearts && zombie && zombie.kind !== "boss";
+    $("hearts").textContent = player.hearts;
+    $("zombie").disabled = status !== "playing" || !player.hearts || Boolean(guard);
+    $("zombie").classList.toggle("ready", Boolean(canBind && !aim));
+    $("zombie").title = guard ? "Ein Wachhund ist bereits an dich gebunden."
+      : "Z · Ersten Gegner vor dir als Wachhund binden. Bis zu vier Felder, keine Bosse.";
+    $("guard-status").hidden = !guard;
+    $("guard-key").hidden = !guard;
+    if (guard) $("guard-status").textContent = `Wachhund · ${enemyName(guard)} · ${guard.hp}/${bestiary[guard.kind].hp} LP`;
     $("compass").textContent = compass[player.dir];
     $("view").setAttribute("aria-label", `Egoansicht: ${floor().name}. Blickrichtung ${["Norden", "Osten", "Süden", "Westen"][player.dir]}.`);
     $("objective").textContent = bossAlive() ? `Besiege den Boss ${world().boss}.` : depth + 1 === rules().floors.length ? `${world().relic} am Durchgang bergen.` : "Finde den Abstieg zur nächsten Ebene.";
@@ -532,6 +595,12 @@
     } else if (targets.length > 1) {
       $("prompt").textContent = `${weapon.name} · ${targets.length} Ziele · Leertaste`;
     }
+    if (canBind && !aim && status === "playing") {
+      const prompt = $("prompt");
+      const label = enemy === zombie && targets.length === 1 && player.weapon !== "hand"
+        ? "Z · Binden" : `Z · ${enemyName(zombie)} binden`;
+      prompt.textContent += (prompt.textContent ? " · " : "") + label;
+    }
     if (aim) {
       const risk = aim.range <= 2 ? ` · Gefahr −${aim.range === 1 ? 12 : 6} LP` : "";
       $("prompt").textContent = aim.range
@@ -558,7 +627,8 @@
       if (attackEffect.progress >= 1) attackEffect = null;
     }
     const hurt = Math.max(0, 1 - (now - hurtAt) / 270);
-    if (now - lastFrame < (movement || attackEffect || hurt || thrown ? 16 : 83)) return;
+    if (guardEffect && now - guardEffect.start >= 540) guardEffect = null;
+    if (now - lastFrame < (movement || attackEffect || guardEffect || hurt || thrown ? 16 : 83)) return;
     lastFrame = now;
     if (movement) {
       const time = Math.max(0, Math.min(1, (now - movement.start) / motionDuration));
@@ -571,7 +641,7 @@
     }
     if (thrown && now - thrown.start >= 650) thrown = null;
     const throwing = thrown && { range: thrown.range, progress: Math.max(0, now - thrown.start) / 650 };
-    renderer.draw(state, camera, now, { attack: attackEffect, hurt, aim, throwing });
+    renderer.draw(state, camera, now, { attack: attackEffect, hurt, aim, throwing, guardEffect });
   }
 
   for (const [index, [kind, weapon]] of Object.entries(weapons).entries()) {

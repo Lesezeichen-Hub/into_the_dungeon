@@ -16,6 +16,7 @@ Im Hub **Hinzufügen → Lokales Modul** wählen, eine Gruppe auswählen und den
 | E | Truhe öffnen, benachbarte Falle entschärfen oder Durchgang benutzen |
 | 1 bis 0, Q, R | Waffe ausrüsten |
 | H | Einen Heiltrank trinken |
+| Z | Mit dem Zombieherz einen Gegner als Wachhund binden |
 | M | Die Karte ein- oder ausblenden |
 | F | In Gelbe Vesper ein Omen einsetzen, im Lichtschacht eine Fackel entzünden |
 | B | Bombe anvisieren, mit B oder der Leertaste werfen |
@@ -48,6 +49,16 @@ Wähle die Waffe per Taste oder im Ausrüstungsgürtel und greife mit der Leerta
 | R | Hand Gottes | Vernichtet alle Gegner und Bosse im goldfarbenen Kartenbereich |
 
 Die Hand Gottes erfasst die offene Raumfläche um dich herum, auch hinter dir. Mauerecken und schmale Türen begrenzen die Wirkung. In einem Gang reicht sie bis zur nächsten Kreuzung. Beim Ausrüsten siehst du die Zahl der betroffenen Gegner. Auch in älteren Spielständen sind alle freigeschalteten Waffen unbegrenzt nutzbar.
+
+## Zombieherz
+
+Du startest mit einem Zombieherz. Weitere Herzen liegen auf jeder Ebene im zweiten, fünften und jedem dritten weiteren Beuteplatz. Auch ältere Spielstände erhalten ein Herz.
+
+Schau einen Gegner an und drücke **Z** oder tippe auf **Zombieherz**. Das Herz bindet den ersten Gegner bis zu vier Felder geradeaus. Im dunklen Lichtschacht reicht es nur ein Feld weit. Bosse widerstehen der Bindung. Nur eine erfolgreiche Bindung kostet ein Herz und einen Zug.
+
+Dein Wachhund steht mit vollen Lebenspunkten auf. Er folgt dir auch über Treppen, greift Feinde in deiner Nähe an und fängt die Schläge direkt benachbarter Gegner ab. Sein Biss verursacht zwei Punkte mehr als sein früherer Angriff. Du bekommst Gold und Erfahrung für seine Siege. Deine Waffen und Bomben schaden ihm nicht.
+
+Das schwebende Herz und der grüne Punkt auf der Karte markieren deinen Wachhund. Seine Lebenspunkte siehst du oben im Bild. Er bleibt im Spielstand gespeichert. Erst wenn er fällt, kannst du einen neuen Gegner binden.
 
 ## Bomben
 

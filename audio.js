@@ -164,6 +164,20 @@ window.createGameAudio = function createGameAudio(storageKey) {
       voice(type, hz, end, length, level, delay + offset);
     const notes = (pitches, spacing) => pitches.forEach((hz, i) => chime(hz, .105, .68, delay + i * spacing));
     switch (event) {
+      case "bind":
+        burst(160, 2400, .66, .32, 0, .12);
+        tone(74, 296, .54, .16, 0, "triangle");
+        notes([196, 233, 392], .12);
+        break;
+      case "bite":
+        burst(950, 85, .21, .4);
+        tone(133, 47, .28, .17, 0, "triangle");
+        burst(3800, 670, .1, .32, .12);
+        break;
+      case "wither":
+        burst(1400, 70, .69, .36);
+        tone(233, 41, .7, .14, 0, "triangle");
+        break;
       case "sword":
         burst(420, 4000, .28, .34, 0, .065);
         chime(876, .065, .42, .12);

@@ -1,6 +1,45 @@
 (() => {
   "use strict";
-  const { directions, weapons, isFloor, distances, key, at } = window.Dungeon;
+  const { directions, weapons, bestiary, isFloor, distances, key, at } = window.Dungeon;
+
+  function zombieTarget({ level, player }) {
+    const [dx, dy] = directions[player.dir];
+    const range = level.theme === "ink" && !player.light ? 1 : 4;
+    for (let step = 1; step <= range; step++) {
+      const x = player.x + dx * step, y = player.y + dy * step;
+      if (!isFloor(level, x, y)) break;
+      const enemy = level.enemies.find(e => e.hp > 0 && at(e, x, y));
+      if (enemy) return enemy;
+    }
+  }
+
+  function guardTurn({ level, player }, nearby, bite) {
+    const guard = player.guard;
+    if (!guard) return;
+    const enemies = level.enemies.filter(e => e.hp > 0);
+    const fromGuard = distances(level, guard.x, guard.y, 6);
+    const range = e => fromGuard.get(key(e.x, e.y)) ?? Infinity;
+    const target = enemies.filter(e => range(e) === 1 || nearby.get(key(e.x, e.y)) <= 3)
+      .sort((a, b) => range(a) - range(b))[0];
+    if (target && range(target) === 1) {
+      bite(target, bestiary[guard.kind].damage + 2);
+      return;
+    }
+    // Sharing the hero's tile lets the guard pass through single-file corridors.
+    const steps = directions.map(([dx, dy]) => [guard.x + dx, guard.y + dy])
+      .filter(([x, y]) => isFloor(level, x, y) && !enemies.some(e => at(e, x, y)));
+    const closer = paths => steps.find(([x, y]) =>
+      paths.get(key(x, y)) === paths.get(key(guard.x, guard.y)) - 1);
+    const home = fromGuard.get(key(player.x, player.y));
+    let step;
+    if (target && home <= 3 && range(target) <= 6) {
+      step = closer(distances(level, target.x, target.y, 6));
+    }
+    if (!step && home !== 0 && home !== 1) {
+      step = closer(home <= 5 ? nearby : distances(level, player.x, player.y));
+    }
+    if (step) [guard.x, guard.y] = step;
+  }
 
   // Only count uninterrupted floor shared with the caster. A broad winding
   // passage must not connect every chamber in a procedurally generated level.
@@ -95,7 +134,8 @@
       if (enemy.hp <= 0) continue;
       const x = enemy.x + Math.sign(enemy.x - player.x);
       const y = enemy.y + Math.sign(enemy.y - player.y);
-      if (isFloor(level, x, y) && !level.enemies.some(e => e.hp > 0 && at(e, x, y))) {
+      if (isFloor(level, x, y) && !(player.guard && at(player.guard, x, y))
+        && !level.enemies.some(e => e.hp > 0 && at(e, x, y))) {
         Object.assign(enemy, { x, y });
       }
     }
@@ -127,6 +167,9 @@
       if (kind === "hook") {
         const [dx, dy] = directions[player.dir];
         Object.assign(enemy, { x: player.x + dx, y: player.y + dy, frozen: enemy.frozen || 1 });
+        if (player.guard && at(player.guard, enemy.x, enemy.y)) {
+          Object.assign(player.guard, { x: player.x, y: player.y });
+        }
       }
     }
     if (kind === "bell") repel(level, player, targets);
@@ -134,5 +177,5 @@
     return effect;
   }
 
-  window.Combat = { targeting, attack };
+  window.Combat = { targeting, attack, zombieTarget, guardTurn };
 })();

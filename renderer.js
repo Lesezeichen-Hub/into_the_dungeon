@@ -75,6 +75,28 @@
   }
 
   const realms = window.createRealms(art, noise);
+  const heartIcon = art(24, 24, (r, p) => {
+    p("#184837", [[1,6],[5,2],[9,2],[12,5],[15,2],[20,2],[23,6],[23,12],[12,23],[1,12]]);
+    p("#60cf76", [[2,6],[5,3],[9,3],[12,6],[15,3],[19,3],[22,6],[22,11],[12,21],[2,11]]);
+    p("#319660", [[4,12],[12,15],[21,7],[21,11],[12,20]]);
+    r("#c9ffac", 5, 4, 4, 2); r("#c9ffac", 3, 6, 2, 3);
+    r("#122920", 7, 8, 10, 5); r("#122920", 9, 7, 6, 9);
+    r("#e1ffc8", 8, 9, 3, 3); r("#e1ffc8", 13, 9, 3, 3);
+    r("#60cf76", 11, 12, 2, 2); r("#60cf76", 10, 15, 1, 2); r("#60cf76", 13, 15, 1, 2);
+  });
+  const guardSprites = new WeakMap();
+  function undead(sprite) {
+    if (!guardSprites.has(sprite)) {
+      const copy = canvasOf(sprite.width, sprite.height);
+      const ctx = copy.getContext("2d");
+      ctx.drawImage(sprite, 0, 0);
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.fillStyle = "#43ff9780";
+      ctx.fillRect(0, 0, copy.width, copy.height);
+      guardSprites.set(sprite, copy);
+    }
+    return guardSprites.get(sprite);
+  }
   const bombIcon = art(24,24,(r,p) => {
     r("#c7974f",10,5,7,5); r("#efbc59",13,3,2,4); r("#ede0bd",14,2,6,2);
     r("#ff5837",19,0,2,7); r("#ffd55f",17,2,6,2);
@@ -478,12 +500,20 @@
         }
         if (!points.length) points.push([halfWidth,horizon]);
       }
+      const guard = player.guard;
+      const pulse = motion.guardEffect ? Math.sin(Math.PI * (now - motion.guardEffect.start) / 540) : 0;
+      const bite = motion.guardEffect?.target;
       const objects = [
         { ...level.exit, sprite: "exit" },
         ...level.items.map(item => ({ ...item, sprite: item.open ? "open" : "chest" })),
         ...level.traps.map(trap => ({ ...trap, sprite: trap.active ? "trap" : "sprung" })),
         ...level.torches.map(torch => ({ ...torch, sprite: "torch" })),
         ...enemies.filter(enemy => enemy.hp > 0).map(enemy => ({ ...enemy, sprite: enemy.kind })),
+        ...(guard && (guard.x !== player.x || guard.y !== player.y) ? [{
+          sprite: guard.kind, ally: true,
+          x: guard.x + (bite ? (bite.x - guard.x) * pulse * .32 : 0),
+          y: guard.y + (bite ? (bite.y - guard.y) * pulse * .32 : 0),
+        }] : []),
       ].map(object => {
         const sx = object.x + .5 + (object.offset ?? 0) - camera.x;
         const sy = object.y + .5 - camera.y;
@@ -502,12 +532,17 @@
           if (object.sprite === "torch") { wide = .6; tall = 1.2; }
           if (object.sprite === "slime") { wide = .98; tall = .86; }
         }
+        if (object.ally) {
+          sprite = undead(sprite);
+          wide *= .78;
+          tall *= .78;
+        }
         const screenX = halfWidth + object.lateral / (object.distance * fov) * halfWidth;
         const spriteWidth = scale * wide / object.distance;
         const spriteHeight = scale * tall / object.distance;
         const left = screenX - spriteWidth / 2;
         const top = Math.floor(horizon + scale * .5 / object.distance - spriteHeight);
-        ctx.globalAlpha = Math.max(.28, 1 - object.distance * .037);
+        ctx.globalAlpha = object.ally ? .72 + .15 * pulse : Math.max(.28, 1 - object.distance * .037);
         for (let col = Math.max(0, Math.ceil(left)); col < Math.min(width, left + spriteWidth); col++) {
           if (object.distance > this.depth[col] + .02) continue;
           const sourceX = Math.min(sprite.width - 1, Math.floor((col - left) / spriteWidth * sprite.width));
@@ -516,6 +551,20 @@
             ctx.fillStyle = col % 7 === 0 ? "#ddffffaf" : "#47cdff64";
             const frost = Math.floor(spriteHeight * (.54 + .25 * noise(Math.floor(col / 4), 3)));
             ctx.fillRect(col, top + Math.ceil(spriteHeight) - frost, 1, frost);
+          }
+        }
+        if (object.ally && object.distance <= this.depth[Math.round(screenX)] + .02) {
+          const size = Math.round((23 + pulse * 12) / object.distance);
+          const y = top - size - 2 + Math.round(2 * Math.sin(now / 220));
+          ctx.globalAlpha = 1;
+          ctx.drawImage(heartIcon, Math.round(screenX - size / 2), y, size, size);
+          for (let i = 0; i < 16; i++) {
+            const t = (now / 1200 + noise(i, 2)) % 1;
+            const x = left + spriteWidth * noise(i, 4);
+            if (object.distance > this.depth[Math.floor(x)] + .02) continue;
+            ctx.globalAlpha = (1 - t) * (.6 + .4 * pulse);
+            ctx.fillStyle = i % 2 ? "#adff93" : "#39ff9e";
+            ctx.fillRect(Math.floor(x), Math.floor(top + spriteHeight * (1 - t)), 2, 3 + pulse * 6);
           }
         }
       }
@@ -607,6 +656,7 @@
           tile(x, y, ["#fff196","#ff8f3f","#ba4e35"][distance]);
         }
       }
+      if (player.guard) tile(player.guard.x, player.guard.y, "#72ff94", size > 4 ? 1 : 0);
       const cx = left + (player.x + .5) * size, cy = top + (player.y + .5) * size;
       const marker = Math.max(3, size / 2 + 1);
       ctx.save();
@@ -623,5 +673,5 @@
     }
   }
 
-  window.DungeonRenderer = { Renderer, iconArt, bombIcon, drawPortrait, drawEmblem };
+  window.DungeonRenderer = { Renderer, iconArt, bombIcon, heartIcon, drawPortrait, drawEmblem };
 })();
