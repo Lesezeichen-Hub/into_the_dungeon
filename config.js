@@ -13,6 +13,26 @@ window.DUNGEON_CONFIG = {
         { name: "Die Kronenkammer", width: 23, height: 21, rooms: 10, loops: 15, monsters: 15, treasures: 8, traps: 9, torches: 23, theme: "ember", enemies: ["skeleton", "slime", "sentinel"], boss: true },
       ],
     },
+    vesper: {
+      name: "Gelbe Vesper",
+      description: "Der Glockenwurm läutet das Ende ein. Alle 20 Züge wächst sein Fluch bis zum siebten Schlag. Öffne Reliquien und nutze Omen (F), um die Glocke zurückzudrehen.",
+      health: 31, potions: 2, heal: 14, rest: 6,
+      floors: [
+        { name: "Der Hof der Büßer", width: 17, height: 15, rooms: 5, loops: 5, monsters: 7, treasures: 5, traps: 4, torches: 10, theme: "gallows", enemies: ["rat", "skeleton"], weapon: "axe" },
+        { name: "Die Schwefelkapelle", width: 19, height: 17, rooms: 5, loops: 7, monsters: 10, treasures: 5, traps: 6, torches: 9, theme: "gallows", enemies: ["slime", "skeleton"], weapon: "spear" },
+        { name: "Der letzte Glockenstuhl", width: 21, height: 17, rooms: 6, loops: 7, monsters: 12, treasures: 6, traps: 7, torches: 8, theme: "gallows", enemies: ["slime", "sentinel"], boss: true },
+      ],
+    },
+    schacht: {
+      name: "Lichtschacht",
+      description: "Deine Fackel brennt 30 Züge. Truhen liefern Ersatz und besonders viel Erfahrung. Entzünde mit F die nächste Fackel. Im Dunkeln lauert das Tiefenmaul.",
+      health: 30, potions: 2, heal: 13, rest: 5,
+      floors: [
+        { name: "Die blinde Pforte", width: 17, height: 15, rooms: 5, loops: 7, monsters: 6, treasures: 6, traps: 4, torches: 5, theme: "ink", enemies: ["rat", "rat", "slime"], weapon: "axe" },
+        { name: "Das Beinhaus", width: 19, height: 17, rooms: 4, loops: 9, monsters: 9, treasures: 6, traps: 6, torches: 5, theme: "ink", enemies: ["skeleton", "slime"], weapon: "spear" },
+        { name: "Der Schlund unter dem See", width: 21, height: 19, rooms: 4, loops: 8, monsters: 11, treasures: 7, traps: 7, torches: 4, theme: "ink", enemies: ["slime", "sentinel"], boss: true },
+      ],
+    },
     gruft: {
       name: "Kleine Gruft",
       description: "Zwei kurze Etagen mit mehr Vorräten. Ideal zum Einstieg.",

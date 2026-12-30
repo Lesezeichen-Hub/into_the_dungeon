@@ -109,3 +109,59 @@ dialog .primary { margin-top: 14px; }
   .weapon { gap: 3px; padding: 4px; } .weapon canvas { width: 22px; height: 22px; }
   .gear-head > span { text-align: right; }
 }
+.header-actions { flex-wrap: wrap; justify-content: flex-end; }
+.hero-card { display: flex; align-items: center; gap: 12px; color: var(--text); text-align: left; }
+.hero-card canvas { width: 58px; height: 58px; border: 1px solid var(--border); }
+.hero-card > span { flex: 1; min-width: 0; }
+.hero-card strong { display: block; font: bold 18px Georgia, serif; overflow-wrap: anywhere; }
+.hero-card small, .record small { display: block; color: var(--muted); font: 11px/1.5 var(--mono); }
+.hero-card progress { display: block; width: 100%; height: 6px; margin: 5px 0; background: #373737; accent-color: var(--gold); border: none; }
+.hero-card progress::-webkit-progress-bar { background: #373737; }
+.hero-card progress::-webkit-progress-value { background: var(--gold); }
+.hero-card:hover, #resource { border-color: var(--gold); }
+#resource { color: var(--gold); }
+#preview { display: block; width: 100%; margin: 10px 0; }
+#archive { width: min(520px, calc(100% - 24px)); }
+.actions, .record { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.actions button, #create { margin-top: 0; font-size: 13px; }
+#feedback { color: var(--gold); margin-top: 10px; }
+.record { border-top: 1px solid var(--border); padding-top: 10px; }
+.record span { flex: 1; min-width: 105px; overflow-wrap: anywhere; }
+#create { margin-top: 16px; }
+[data-theme=gallows] { --gold: #ffe425; --surface: #1d171e; --text: #fff3d4; --border: #493541; --muted: #c4b5bc; }
+body[data-theme=gallows] { background: radial-gradient(ellipse at 20% 5%, #422034, transparent 53%), #100d11; }
+[data-theme=gallows] h1 { font-family: Impact, "Arial Black", sans-serif; font-weight: 400; letter-spacing: .025em; color: var(--gold); text-transform: uppercase; text-shadow: -2px 3px #ab205c; transform: rotate(-1deg); }
+[data-theme=gallows] .viewport-bar { color: #141016; background: repeating-linear-gradient(118deg, transparent 0 29px, #26102412 30px 31px), var(--gold); }
+[data-theme=gallows] .viewport-bar > span { color: #25172b; }
+[data-theme=gallows] .scene { box-shadow: inset 0 0 30px #240b14; }
+[data-theme=gallows] h2, [data-theme=gallows] .objective { color: #ff76aa; }
+[data-theme=ink] { --gold: #e9e9dc; --surface: #15181b; --border: #3a4045; --muted: #b7c1c6; --text: #f0eee7; }
+body[data-theme=ink] { background: repeating-linear-gradient(133deg, #121519 0 2px, #101316 2px 4px); }
+[data-theme=ink] .viewport-bar, [data-theme=ink] .vitals { background: #090b0e; }
+[data-theme=ink] .objective, [data-theme=ink] .health { color: #ece9df; }
+[data-theme=ink] .scene canvas { filter: grayscale(.85) contrast(1.16); }
+[data-theme=ink] h2 { font-variant: small-caps; letter-spacing: .04em; }
+:is([data-theme=ink], [data-theme=gallows]) :is(.quiet, .controls button, .potion, .weapon, .touch-controls button) { background: var(--surface); color: var(--text); border-color: var(--border); }
+:is([data-theme=ink], [data-theme=gallows]) :is(.weapon[aria-pressed=true], button:hover, #resource) { border-color: var(--gold); color: var(--gold); }
+:is([data-theme=ink], [data-theme=gallows]) .primary { background: var(--gold); border-color: var(--gold); color: #181218; }
+dialog:is([data-theme=ink], [data-theme=gallows]), :is([data-theme=ink], [data-theme=gallows]) #archive { background: var(--surface); border-color: var(--gold); }
+@media (max-width: 980px) {
+  .masthead { flex-wrap: wrap; margin-bottom: 14px; }
+  .header-actions { justify-content: flex-start; }
+  .viewport-bar { flex-wrap: wrap; gap: 6px; }
+  #resource { order: 3; width: 100%; min-height: 32px; }
+  .weapon { flex-wrap: wrap; }
+}
+@media (max-width: 690px) {
+  .sidebar .hero-card { grid-column: 1 / -1; }
+  .hero-card canvas { width: 46px; height: 46px; }
+  .header-actions { gap: 5px; }
+  .header-actions .quiet { min-height: 34px; }
+  .viewport-bar b { font-size: 14px; }
+  .viewport-bar > span { font-size: 10px; }
+  .weapon kbd { display: none; }
+}
+@media (max-width: 400px) {
+  .vitals { padding: 6px; gap: 6px; }
+  .potion kbd { display: none; }
+}

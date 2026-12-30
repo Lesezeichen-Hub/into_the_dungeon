@@ -9,17 +9,20 @@
   <script defer src="config.js"></script>
   <script defer src="dungeon.js"></script>
   <script defer src="renderer.js"></script>
+  <script defer src="characters.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
   <main class="shell">
     <header class="masthead">
       <div class="brand">
-        <span class="crest" aria-hidden="true">✦</span>
-        <div><h1>Into the Dungeon</h1><p>Die Tiefen von Aschengrund</p></div>
+        <canvas class="crest" id="sigil" width="48" height="48" aria-hidden="true"></canvas>
+        <div><h1>Into the Dungeon</h1><p id="subtitle"></p></div>
       </div>
       <div class="header-actions">
         <a class="quiet" id="hub-link" href="/" hidden>↗ Zum Hub</a>
+        <button class="quiet" id="characters" type="button">Charakter</button>
+        <button class="quiet" id="saves" type="button">Spielstände</button>
         <button class="quiet" id="setup" type="button">⚙ Spiel einrichten</button>
       </div>
     </header>
@@ -29,6 +32,7 @@
         <div class="viewport">
           <div class="viewport-bar">
             <b id="region">Die Vorkammer</b>
+            <button type="button" class="quiet small" id="resource" data-action="resource" hidden></button>
             <span id="depth">EBENE 01 / 04</span>
           </div>
           <div class="scene">
@@ -62,6 +66,12 @@
       </section>
 
       <aside class="sidebar" aria-label="Karte und Steuerung">
+        <button class="panel hero-card" id="sheet" type="button" aria-label="Charakterbogen öffnen">
+          <canvas id="portrait" width="32" height="32" aria-hidden="true"></canvas>
+          <span><strong id="hero-name"></strong><small id="hero-title"></small>
+            <progress id="xp" aria-label="Erfahrung"></progress><small id="growth"></small>
+          </span>
+        </button>
         <section class="panel map-panel">
           <div class="panel-head"><h2>Erkundung</h2><button class="quiet small" id="map-toggle" type="button" aria-controls="map-content" aria-expanded="true" title="Karte ein- oder ausblenden (M)">Karte <kbd>M</kbd></button></div>
           <div id="map-content">
@@ -87,15 +97,39 @@
   <dialog id="settings">
     <form id="new-game">
       <div class="panel-head"><h2>Neue Expedition</h2><button class="quiet" id="close-setup" type="button" aria-label="Schließen">×</button></div>
-      <p>Wähle die Regeln für deinen Abstieg nach Aschengrund.</p>
+      <label for="party">Charakter</label><select id="party"></select>
+      <div id="creation">
+        <label for="new-name">Name</label>
+        <input id="new-name" maxlength="32" required pattern=".*\S.*" autocomplete="off">
+        <label for="vocation">Beruf</label><select id="vocation"></select>
+        <p id="perk"></p>
+      </div>
       <label for="profile">Dungeon-Profil</label><select id="profile"></select>
+      <canvas id="preview" width="360" height="72" aria-hidden="true"></canvas>
       <p id="profile-description"></p>
       <label for="seed">Seed <span>(optional)</span></label>
       <input id="seed" placeholder="Zufälligen Dungeon erzeugen" maxlength="64" autocomplete="off">
       <p>Mit identischem Profil und Seed entsteht derselbe Dungeon.</p>
-      <p id="replace-warning" hidden>Eine neue Expedition ersetzt deinen aktuellen Spielstand.</p>
+      <p id="replace-warning" hidden>Der automatische Spielstand wird ersetzt. Manuelle Spielstände bleiben verfügbar.</p>
       <button class="primary" type="submit">Expedition beginnen</button>
     </form>
+  </dialog>
+  <dialog id="archive" aria-labelledby="archive-title">
+    <div class="panel-head"><h2 id="archive-title"></h2><button class="quiet" id="close-archive" type="button" aria-label="Schließen">×</button></div>
+    <p id="archive-info"></p>
+    <form id="record">
+      <label for="record-name" id="record-label"></label>
+      <input id="record-name" required maxlength="32" pattern=".*\S.*" autocomplete="off">
+      <div class="actions">
+        <button type="submit" class="primary" id="store"></button>
+        <button type="button" class="quiet" id="download">Exportieren</button>
+        <button type="button" class="quiet" id="upload">Importieren</button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+      </div>
+    </form>
+    <p role="status" id="feedback"></p>
+    <div id="records"></div>
+    <button class="quiet" id="create" type="button">Charakter erstellen</button>
   </dialog>
 </body>
 </html>

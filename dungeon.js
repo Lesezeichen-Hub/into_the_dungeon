@@ -13,7 +13,7 @@
     sentinel: { name: "Eisenwache", hp: 17, damage: 4, gold: 12 },
     boss: { name: "Aschenkönig", hp: 29, damage: 5, gold: 40 },
   };
-  const themes = ["ember", "moss", "iron"];
+  const themes = ["ember", "moss", "iron", "gallows", "ink"];
   const key = (x, y) => `${x},${y}`;
   const neighbors = (x, y) => directions.map(([dx, dy]) => [x + dx, y + dy]);
   const clampInt = (value, fallback, min, max) => Number.isFinite(value)

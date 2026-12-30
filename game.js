@@ -1,7 +1,8 @@
 (() => {
   "use strict";
   const { directions, weapons, bestiary, normalizeProfiles, isFloor, distances, generate, at, key } = window.Dungeon;
-  const { Renderer, iconArt } = window.DungeonRenderer;
+  const { Renderer, iconArt, drawPortrait, drawEmblem } = window.DungeonRenderer;
+  const { roles, newHero, stats, maxXP, validateRun, archive } = window.Characters;
   const $ = id => document.getElementById(id);
   const profiles = normalizeProfiles(window.DUNGEON_CONFIG);
   const profileIds = Object.keys(profiles);
@@ -21,7 +22,7 @@
   const keypad = new Map([
     ["ArrowUp", "forward"], ["ArrowDown", "back"], ["ArrowLeft", "left"], ["ArrowRight", "right"],
     [" ", "attack"], ["e", "interact"], ["h", "heal"], ["m", "map"],
-    ["1", "sword"], ["2", "axe"], ["3", "spear"],
+    ["1", "sword"], ["2", "axe"], ["3", "spear"], ["f", "resource"],
   ]);
   const compass = ["N", "O", "S", "W"];
   const angleStep = Math.PI / 2;
@@ -36,6 +37,14 @@
 
   const rules = () => profiles[state.profile];
   const floor = () => rules().floors[state.depth];
+  const maxHealth = () => rules().health + stats(state.player).health;
+  const paused = () => settings.open || $("archive").open;
+  const worlds = {
+    gallows: { boss: "Glockenwurm", relic: "Siegel", intro: "Messingstaub fällt wie Schnee. Noch schweigt die Glocke." },
+    ink: { boss: "Tiefenmaul", relic: "Grubenlicht", intro: "Etwas atmet im Schacht. Deine Fackel brennt für 30 Züge." },
+  };
+  const world = () => worlds[floor().theme] ?? { boss: "Aschenkönig", relic: "Krone", intro: "Dein Abstieg beginnt. Du hörst Holz knistern." };
+  const enemyName = enemy => enemy.kind === "boss" ? world().boss : bestiary[enemy.kind].name;
   const bossAlive = () => state.level.enemies.some(enemy => enemy.kind === "boss" && enemy.hp > 0);
   const enemyAt = (x, y) => state.level.enemies.find(enemy => enemy.hp > 0 && at(enemy, x, y));
 
@@ -46,11 +55,7 @@
   function readSave() {
     try {
       const saved = JSON.parse(localStorage.getItem(saveKey));
-      if (!saved || !profileIds.includes(saved.profile) || saved.config !== JSON.stringify(profiles[saved.profile])) return null;
-      if (!profiles[saved.profile].floors[saved.depth] || !saved.level?.grid || !saved.player || !Array.isArray(saved.log)
-        || !["playing", "dead", "won"].includes(saved.status) || !Object.hasOwn(weapons, saved.player.weapon)
-        || !Array.isArray(saved.player.owned) || !isFloor(saved.level, saved.player.x, saved.player.y)) return null;
-      return saved;
+      return saved && validateRun(saved, profiles, true);
     } catch {
       return null;
     }
@@ -74,8 +79,16 @@
     state.level = generate(floor(), state.seed, state.depth);
     Object.assign(state.player, state.level.start, { dir: 0 });
     snapCamera();
-    log(state.depth === 0 ? "Dein Abstieg beginnt. Du hörst Holz knistern." : `Du betrittst ${floor().name}.`);
-    const recovery = Math.min(rules().rest, rules().health - state.player.health);
+    if (floor().theme === "ink") {
+      state.player.light = 30;
+      state.player.fuel = 1;
+    }
+    if (floor().theme === "gallows") {
+      state.player.doom ??= 0;
+      state.player.omens ??= 2;
+    }
+    log(state.depth === 0 ? world().intro : `Neue Ebene · ${floor().name}`);
+    const recovery = Math.min(rules().rest, maxHealth() - state.player.health);
     if (state.depth && recovery) {
       state.player.health += recovery;
       log(`Bei einer kurzen Rast erholst du dich um ${recovery} Lebenspunkte.`);
@@ -83,12 +96,39 @@
     reveal();
   }
 
-  function startGame(profile, seed) {
+  function startGame(profile, seed, hero = newHero("Runa", "wanderer")) {
     state = {
       profile, seed, config: JSON.stringify(profiles[profile]), depth: 0, turns: 0, status: "playing", log: [],
-      player: { health: profiles[profile].health, gold: 0, potions: profiles[profile].potions, weapon: "sword", owned: ["sword"] },
+      player: { ...hero, owned: [...hero.owned], health: profiles[profile].health + stats(hero).health, gold: 0,
+        potions: profiles[profile].potions + Number(hero.role === "wanderer"), weapon: "sword" },
     };
     startFloor();
+  }
+
+  function gainXP(amount) {
+    const player = state.player;
+    const before = stats(player);
+    player.xp = Math.min(maxXP, player.xp + amount);
+    const after = stats(player);
+    if (after.level > before.level) {
+      player.health += after.health - before.health;
+      log(`Stufe ${after.level} erreicht! +3 LP${after.damage > before.damage ? " und +1 Schaden" : ""}.`);
+    }
+  }
+
+  function useResource() {
+    const p = state.player;
+    if (floor().theme === "gallows") {
+      if (!p.omens || !p.doom) return log(p.omens ? "Die Glocke schweigt bereits." : "Suche weitere Omen in Truhen.");
+      p.omens--;
+      p.doom = Math.max(0, p.doom - 2);
+      log("Das Omen löscht bis zu zwei Glockenschläge.");
+    } else if (floor().theme === "ink") {
+      if (!p.fuel || p.light === 30) return log(p.fuel ? "Die Fackel brennt noch voll." : "Suche eine Fackel in einer Truhe.");
+      p.fuel--;
+      p.light = 30;
+      log("Eine frische Fackel erhellt den Schacht.");
+    }
   }
 
   function snapCamera() {
@@ -101,7 +141,8 @@
   function reveal() {
     const { level, player } = state;
     const [dx, dy] = directions[player.dir];
-    for (let distance = 0; distance <= 5; distance++) {
+    const sight = floor().theme === "ink" && !player.light ? 1 : 5;
+    for (let distance = 0; distance <= sight; distance++) {
       const x = player.x + dx * distance;
       const y = player.y + dy * distance;
       level.seen[key(x, y)] = true;
@@ -122,13 +163,25 @@
     if (state.status !== "playing") return;
     state.turns++;
     const { level, player } = state;
+    if (level.theme === "ink" && player.light > 0) {
+      player.light--;
+      if (player.light === 5) log("Noch fünf Züge Licht. Mit F wechselst du die Fackel.");
+      if (!player.light) log("Das Licht erlischt. Gegner treffen härter.");
+    }
+    if (level.theme === "gallows" && state.turns % 20 === 0) {
+      player.doom = Math.min(7, player.doom + 1);
+      log(`Glockenschlag ${player.doom}/7. Der Fluch verstärkt die Feinde.`);
+      if (player.doom === 7) damage(5, "Die siebte Glocke fordert 5 LP.");
+      if (state.status === "dead") return;
+    }
     const nearby = distances(level, player.x, player.y, 5);
     for (const enemy of level.enemies) {
       if (enemy.hp <= 0) continue;
       const path = nearby.get(key(enemy.x, enemy.y));
       if (path === 1) {
-        const { name, damage: attack } = bestiary[enemy.kind];
-        damage(attack, `${name} trifft dich für ${attack} Schaden.`);
+        const curse = level.theme === "gallows" ? Math.ceil(player.doom / 3) : 0;
+        const attack = bestiary[enemy.kind].damage + curse + Number(level.theme === "ink" && !player.light);
+        damage(attack, `${enemyName(enemy)} trifft dich für ${attack} Schaden.`);
         if (state.status === "dead") break;
       } else if (path > 1 && state.turns % 2 === 0) {
         const step = directions.map(([dx, dy]) => [enemy.x + dx, enemy.y + dy])
@@ -156,7 +209,7 @@
     }
     const enemy = enemyAt(x, y);
     if (enemy) {
-      log(`${bestiary[enemy.kind].name} blockiert den Weg.`);
+      log(`${enemyName(enemy)} blockiert den Weg.`);
       return;
     }
     movement = { x: player.x + .5, y: player.y + .5, angle: player.dir * angleStep, dx, dy, da: 0, start: performance.now() };
@@ -164,7 +217,8 @@
     const trap = level.traps.find(candidate => candidate.active && at(candidate, x, y));
     if (trap) {
       trap.active = false;
-      damage(trap.damage, `Eine Stachelfalle verursacht ${trap.damage} Schaden.`);
+      const loss = player.role === "scout" ? Math.ceil(trap.damage / 2) : trap.damage;
+      damage(loss, `Eine Stachelfalle verursacht ${loss} Schaden.`);
     }
     advanceTurn();
   }
@@ -186,11 +240,13 @@
     const enemy = targetWithin(weapon.range);
     attackAt = performance.now();
     if (enemy) {
-      const { name, gold } = bestiary[enemy.kind];
-      enemy.hp -= weapon.damage;
+      const { gold } = bestiary[enemy.kind];
+      const name = enemyName(enemy);
+      enemy.hp -= weapon.damage + stats(state.player).damage;
       if (enemy.hp <= 0) {
         state.player.gold += gold;
         log(`${name} besiegt. +${gold} Gold.`);
+        gainXP(enemy.kind === "boss" ? 30 : gold + 3);
       } else {
         log(`${name}: ${enemy.hp} LP nach deinem Treffer.`);
       }
@@ -222,22 +278,32 @@
       state.player.gold += chest.gold;
       if (chest.potion) state.player.potions++;
       const loot = [`${chest.gold} Gold`];
+      if (floor().theme === "ink") {
+        state.player.fuel++;
+        loot.push("1 Fackel");
+      } else if (floor().theme === "gallows") {
+        state.player.omens++;
+        loot.push("1 Omen");
+      }
       if (chest.potion) loot.push("1 Heiltrank");
       if (chest.weapon && !state.player.owned.includes(chest.weapon)) {
         state.player.owned.push(chest.weapon);
         loot.push(weapons[chest.weapon].name);
       }
       log(`Truhe geöffnet: ${loot.join(", ")}.`);
+      gainXP(floor().theme === "ink" ? 20 : 10);
       advanceTurn();
     } else if (target?.type === "trap") {
       target.object.active = false;
       log("Du entschärfst die Stachelfalle.");
+      gainXP(state.player.role === "scout" ? 10 : 5);
       advanceTurn();
     } else if (target?.type === "exit") {
-      if (bossAlive()) log("Der Aschenkönig versiegelt den Durchgang.");
+      if (bossAlive()) log(`${world().boss} versiegelt den Durchgang.`);
       else if (state.depth + 1 === rules().floors.length) {
         state.status = "won";
-        log("Du birgst die Krone von Aschengrund.");
+        gainXP(30);
+        log(`Geborgen · ${world().relic}`);
       } else {
         state.depth++;
         startFloor();
@@ -251,7 +317,7 @@
       log("Du hast keine Heiltränke mehr.");
       return;
     }
-    const amount = Math.min(rules().heal, rules().health - player.health);
+    const amount = Math.min(rules().heal, maxHealth() - player.health);
     if (!amount) {
       log("Du hast volle Lebenspunkte.");
       return;
@@ -263,7 +329,7 @@
   }
 
   function command(action) {
-    if (settings.open) return;
+    if (paused()) return;
     if (action === "map") {
       mapOpen = !mapOpen;
       $("map-content").hidden = !mapOpen;
@@ -279,6 +345,7 @@
       case "attack": attack(); break;
       case "interact": interact(); break;
       case "heal": heal(); break;
+      case "resource": useResource(); break;
       default:
         if (!state.player.owned.includes(action)) return;
         state.player.weapon = action;
@@ -289,16 +356,38 @@
 
   function update() {
     const { player, status, depth, seed } = state;
+    const theme = floor().theme;
+    const bonus = stats(player);
+    if (document.body.dataset.theme !== theme) {
+      document.body.dataset.theme = theme;
+      drawEmblem($("sigil"), theme);
+    }
+    $("subtitle").textContent = rules().name;
+    $("hero-name").textContent = player.name;
+    $("hero-title").textContent = `${roles[player.role].name} · Stufe ${bonus.level}`;
+    drawPortrait($("portrait"), player.role, theme);
+    $("xp").max = bonus.next - bonus.previous;
+    $("xp").value = player.xp === maxXP ? $("xp").max : player.xp - bonus.previous;
+    $("growth").textContent = player.xp === maxXP ? "Höchststufe" : `Noch ${bonus.next - player.xp} EP bis Stufe ${bonus.level + 1}`;
+    $("resource").hidden = !worlds[theme];
+    $("resource").disabled = status !== "playing";
+    if (theme === "ink") {
+      $("resource").textContent = `Licht ${player.light}/30 · Fackeln ${player.fuel} [F]`;
+      $("resource").title = "Fackel entzünden. Ohne Licht sinkt die Sicht und Treffer kosten 1 LP mehr.";
+    } else if (theme === "gallows") {
+      $("resource").textContent = `Fluch ${player.doom}/7 · Omen ${player.omens} [F]`;
+      $("resource").title = `Glocke in ${20 - state.turns % 20} Zügen. Ein Omen senkt den Fluch um bis zu zwei Stufen.`;
+    }
     $("region").textContent = floor().name;
     $("depth").textContent = `EBENE ${String(depth + 1).padStart(2, "0")} / ${String(rules().floors.length).padStart(2, "0")}`;
-    $("health").textContent = `${player.health} / ${rules().health}`;
-    $("health-bar").max = rules().health;
+    $("health").textContent = `${player.health} / ${maxHealth()}`;
+    $("health-bar").max = maxHealth();
     $("health-bar").value = player.health;
     $("gold").textContent = player.gold;
     $("potions").textContent = player.potions;
     $("compass").textContent = compass[player.dir];
     $("view").setAttribute("aria-label", `Egoansicht: ${floor().name}. Blickrichtung ${["Norden", "Osten", "Süden", "Westen"][player.dir]}.`);
-    $("objective").textContent = bossAlive() ? "Besiege den Aschenkönig." : depth + 1 === rules().floors.length ? "Birg die Krone am Durchgang." : "Finde den Abstieg zur nächsten Ebene.";
+    $("objective").textContent = bossAlive() ? `Besiege den Boss ${world().boss}.` : depth + 1 === rules().floors.length ? `${world().relic} am Durchgang bergen.` : "Finde den Abstieg zur nächsten Ebene.";
     $("seed-display").textContent = `${rules().name} · Seed ${seed}`;
     const journal = $("log");
     const entries = Array.from(journal.children, child => child.textContent);
@@ -313,22 +402,22 @@
       const owned = player.owned.includes(kind);
       button.disabled = !owned || status !== "playing";
       button.setAttribute("aria-pressed", String(player.weapon === kind));
-      description.textContent = owned ? weapons[kind].detail : "Im Dungeon zu finden";
+      description.textContent = owned ? weapons[kind].detail.replace(/^\d+/, weapons[kind].damage + bonus.damage) : "Im Dungeon zu finden";
     }
     $("weapon-info").textContent = `${weapons[player.weapon].name} ausgerüstet`;
     const target = nearbyObject();
-    const exitPrompt = depth + 1 === rules().floors.length ? "E · Krone bergen" : "E · Zur nächsten Ebene";
+    const exitPrompt = depth + 1 === rules().floors.length ? `E · ${world().relic} bergen` : "E · Zur nächsten Ebene";
     const targetPrompt = { chest: "E · Truhe öffnen", trap: "E · Falle entschärfen", exit: bossAlive() ? "Durchgang versiegelt" : exitPrompt };
     const enemy = targetWithin(weapons[player.weapon].range);
     $("prompt").textContent = status !== "playing" ? "" : enemy
-      ? `${bestiary[enemy.kind].name} · Leertaste: angreifen`
+      ? `${enemyName(enemy)} · Leertaste zum Angriff`
       : (targetPrompt[target?.type] ?? (state.turns === 0 ? "↑ · Vorwärts in den Dungeon" : ""));
     const showEnding = status !== "playing";
     const openingEnding = showEnding && $("ending").hidden;
     $("ending").hidden = !showEnding;
-    $("ending-title").textContent = status === "won" ? "Die Krone gehört dir" : "Dein Abstieg endet hier";
+    $("ending-title").textContent = status === "won" ? `${world().relic} geborgen` : "Dein Abstieg endet hier";
     $("ending-text").textContent = status === "won"
-      ? `Aschengrund ist bezwungen. Du hast ${player.gold} Gold geborgen.`
+      ? `${rules().name} ist bezwungen. Du hast ${player.gold} Gold geborgen.`
       : `Du bist auf Ebene ${depth + 1} gefallen und hast ${player.gold} Gold gefunden.`;
     if (openingEnding) $("restart").focus({ preventScroll: true });
     renderer.drawMap(state);
@@ -337,7 +426,7 @@
 
   function animate(now) {
     requestAnimationFrame(animate);
-    if (settings.open || state.status !== "playing") return;
+    if (paused() || state.status !== "playing") return;
     const swinging = Math.max(0, 1 - (now - attackAt) / 260);
     const hurt = Math.max(0, 1 - (now - hurtAt) / 270);
     if (now - lastFrame < (movement || swinging || hurt ? 30 : 83)) return;
@@ -374,23 +463,66 @@
     weaponButtons.set(kind, { button, description });
   }
   for (const [id, profile] of Object.entries(profiles)) $("profile").add(new Option(profile.name, id));
-  const describeProfile = () => { $("profile-description").textContent = profiles[$("profile").value].description; };
+  const describeProfile = () => {
+    const profile = profiles[$("profile").value];
+    $("profile-description").textContent = profile.description;
+    const theme = profile.floors[0].theme;
+    settings.dataset.theme = theme;
+    drawEmblem($("preview"), theme);
+  };
   $("profile").addEventListener("change", describeProfile);
-  function openSettings() {
+  for (const [role, info] of Object.entries(roles)) $("vocation").add(new Option(info.name, role));
+  const describeRole = () => { $("perk").textContent = roles[$("vocation").value].perk; };
+  $("vocation").addEventListener("change", describeRole);
+  let candidates = [];
+  function showCreation() {
+    const create = $("party").value === "new";
+    $("creation").hidden = !create;
+    $("new-name").disabled = !create;
+    $("vocation").disabled = !create;
+    describeRole();
+  }
+  $("party").addEventListener("change", showCreation);
+  function openSettings(selected = state.player) {
+    candidates = [state.player, ...savedHeroes()];
+    let active = selected === state.player ? 0 : -1;
+    if (selected && selected !== state.player) {
+      active = candidates.findIndex((entry, index) => index > 0 && JSON.stringify(entry) === JSON.stringify(selected));
+      if (active < 0) active = candidates.push(selected) - 1;
+    }
+    $("party").replaceChildren(new Option("Neuen Charakter erstellen", "new"));
+    candidates.forEach((hero, index) => {
+      const source = hero === state.player ? "Aktiv" : "Gespeichert";
+      $("party").add(new Option(`${hero.name} · ${roles[hero.role].name} · Stufe ${stats(hero).level} · ${source}`, index));
+    });
+    $("party").value = selected ? String(active) : "new";
+    $("new-name").value = "";
+    showCreation();
     $("profile").value = state.profile;
     $("seed").value = "";
     $("replace-warning").hidden = state.status !== "playing";
     describeProfile();
     settings.showModal();
   }
-  $("setup").addEventListener("click", openSettings);
-  $("restart").addEventListener("click", openSettings);
+  function resume(saved) {
+    state = saved;
+    snapCamera();
+    update();
+    renderer.draw(state, camera, performance.now(), { swing: 0, hurt: 0 });
+    if (state.status === "playing") $("view").focus({ preventScroll: true });
+  }
+  const savedHeroes = archive({ key: saveKey, profiles, current: () => state, resume, setup: openSettings, update });
+  $("setup").addEventListener("click", () => openSettings());
+  $("restart").addEventListener("click", () => openSettings());
   $("close-setup").addEventListener("click", () => settings.close());
   $("view").addEventListener("click", () => $("view").focus({ preventScroll: true }));
   $("map-toggle").addEventListener("click", () => command("map"));
   $("new-game").addEventListener("submit", event => {
     event.preventDefault();
-    startGame($("profile").value, $("seed").value.trim() || randomSeed());
+    const selected = candidates[$("party").value];
+    const hero = selected ? { name: selected.name, role: selected.role, xp: selected.xp, owned: selected.owned }
+      : newHero($("new-name").value.trim(), $("vocation").value);
+    startGame($("profile").value, $("seed").value.trim() || randomSeed(), hero);
     settings.close();
     update();
     $("view").focus({ preventScroll: true });
@@ -402,7 +534,7 @@
     if (event.detail > 0 && state.status === "playing") $("view").focus({ preventScroll: true });
   });
   document.addEventListener("keydown", event => {
-    if (settings.open || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
     const action = keypad.get(event.key.toLowerCase()) ?? keypad.get(event.key);
     if (!action || (action === "attack" && event.target.closest("button, a"))) return;
     event.preventDefault();

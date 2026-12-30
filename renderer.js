@@ -2,6 +2,8 @@
   "use strict";
   const { isFloor } = window.Dungeon;
   const palettes = {
+    gallows: { stone: [176, 143, 57], floor: [131, 98, 68], dark: [21, 8, 24], warm: [1.32, 1.06, .48] },
+    ink: { stone: [151, 160, 164], floor: [114, 126, 131], dark: [5, 9, 18], warm: [1.19, 1.1, .9] },
     ember: { stone: [118, 102, 98], floor: [99, 86, 89], dark: [23, 19, 28], warm: [1.32, .91, .61] },
     moss: { stone: [92, 113, 108], floor: [81, 102, 91], dark: [16, 29, 29], warm: [1.27, 1.03, .69] },
     iron: { stone: [103, 101, 125], floor: [82, 77, 97], dark: [20, 19, 34], warm: [1.36, .86, .65] },
@@ -178,6 +180,112 @@
   }
   for (const kind of ["skeleton", "sentinel", "boss"]) sprites[kind] = humanoid(kind);
 
+  const pigments = {
+    gallows: ["#ffe023", "#ff4894", "#281028", "#0f0913"],
+    ink: ["#f2eee0", "#a9c1cd", "#465569", "#0c101a"],
+    ember: ["#ffd890", "#ce7742", "#613934", "#1a1519"],
+  };
+  function drawPortrait(canvas, role, theme) {
+    const [light, accent, mid, dark] = pigments[theme] ?? pigments.ember;
+    const portrait = art(32, 32, (r, p) => {
+      r(dark, 0, 0, 32, 32);
+      for (let i = 0; i < 32; i += 2) r(mid, i, 0, 1, 32 - i);
+      p(mid, [[0, 32], [2, 26], [10, 22], [8, 12], [13, 5], [21, 5], [26, 13], [22, 23], [31, 27], [32, 32]]);
+      p("#bf805b", [[11, 12], [22, 11], [23, 18], [20, 23], [15, 23], [12, 19]]);
+      r("#ffce93", 17, 13, 5, 5);
+      r(dark, 12, 14, 4, 2); r(dark, 19, 14, 4, 2);
+      r("#fff7cc", 15, 15, 1, 1); r("#fff7cc", 21, 15, 1, 1);
+      r(dark, 16, 20, 4, 1);
+      if (role === "guard") {
+        p(accent, [[7, 14], [9, 7], [15, 3], [21, 4], [25, 9], [26, 14]]);
+        r(light, 9, 11, 16, 2); r(light, 16, 5, 2, 14);
+        r(dark, 10, 18, 14, 5);
+        for (let i = 13; i < 23; i += 3) r(light, i, 19, 1, 3);
+      } else {
+        p(role === "hunter" ? "#b95836" : accent, [[5, 23], [7, 10], [14, 3], [20, 4], [26, 13], [18, 10], [12, 14], [11, 22]]);
+        r(light, 10, 9, 4, 1); r(light, 12, 7, 4, 1);
+        if (role === "scout") r(dark, 11, 17, 12, 6);
+        if (role === "hunter") p(light, [[9, 11], [2, 1], [6, 2], [10, 6]]);
+      }
+      p(accent, [[3, 32], [5, 26], [10, 24], [18, 28], [24, 24], [27, 25], [21, 32]]);
+      r(light, 13, 27, 4, 3); r(dark, 14, 28, 2, 1);
+    });
+    canvas.getContext("2d").drawImage(portrait, 0, 0);
+  }
+
+  function drawEmblem(canvas, theme) {
+    const [light, accent, mid, dark] = pigments[theme] ?? pigments.ember;
+    const ink = theme === "ink", plague = theme === "gallows";
+    const { width, height } = canvas;
+    const cx = width / 2;
+    const scene = art(width, height, (r, p) => {
+      r(light, 0, 0, width, height);
+      if (width > 48) {
+        for (let x = 0; x < width; x++) {
+          const ridge = Math.floor(34 + Math.sin(x / 23) * 7 + Math.sin(x / 5) * 3 + noise(x, 2) * 5);
+          r(ink ? accent : mid, x, ridge, 1, height);
+          if (noise(x, 1) < .18) r(mid, x, Math.floor(noise(x, 5) * 30), 10, 1);
+        }
+        for (const x of [19, 35, 44, 58, 106, 122, 240, 289, 304, 316, 338]) {
+          const y = Math.floor(12 + noise(x, 6) * 33);
+          r(dark, x, y, 9, 55);
+          p(dark, [[x - 2, y], [x + 4, y - 14], [x + 11, y]]);
+          r(light, x + 3, y + 3, 2, 5);
+        }
+        for (let x = 0; x < width; x++) {
+          const ridge = Math.floor(47 + 12 * Math.sin(x / 32) + noise(x, 7) * 5);
+          r(dark, x, ridge, 1, 50);
+          if (x % 3 === 0) r(mid, x, ridge + 2, 1, 4);
+        }
+      }
+      for (let y = -20; y <= 20; y++) {
+        const w = Math.round(Math.sqrt(400 - y * y));
+        r(dark, cx - w, 23 + y, w * 2, 1);
+      }
+      if (plague) {
+        p(accent, [[cx - 14, 8], [cx - 11, 19], [cx, 24], [cx + 11, 19], [cx + 14, 8], [cx + 16, 21], [cx, 32], [cx - 16, 21]]);
+        p(light, [[cx - 11, 17], [cx, 13], [cx + 11, 17], [cx + 7, 26], [cx + 3, 28], [cx, 40], [cx - 4, 28], [cx - 7, 26]]);
+        r(dark, cx - 7, 20, 5, 4); r(dark, cx + 2, 20, 5, 4);
+      } else {
+        p(light, [[cx - 9, 26], [cx - 4, 14], [cx - 2, 20], [cx + 3, 6], [cx + 8, 22], [cx + 4, 27]]);
+        p(mid, [[cx - 4, 26], [cx + 1, 17], [cx + 4, 26]]);
+        r(accent, cx - 10, 28, 20, 2); r(accent, cx - 2, 31, 4, 10);
+      }
+      for (let i = 0; i < width * 2; i++) r(dark, Math.floor(noise(i, 2) * width), Math.floor(noise(i, 9) * height), 1, 1);
+    });
+    canvas.getContext("2d").drawImage(scene, 0, 0);
+  }
+
+  const bosses = {};
+  for (const theme of ["ink", "gallows"]) {
+    const [light, accent, mid, dark] = pigments[theme];
+    bosses[theme] = art(64, 72, (r, p) => {
+      for (let side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const y = i * 13 + 15;
+          const arm = (color, thickness) => p(color, [[32, y], [32 + side * 24, y - 4],
+            [32 + side * 31, y - 15], [32 + side * 29, y + thickness], [32, y + thickness + 7]]);
+          arm(dark, 7); arm(accent, 3); arm(mid, 1);
+        }
+      }
+      for (let y = 0; y < 62; y++) {
+        const w = Math.floor(7 + Math.sin(y / 20) * 10 + Math.sin(y * .55) * 2);
+        const x = 32 + Math.round(4 * Math.sin(y / 8));
+        r(dark, x - w - 3, y + 7, w * 2 + 6, 1);
+        r(y % 6 === 0 ? dark : mid, x - w, y + 7, w * 2, 1);
+        r(light, x - w, y + 7, y % 4 + 1, 1);
+      }
+      p(light, [[15, 19], [32, 7], [49, 19], [44, 38], [32, 50], [20, 38]]);
+      p(dark, [[18, 24], [32, 14], [46, 24], [41, 37], [32, 47], [23, 37]]);
+      for (let i = 0; i < 5; i++) {
+        const x = 22 + i * 4;
+        p(light, [[x, 21], [x + 3, 21], [x + 2, 28]]);
+        p(light, [[x + 1, 38], [x + 4, 38], [x + 2, 31]]);
+      }
+      r(accent, 27, 27, 11, 5); r(dark, 31, 26, 3, 7);
+    });
+  }
+
   const iconArt = {
     sword: art(32, 32, (r, p) => {
       p("#272226", [[3, 29], [5, 24], [9, 21], [7, 18], [10, 16], [13, 18], [24, 5], [30, 2], [29, 9], [17, 23], [19, 26], [15, 29], [12, 26], [7, 31]]);
@@ -256,6 +364,9 @@
       const { width, height } = this.canvas;
       const { data } = this.frame;
       const palette = palettes[level.theme];
+      const ink = level.theme === "ink";
+      const cursed = level.theme === "gallows";
+      const darkness = ink && player.light === 0;
       const [darkR, darkG, darkB] = palette.dark;
       const flicker = 1 + .055 * Math.sin(now / 83) + .038 * Math.sin(now / 39);
       const dx = Math.sin(camera.angle), dy = -Math.cos(camera.angle);
@@ -264,6 +375,14 @@
       const horizon = Math.floor(height * .47 + camera.bob);
       const halfWidth = width / 2;
       const write = (index, color, value, light, torch, fog) => {
+        if (ink) {
+          const hatch = ((index / 4 + Math.floor(index / 4 / width)) % 4 === 0) ? .78 : 1;
+          light *= hatch * (darkness ? .3 : .8 + Math.min(player.light, 10) * .04);
+          value = Math.floor(value * 5) / 4;
+        } else if (cursed) {
+          value = Math.max(.12, Math.floor(value * 4) / 3);
+          light *= 1 + player.doom * .025;
+        }
         data[index] = (color[0] * light * (1 + (palette.warm[0] - 1) * torch) * value) + darkR * fog;
         data[index + 1] = (color[1] * light * (1 + (palette.warm[1] - 1) * torch) * value) + darkG * fog;
         data[index + 2] = (color[2] * light * (1 + (palette.warm[2] - 1) * torch) * value) + darkB * fog;
@@ -317,9 +436,11 @@
       }).filter(object => object.distance > .19 && object.distance < 19)
         .sort((a, b) => b.distance - a.distance);
       for (const object of objects) {
+        if (darkness && object.distance > 1.7 && object.sprite !== "torch") continue;
         const [wide, tall] = sizes[object.sprite];
-        const sprite = object.sprite === "torch"
-          ? torchFrames[Math.floor(now / 95 + object.x + object.y) % torchFrames.length] : sprites[object.sprite];
+        let sprite = sprites[object.sprite];
+        if (object.sprite === "torch") sprite = torchFrames[Math.floor(now / 95 + object.x + object.y) % torchFrames.length];
+        if (object.sprite === "boss" && bosses[level.theme]) sprite = bosses[level.theme];
         const screenX = halfWidth + object.lateral / (object.distance * fov) * halfWidth;
         const spriteWidth = scale * wide / object.distance;
         const spriteHeight = scale * tall / object.distance;
@@ -398,5 +519,5 @@
     }
   }
 
-  window.DungeonRenderer = { Renderer, iconArt };
+  window.DungeonRenderer = { Renderer, iconArt, drawPortrait, drawEmblem };
 })();
