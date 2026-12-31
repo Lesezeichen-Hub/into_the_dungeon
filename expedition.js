@@ -137,6 +137,7 @@
       const t=nearby(type);
       if(!t)return false;
       if(type==="trader"){show("trade");return true;}
+      if(type==="forge"){show("forge");return true;}
       if(type==="rift"){
         if(m.secret||m.mode==="arena")return false;
         remove(t);portal();return true;
@@ -266,7 +267,6 @@
     }
     function tick(){
       const s=current(),{level:l,meta:m,player:p,turns}=s;
-      l.tide=Math.min(60,(l.tide??0)+1);
       if(turns%2===0){
         if(Dungeon.blade(l,p.x,p.y))damage(4,"Die Pendelklinge trifft dich. −4 LP.");
         for(const e of l.enemies)if(e.hp>0&&Dungeon.blade(l,e.x,e.y))strike(e,6);
@@ -309,6 +309,7 @@
     function finishTurn(){
       const s=current(),{meta:m,level:l}=s;
       trapCheck();
+      if(s.status==="playing")Forge.finishTurn(s,strike);
       if(s.status!=="playing"||m.mode!=="arena"||l.enemies.some(e=>e.hp>0))return;
       if(m.wave===7){s.status="won";sound.play("victory");}
       else {m.wave++;heal(10);give("potion");wave();}
@@ -316,6 +317,15 @@
     function special(e,paths){
       const s=current(),{level:l,player:p,turns}=s;
       const path=paths.get(key(e.x,e.y));
+      if(e.iced){
+        if(path<=4&&!--e.iced){
+          delete e.iced;
+          Visions.effect(e,"thaw");
+          log("Das Eis bricht. "+bestiary[e.kind].name+" erwacht.");
+          sound.play("eye");
+        }
+        return true;
+      }
       if(e.kind==="faceless"&&facing(l,p,e)&&(l.theme!=="ink"||p.light||path===1))return true;
       if(e.kind==="cathedral"){
         if(turns%3===0&&Combat.roomArea(l,e).has(key(p.x,p.y))){

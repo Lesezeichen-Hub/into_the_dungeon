@@ -35,6 +35,12 @@
   function validateRun(data, profiles, legacy = false) {
     check(typeof data?.profile === "string" && Object.hasOwn(profiles, data.profile));
     const profile = profiles[data.profile];
+    // Only migrate the exact former Nachtlande profile. Keep the saved floor plan.
+    if(data.profile==="nachtlande"&&profile.floors[8]?.architecture==="feast"&&data.config!==JSON.stringify(profile)){
+      const floors=profile.floors.slice();
+      floors[8]={...floors[8],name:"Flut der Namenlosen",architecture:"flood"};
+      if(data.config===JSON.stringify({...profile,floors}))data.config=JSON.stringify(profile);
+    }
     const { level, player, seed, depth, turns, status, log } = data;
     check(data.config === JSON.stringify(profile) && integer(depth, 0, data.meta?.mode==="endless" ? Number.MAX_SAFE_INTEGER : profile.floors.length - 1)
       && typeof seed === "string" && seed.length <= 64 && integer(turns, 0, Number.MAX_SAFE_INTEGER)

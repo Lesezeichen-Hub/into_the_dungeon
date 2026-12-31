@@ -422,6 +422,13 @@
       this.torchCount=level.torches.length;
       this.grove=grove.prepare(level,this.floor??{});
       this.details=Architecture.details(level,this.grove.rooms);
+      this.ribs=Living.ribs(level,this.grove.rooms);
+      this.motes=[];
+      this.grove.rooms.forEach((row,y)=>row.forEach(({architecture:kind},x)=>{
+        const n=x*13+y*7;
+        if(["woods","ice","library","abyss"].includes(kind)&&(isFloor(level,x,y)||Dungeon.gap(level,x,y))
+          &&(kind!=="library"||n%4===0))this.motes.push({x,y,n,kind});
+      }));
       this.level = level;
       this.lightGrid = level.grid.map((row, y) => row.map((_, x) => {
         let intensity = 0;
@@ -454,13 +461,19 @@
       const {rooms}=this.grove;
       const impacts=Impacts.frame(now);
       const marks=Impacts.decals(level);
+      const attack=motion.attack;
+      const windingUp=attack&&attack.progress<attack.impact;
+      const raining=level.rain&&!(windingUp&&attack.kind==="hand"&&attack.forged)
+        ? new Set(level.rain.cells.map(cell=>{
+          const [x,y]=cell.split(",").map(Number);
+          return y*64+x;
+        })) : null;
       const ground=level.upper?level.other:level;
       const upper=level.upper?level:level.other;
       const elevation=level.upper?1.35:0;
       const stair=motion.stair??1;
       const lift=level.upper?stair:1-stair;
       const eye=.5+1.35*lift;
-      const water=.05+(level.tide??0)/200;
       const shake=impacts.shake*Math.sin(now*.147);
       const markPixel=(index,pixel)=>{
         if(!pixel)return;
@@ -498,8 +511,11 @@
         this.depth[col] = wall.distance;
         const projected = scale / wall.distance;
         const top = horizon - projected * (ceiling-eye);
-        const bottom = horizon + projected * (eye-(wall.room.architecture==="flood"?water:0));
+        const bottom = horizon + projected * eye;
         const kind=wall.room.architecture;
+        const phase=now*.004+wall.mx+wall.my*3;
+        const gaze=kind==="flesh"?Math.round(9*Math.tanh((wall.side?camera.x-wall.mx-.5:camera.y-wall.my-.5)/wall.distance)):0;
+        const blink=kind==="flesh"?Math.min(1,Math.abs(phase%18-9)*2):1;
         const custom=kind&&kind!=="forest"?Architecture.wall(kind,ceiling,(wall.mx*3+wall.my)%4):null;
         const dir=wall.side?(ry<0?0:2):(rx>0?1:3);
         const scars=marks?.get((wall.my*64+wall.mx)*5+dir+1);
@@ -537,12 +553,24 @@
             const v=fullV%textureSize;
             const edge = ((col - halfWidth) / halfWidth) ** 2;
             if(custom){
-              const phase=now*.004+wall.mx;
               const u=kind==="flesh"?(wall.u+Math.round(2*Math.sin(phase+v*.12)))&63:wall.u;
               const k=(fullV*64+u)*4;
               const lit=custom[k]+custom[k+1]+custom[k+2]>430;
               const light=.31+.76/(1+wall.distance*.24)+wallWarmth*flicker*.32;
-              paint(index,custom,k,(lit?1.15:light*(wall.side?1:.8))*(darkness?.22:kind==="flesh"?1+.17*Math.sin(phase):1));
+              paint(index,custom,k,(lit&&kind!=="bones"?1.15:light*(wall.side?1:.8))*(darkness?.22:kind==="flesh"?1+.17*Math.sin(phase):1));
+              if(kind==="flesh"&&(u-32)**2*.28+(v-27)**2<=84){
+                const x=u-32-gaze,y=v-27;
+                if(Math.abs(y)>9*blink)write(index,[146,31,59],1,light,0,0);
+                else if(x*x+y*y<=58){
+                  const color=x>=-4&&x<=-2&&y>=-5&&y<=-3?[255,255,200]:Math.abs(x)<3?[15,6,25]:[237,43,59];
+                  write(index,color,1,darkness?.24:1.2,0,0);
+                }
+              }
+              if(kind==="woods"&&!darkness){
+                const haze=Math.min(.8,wall.distance*.085);
+                const fog=haze*Math.max(0,1-(bottom-row)/projected*2.7+.12*Math.sin(now*.001+wall.u*.11));
+                data[index]+=84*fog;data[index+1]+=82*haze+137*fog;data[index+2]+=80*haze+140*fog;
+              }
             }else if(growth){
               const k=(fullV*64+wall.u)*4;
               const light=.23+.9/(1+wall.distance*.24)+wallWarmth*flicker*.32;
@@ -557,7 +585,7 @@
             continue;
           }
           const below = row > horizon;
-          const distance = scale * (below ? eye-(kind==="flood"?water:0) : (span?.height??ceiling)-eye) / Math.max(1, Math.abs(row - horizon));
+          const distance = scale * (below ? eye : (span?.height??ceiling)-eye) / Math.max(1, Math.abs(row - horizon));
           const wx = camera.x + rx * distance;
           const wy = camera.y + ry * distance;
           const tx = Math.floor(wx), ty = Math.floor(wy);
@@ -574,20 +602,37 @@
           } else {
             write(index, palette.floor, surface[v * textureSize + u], light, warmth, 1 - 1 / (1 + distance * .22));
           }
+          const room=rooms[ty]?.[tx]?.architecture;
+          if(!below&&(room==="ice"||room==="woods"||room==="flesh")){
+            paint(index,Living.floors[room],(v*64+u)*4,darkness?.1:.12+light*.64);
+          }
           if(below){
-            const room=rooms[ty]?.[tx]?.architecture;
-            if(room==="lake"||room==="flood"||room==="abyss"){
-              const bridge=room==="abyss"&&!Dungeon.gap(ground,tx,ty)&&u>2&&u<61;
+            const tile=Living.floors[room];
+            if(tile){
+              const shine=room==="ice"?.16*Math.sin(wx*3+wy*2+now*.001):room==="flesh"?.1*Math.sin(now*.004):0;
+              paint(index,tile,(v*64+u)*4,darkness?.16:.24+light+shine);
+              if(room==="woods"&&!darkness){
+                const fog=Math.min(.76,distance*.086)*(.78+.18*Math.sin(wx*3+wy*4+now*.0008));
+                data[index]+=87*fog;data[index+1]+=180*fog;data[index+2]+=187*fog;
+              }
+            }else if(room==="lake"||room==="abyss"){
+              const edge=level.architecture==="abyss"?7:15;
+              const bridge=room==="abyss"&&!Dungeon.gap(ground,tx,ty)&&(u>edge&&u<63-edge||v>edge&&v<63-edge&&
+                (u<32?isFloor(ground,tx-1,ty):isFloor(ground,tx+1,ty)));
               if(bridge||room==="lake"&&(tx===ground.start.x||ty%6===0)){
                 const grain=(u*3+v*17)%11;
-                const plank=(v%12>0&&u>1&&u<62)?1:.28;
+                const plank=v%8>0?1:.28;
                 write(index,[151,96,60],plank*(.83+grain*.035),.33+light,warmth,.25);
+                if(bridge&&(Math.abs(u-32)===28-edge||Math.abs(u-32)===29-edge)){
+                  write(index,[204,157,86],v%4===0?.62:1,.45+light,warmth,0);
+                }
               }else if(room==="abyss"){
-                write(index,[42,19,66],(v+u)%17===1?.7:.25,1,0,0);
+                const mist=.5+.4*Math.sin(wx*2+wy+now*.0006);
+                write(index,[50,19,78],mist,1,0,0);
               }else{
                 const wave=Math.sin(now*.003+row*.43+wx*1.5);
                 const mirror=(Math.max(0,Math.floor(horizon*2-row+wave*4))*width+col)*4;
-                const tint=room==="flood"?.54+water:.76;
+                const tint=.76;
                 const shine=(v+Math.floor(wave*5))%17===2&&u<38?65:0;
                 for(let k=0;k<3;k++)data[index+k]=data[index+k]*(1-tint)
                   +tint*(data[mirror+k]*.53+[6,47,63][k]+shine);
@@ -597,6 +642,10 @@
               data[index]+=pane%2?70:18;data[index+1]+=pane%2?14:64;data[index+2]+=76;
             }
             if(marks&&!level.upper)markPixel(index,marks.get((ty*64+tx)*5)?.[v*64+u]);
+            if(raining?.has(ty*64+tx)){
+              data[index]+=75*flicker;
+              data[index+1]+=15;
+            }
           }
           if (below && motion.aim&&!level.upper) {
             const hit = motion.aim.area.get(tx + "," + ty);
@@ -609,6 +658,7 @@
           }
         }
         if(!darkness)grove.archColumn(this.grove,camera,rx,ry,wall.distance,horizon,scale,data,width,col,spans);
+        if(!darkness&&this.ribs.length)Living.ribColumn(this.ribs,camera,rx,ry,wall.distance,horizon,scale,data,width,col,spans);
         if(level.architecture==="glass")Architecture.shafts(camera,rx,ry,wall.distance,horizon,eye,scale,data,width,height,col);
         if(upper)Architecture.deck(upper,camera,rx,ry,wall.distance,horizon,eye,scale,data,width,height,col,level.upper?motion.aim:null,level.upper?marks:null,markPixel);
       }
@@ -624,9 +674,7 @@
         }
       }
       ctx.putImageData(this.frame, 0, 0);
-      const attack = motion.attack;
-      const impact = attack?.kind === "hand" ? .51 : .42;
-      const enemies = attack && attack.progress < impact ? attack.enemies : level.enemies;
+      const enemies = windingUp ? attack.enemies : level.enemies;
       const points = [];
       if (attack) {
         for (const target of attack.targets) {
@@ -645,14 +693,14 @@
       const bite = motion.guardEffect?.target;
       const objects = [
         ...this.grove.clumps.filter(t=>isFloor(level,Math.round(t.x),Math.round(t.y))),
-        ...this.details,
+        ...this.details.filter(t=>!t.scenery||!enemies.some(e=>e.hp>0&&Dungeon.at(e,Math.round(t.x),Math.round(t.y)))),
         ...(level.upper?[]:[{ ...level.exit, sprite: "exit" }]),
         ...(level.stairs??[]).map(t=>({...t,sprite:level.upper?"descending":"ascending"})),
         ...(level.upper?ground.enemies.filter(e=>e.hp>0).map(e=>({...e,sprite:e.kind,lower:true})):[]),
         ...level.items.map(item => ({ ...item, sprite: item.open ? "open" : "chest" })),
         ...level.traps.map(trap => ({ ...trap, sprite: trap.active ? "trap" : "sprung" })),
         ...level.torches.filter(t=>!Dungeon.gap(level,t.x,t.y)&&!level.stairs?.some(st=>Dungeon.at(st,t.x,t.y))).map(torch => ({ ...torch, sprite: "torch" })),
-        ...level.props.filter(t=>!(attack&&attack.progress<impact&&["blood","corpse"].includes(t.type)
+        ...level.props.filter(t=>!(windingUp&&["blood","corpse"].includes(t.type)
           &&attack.targets.some(enemy=>Dungeon.at(t,enemy.x,enemy.y)))).map(t=>({...t,sprite:t.type})),
         ...state.meta.extra.map(g=>({...g,sprite:g.kind,ally:true})),
         ...enemies.filter(enemy => enemy.hp > 0).map(enemy => ({ ...Impacts.pose(enemy,now), sprite: enemy.kind })),
@@ -667,11 +715,14 @@
         const sx = object.x + .5 + (object.offset ?? 0) - camera.x;
         const sy = object.y + .5 - camera.y;
         return { ...object, distance: sx * dx + sy * dy, lateral: -sx * dy + sy * dx };
-      }).filter(object => object.distance > .19 && object.distance < 19)
+      }).filter(object => object.distance > (object.scenery?.65:.19) && object.distance < 19)
         .sort((a, b) => b.distance - a.distance);
       for (const object of objects) {
         const xray=(object.hp>0||object.debris==="enemy")&&!object.ally&&state.meta.gear.includes("eye");
         if (!xray&&darkness && object.distance > 1.7 && object.sprite !== "torch") continue;
+        if((object.sprite==="door"||object.sprite==="gate")&&rooms[object.y][object.x].architecture==="flesh"){
+          object.sprite=object.sprite==="door"?"gullet":"jawsGate";
+        }
         let [wide, tall] = sizes[object.sprite]??Architecture.sizes[object.sprite];
         if(object.sprite==="key"){wide=.38;tall=.29;}
         let sprite = sprites[object.sprite]??Architecture.sprites[object.sprite];
@@ -693,6 +744,11 @@
         const lunge=object.hp&&!object.ally?Visions.lunge(object,now):0;
         const grow=1+.22*lunge+Math.min(.6,(object.growth||0)*.14)+(object.kind==="cathedral"?.1*pulseLight:0);
         if(object.sprite==="fire"||object.sprite==="gas") tall*=1+.17*Math.sin(now/120+object.x);
+        if(object.sprite==="gullet"||object.sprite==="jawsGate"){
+          const breath=Math.sin(now*.003+object.y);
+          tall*=1+.065*breath;
+          wide*=1-.045*breath;
+        }
         tall*=grow;wide*=grow;
         const screenX = halfWidth + object.lateral / (object.distance * fov) * halfWidth;
         const spriteWidth = scale * wide / object.distance;
@@ -733,8 +789,7 @@
             continue;
           }
           const sourceX = Math.min(sprite.width - 1, Math.floor((col - left) / spriteWidth * sprite.width));
-          const flooded=rooms[Math.floor(object.y)]?.[Math.floor(object.x)]?.architecture==="flood";
-          let visible=flooded?Math.max(.4,1-water/tall):1;
+          let visible=1;
           if(object.lower){
             const s=(col/halfWidth-1)*fov;
             const vx=dx-dy*s,vy=dy+dx*s;
@@ -746,11 +801,30 @@
             }
           }
           if(visible>0)ctx.drawImage(sprite, sourceX, 0, 1, sprite.height*visible, col, top, 1, Math.ceil(spriteHeight*visible));
-          if (object.frozen) {
+          if(object.iced){
+            const frost=Math.floor(spriteHeight*(1.12-.32*Math.abs(sourceX/sprite.width-.5)+.095*noise(sourceX,3)));
+            ctx.fillStyle=sourceX%7===1?"#caffffc2":"#35c4f985";
+            ctx.fillRect(col,top+Math.ceil(spriteHeight)-frost,1,frost);
+            ctx.fillStyle="#dcffff";
+            ctx.fillRect(col,top+Math.ceil(spriteHeight)-frost,1,2);
+          }else if (object.frozen) {
             ctx.fillStyle = col % 7 === 0 ? "#ddffffaf" : "#47cdff64";
             const frost = Math.floor(spriteHeight * (.54 + .25 * noise(Math.floor(col / 4), 3)));
             ctx.fillRect(col, top + Math.ceil(spriteHeight) - frost, 1, frost);
           }
+        }
+        const glow=object.sprite==="forge"?"#ff902d":object.burning?"#c866ff":object.poisoned?"#c1ff62":object.bleeding?"#ff1a48":null;
+        if(glow&&object.distance<=this.depth[Math.round(screenX)]+.02){
+          const anvil=object.sprite==="forge";
+          ctx.fillStyle=glow;
+          for(let i=0;i<18;i++){
+            const t=(now/850+noise(i,1))%1;
+            const x=left+spriteWidth*(.15+noise(i,6)*.7);
+            const y=object.bleeding?.35+t*.6:(anvil?.42:.9)-t*.68;
+            ctx.globalAlpha=1-t;
+            ctx.fillRect(Math.floor(x),Math.floor(top+y*spriteHeight),2,3);
+          }
+          ctx.globalAlpha=1;
         }
         if (object.ally && object.distance <= this.depth[Math.round(screenX)] + .02) {
           const size = Math.round((23 + pulse * 12) / object.distance);
@@ -768,6 +842,25 @@
         }
       }
       ctx.globalAlpha = 1;
+      if(raining){
+        ctx.save();
+        for(const cell of raining){
+          const x=cell%64,y=Math.floor(cell/64);
+          const sx=x+.5-camera.x,sy=y+.5-camera.y,d=sx*dx+sy*dy;
+          if(d<.15||d>12)continue;
+          const center=halfWidth+(sy*dx-sx*dy)*halfWidth/(d*fov);
+          for(let i=0;i<8;i++){
+            const t=(now/670+noise(i,x,y))%1;
+            const col=Math.round(center+(noise(i,y,x)-.5)*halfWidth/(d*fov));
+            if(col<0||col>=width||this.depth[col]<d-.02)continue;
+            const row=Math.floor(horizon+(t*1.6-1.1)*scale/d);
+            ctx.fillStyle="#ff5c26aa";ctx.fillRect(col,row-8,2,11);
+            ctx.fillStyle="#ffef96";ctx.fillRect(col,row,2,4);
+          }
+        }
+        ctx.restore();
+      }
+      if(!darkness)Living.drift(ctx,this.motes,camera,dx,dy,this.depth,fov,horizon,scale,now);
       if(style==="fungi"||style==="wild")grove.spores(ctx,camera.angle,now,darkness);
       if (ink) {
         const flame = torchFrames[Math.floor(now / 95) % torchFrames.length];
@@ -798,7 +891,7 @@
         const offset=halfWidth-240;
         ctx.save();
         ctx.translate(offset,0);
-        drawWeapon(ctx,player.weapon,camera.bob,now,attack,points.map(([x,y])=>[x-offset,y]));
+        drawWeapon(ctx,player.weapon,camera.bob,now,attack,points.map(([x,y])=>[x-offset,y]),Forge.active(state,player.weapon));
         ctx.restore();
       }
       Visions.paintEffects(ctx,state,camera,now,this.depth,fov);
@@ -917,8 +1010,8 @@
           tile(x, y, ["#fff196","#ff8f3f","#ba4e35"][distance]);
         }
       }
-      for(const t of level.props)if(level.seen[t.x+","+t.y]){
-        const color=({trader:"#ffe359",altar:"#ec448a",key:"#ffcc61",door:"#f9af76",rift:"#8d72ff",water:"#50bfd0",gate:"#9a7863"})[t.type];
+      for(const t of level.props)if(t.type==="forge"||level.seen[t.x+","+t.y]){
+        const color=({forge:"#ff6528",trader:"#ffe359",altar:"#ec448a",key:"#ffcc61",door:"#f9af76",rift:"#8d72ff",water:"#50bfd0",gate:"#9a7863"})[t.type];
         if(color)tile(t.x,t.y,color,1);
       }
       if(state.meta.gear.includes("eye"))for(const e of level.enemies)if(e.hp>0)tile(e.x,e.y,"#ff4172",1);

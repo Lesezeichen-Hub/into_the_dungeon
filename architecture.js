@@ -32,7 +32,7 @@
     const tile=canvas(64,h,(r,disk,skull)=>{
       r(ink,0,0,64,h);
       const stone=kind==="flesh"?["#681a35","#8b2740","#b44051"]:
-        kind==="lake"||kind==="flood"?["#1e404e","#245560","#355564"]:
+        kind==="lake"?["#1e404e","#245560","#355564"]:
         ["#3c3648","#4a4555","#5c5260"];
       for(let y=0;y<h;y+=8)for(let x=(y%16?-8:0);x<64;x+=16){
         r(stone[rand(3)],x,y,15,7);
@@ -65,10 +65,8 @@
           }
           break;
         }
-        case "bones":
-          for(let y=7;y<h;y+=13)for(let x=y%2?7:0;x<66;x+=13)skull(x,y);
-          for(const x of [1,59])r("#59433b",x,0,4,h);
-          for(let y=h-100;y>0;y-=96){r(ink,29,y,7,70);r(ink,13,y+20,38,7);r(gold,31,y+2,3,64);r(gold,15,y+22,34,3);}
+        case "bones":case "feast":case "ice":case "woods":
+          Living.wall(kind,h,variant,rand,r,disk,skull);
           break;
         case "library":
           for(let y=0;y<h;y+=16){
@@ -98,8 +96,7 @@
             disk("#591530",x,y,7,4);disk("#952747",x,y,6,3);r("#d6495d",x-3,y-2,6);
           }
           for(let y=h-37;y>0;y-=64){
-            disk(ink,32,y,19,12);disk("#faca8c",32,y,17,9);disk("#ed404c",32,y,9);
-            disk(ink,32,y,3,9);r("#fff7b2",28,y-5,3,3);
+            disk(ink,32,y,19,12);disk("#d13454",32,y,18,11);disk("#faca8c",32,y,17,9);
             for(let x=4;x<64;x+=6)r(bone,x,y+21,4,2+rand(8));
           }
           break;
@@ -115,12 +112,11 @@
             }
           }
           break;
-        case "lake":case "flood":case "abyss":
+        case "lake":case "abyss":
           for(let i=0;i<40;i++){
             const x=rand(64),j=rand(h-26);
             r("#0b1429",x,0,3,j);r(kind==="abyss"?"#ae69ec":"#60ffea",x,j,2,rand(6)+1);
           }
-          if(kind==="flood")for(let j=h-40;j<h;j+=5)r("#52dbcb66",0,j,64,2);
           break;
       }
     });
@@ -180,6 +176,7 @@
       if(Dungeon.blade(l,x,y))props.push({x,y,sprite:"pendulum"});
       if(kind==="lake"&&n%11===1&&x!==l.start.x)props.push({x,y,sprite:"leviathan"});
       if(kind==="forest"&&n%4===0)props.push({x:x+.36,y,sprite:"cap"});
+      Living.decorate(props,l,rooms,kind,x,y,n);
     }
     return props;
   }
@@ -265,5 +262,5 @@
       }
     }
   }
-  window.Architecture={wall,sprites,sizes,details,deck,night,shafts};
+  window.Architecture={wall,sprites,sizes,details,deck,night,shafts,canvas,prop};
 })();

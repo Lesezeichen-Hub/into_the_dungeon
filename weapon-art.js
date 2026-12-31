@@ -153,7 +153,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
     }
   }
 
-  function held(ctx,kind,bob,now,t) {
+  function held(ctx,kind,bob,now,t,forged) {
     const relic = window.Dungeon.weapons[kind].relic;
     const swing = pulse(t), recoil = pulse(t*1.6);
     let x = relic ? 377 : 374;
@@ -177,7 +177,18 @@ window.weaponArt = function weaponArt(art, noise, icons) {
     ctx.translate(Math.round(x), Math.round(y));
     ctx.rotate(angle);
     const offset = relic ? -size*.48 : -27;
-    if (kind !== "hook" || !t) ctx.drawImage(icons[kind], offset, -size, size, size);
+    if ((kind !== "hook" || !t)&&!(forged&&kind==="axe"&&t)) {
+      ctx.drawImage(icons[kind], offset, -size, size, size);
+      if(forged){
+        const tint=Forge.recipes[kind].color;
+        for(let i=0;i<12;i++){
+          const phase=(now/1150+noise(i,9))%1;
+          ctx.globalAlpha=Math.sin(phase*Math.PI);
+          spark(ctx,tint,offset+size*(.15+.7*noise(i,17)),-size*(.25+.75*phase),i%4?2:4);
+        }
+        ctx.globalAlpha=1;
+      }
+    }
     if (!relic || !["wheel","eye","hand","bell"].includes(kind)) {
       ctx.fillStyle = "#2b1923";
       ctx.fillRect(-18,-28,39,96);
@@ -246,9 +257,9 @@ window.weaponArt = function weaponArt(art, noise, icons) {
     ctx.restore();
   }
 
-  function draw(ctx,kind,bob,now,attack,points) {
+  function draw(ctx,kind,bob,now,attack,points,forged) {
     const t = attack?.progress ?? 0;
-    held(ctx,kind,bob,now,t);
+    held(ctx,kind,bob,now,t,forged);
     if (!attack) return;
     const [x,y] = points[0];
     const power = pulse(t);
@@ -258,6 +269,14 @@ window.weaponArt = function weaponArt(art, noise, icons) {
       case "sword":
       case "axe": {
         const axe = kind === "axe";
+        if(axe&&forged){
+          const u=Math.sin(t*Math.PI), size=126-88*u;
+          ctx.save();
+          ctx.translate(374+(x-374)*u+Math.sin(t*tau)*50,219+(y-219)*u-42*u);
+          ctx.rotate(t*tau*3);
+          ctx.drawImage(icons.axe,-size/2,-size/2,size,size);
+          ctx.restore();
+        }
         const arc = [];
         const sweep = clamp((t-.08)*2.1);
         for(let i=0; i<=32; i++) {
@@ -271,6 +290,10 @@ window.weaponArt = function weaponArt(art, noise, icons) {
         break;
       }
       case "spear": {
+        if(forged&&attack.targets.length){
+          burst(ctx,x,y,(t-.32)*1.6,"#ff6430",70);
+          ring(ctx,gold,x,y,68*power,46*power,3);
+        }
         ctx.globalAlpha = power;
         for (const side of [-1,1]) {
           const dx = side * (13+15*power);
@@ -286,7 +309,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
           const py = 177+(y-177)*flight - pulse(flight)*(16+i*7);
           line(ctx,rust,5,[[px+20,py+12],[px,py]]);
           line(ctx,white,3,[[px+10,py+8],[px,py]]);
-          ctx.fillStyle = bone;
+          ctx.fillStyle = forged?"#bcff56":bone;
           ctx.fillRect(Math.floor(px)-4,Math.floor(py)-3,9,7);
           spark(ctx,gold,330,177,6+Math.floor(noise(i,frame)*12));
         }
@@ -299,6 +322,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
           const sag = Math.sin(Math.PI*u)*20*(1-pull);
           ring(ctx,i%2 ? steel : bone,367+(px-367)*u,245+(py-245)*u+sag,6,i%2 ? 3 : 6,3);
         }
+        if(forged)for(const point of points)lightning(ctx,[367,235],point,t);
         ctx.drawImage(icons.hook,px-35,py-18,54,54);
         break;
       }
@@ -309,7 +333,8 @@ window.weaponArt = function weaponArt(art, noise, icons) {
           const px = 325+(x-325)*u+(noise(i,3)-.5)*240*spread;
           const py = 215+(y-215)*u-55*spread+(noise(i,5)-.5)*93*spread;
           const size = Math.ceil((4+u*14)*power);
-          ctx.fillStyle = ["#aa2134","#ff5034","#ff962c",gold,white][Math.floor(noise(i,frame)*5)];
+          const palette=forged?["#0c0412","#261133","#091022","#892be0","#db94ff"]:["#aa2134","#ff5034","#ff962c",gold,white];
+          ctx.fillStyle = palette[Math.floor(noise(i,frame)*5)];
           ctx.fillRect(Math.floor(px),Math.floor(py),size,size);
         }
         break;
@@ -346,6 +371,11 @@ window.weaponArt = function weaponArt(art, noise, icons) {
         }
         break;
       case "eye":
+        if(forged&&points.length>1){
+          const [sx,sy]=points[1];
+          line(ctx,"#8c5cfa",power*12,[[323,157],[sx,sy]]);
+          line(ctx,white,power*4,[[323,157],[sx,sy]]);
+        }
         line(ctx,"#4287ee",power*14,[[331,160],[x,y]]);
         line(ctx,ice,power*6,[[331,160],[x,y]]);
         for(let i=0;i<12;i++){
@@ -356,7 +386,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
         }
         break;
       case "wheel": {
-        const path = Math.sin(t*Math.PI);
+        const path = forged?Math.abs(Math.sin(t*Math.PI*1.5)):Math.sin(t*Math.PI);
         const size = 100-(60*path);
         ctx.translate(356+(x-356)*path+Math.sin(t*tau)*45,225+(y-225)*path-19*Math.sin(t*tau));
         ctx.rotate(t*tau*4);

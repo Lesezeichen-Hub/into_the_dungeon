@@ -6,6 +6,44 @@
 #chapters { padding:12px 0; border-bottom:1px solid var(--border); }
 #book button, #editor-actions button { padding:8px; font:12px system-ui; }
 #book button:disabled { opacity:.53; cursor:default; }
+.legend .anvil { background:#ff6528; }
+#smith { color:var(--gold); padding:4px 8px; }
+#smith.at-forge { background:#562819; border-color:#ff8a43; color:#ffe3a2; }
+#weapon-info { color:var(--gold); }
+.weapon.forged { box-shadow:inset 3px 0 var(--rune); }
+.weapon.forged canvas { filter:drop-shadow(0 0 3px var(--rune)); }
+#book .forge-banner, .forge-stock, .forge-cost { display:flex; align-items:center; gap:12px; }
+#book .forge-shop h3 { margin:0 0 4px; }
+#book .forge-shop p { margin:3px 0; line-height:1.35; }
+.forge-banner { margin-top:10px; background:linear-gradient(115deg,#512219,#271820 65%,#21171d); border:1px solid #783924; padding:10px; }
+.forge-banner canvas { width:60px; height:60px; }
+.forge-stock { justify-content:space-between; margin:12px 0; gap:4px; color:var(--text); font-size:12px; }
+.forge-stock b { color:#ffbb6c; margin-right:5px; font: bold 16px var(--mono); }
+.forge-weapons { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+#book .forge-weapons button { display:flex; gap:6px; align-items:center; text-align:left; white-space:normal; padding:6px; }
+.forge-weapons canvas { width:34px; height:34px; }
+.forge-weapons small { display:block; font-size:11px; opacity:.85; }
+.forge-weapons .crafted:not([aria-pressed=true]) { color:#a0f4cd; border-color:#568566; }
+.forge-recipe { margin:10px 0; padding:12px; border-left:3px solid var(--rune); background:#100e10a8; }
+.forge-cost { flex-wrap:wrap; margin-top:8px; font-size:13px; }
+.forge-cost .missing { color:#ff947a; }
+.forge-cost .enough { color:#a5e5bb; }
+#book .smith-action:enabled { color:#27150d; background:var(--gold); font-weight:bold; }
+#book:has(.forge-shop) #notice { position:static; }
+@media(max-width:680px){
+  .forge-weapons { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #book:has(.forge-shop) #chapters { gap:4px; padding:6px 0; }
+  #book:has(.forge-shop) #chapters button { padding:6px; }
+  .forge-banner, .forge-recipe { padding:7px; margin:6px 0; }
+  .forge-stock { margin:6px 0; }
+  #book .forge-weapons button { flex-direction:column; text-align:center; font-size:11px; padding:3px 0; gap:2px; }
+  .forge-weapons canvas { width:24px; height:24px; }
+  .forge-stock span { text-align:center; font-size:10px; }
+  .forge-stock b { display:block; }
+  .forge-banner canvas { width:40px; height:40px; }
+  #book .forge-shop p { font-size:12px; }
+  .forge-cost { gap:6px; }
+}
 #book [aria-pressed=true], #editor-actions button:first-child { color:#191819; background:var(--gold); }
 .item-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
 .entry { display:flex; gap:8px; align-items:center; font-size:13px; padding:9px; margin-bottom:5px; background:#0b0e1096; border:1px solid var(--border); }

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="codex.css">
   <script defer src="config.js"></script>
   <script defer src="dungeon.js"></script>
+  <script defer src="forge.js"></script>
   <script defer src="chronicle.js"></script>
   <script defer src="visions.js"></script>
   <script defer src="expedition.js"></script>
@@ -16,6 +17,7 @@
   <script defer src="combat.js"></script>
   <script defer src="impacts.js"></script>
   <script defer src="architecture.js"></script>
+  <script defer src="living.js"></script>
   <script defer src="weapon-art.js"></script>
   <script defer src="realms.js"></script>
   <script defer src="grove.js"></script>
@@ -121,15 +123,18 @@
       </div>
       <aside class="sidebar" aria-label="Waffen und Karte">
         <section class="gear" aria-labelledby="gear-title">
-          <div class="gear-head"><h2 id="gear-title">Waffen</h2><span id="weapon-info"></span></div>
+          <div class="gear-head">
+            <h2 id="gear-title">Waffen</h2>
+            <button type="button" class="quiet small" id="smith" aria-keyshortcuts="s">Schmiede <kbd>S</kbd></button>
+          </div>
           <div class="weapons" id="weapons"></div>
-          <p id="weapon-detail"></p>
+          <p id="weapon-detail"><strong id="weapon-info"></strong> <span id="weapon-effect"></span></p>
         </section>
         <section class="panel map-panel">
           <div class="panel-head"><h2>Erkundung</h2><button class="quiet small" id="map-toggle" type="button" aria-controls="map-content" aria-expanded="true" title="Karte ein- oder ausblenden (M)">Karte <kbd>M</kbd></button></div>
           <div id="map-content">
             <canvas id="map" width="208" height="142" role="img" aria-label="Karte der erkundeten Gänge"></canvas>
-            <div class="legend"><span><i class="you"></i> Du</span><span><i class="loot"></i> Beute</span><span><i class="stairs"></i> Abstieg</span><span id="guard-key" hidden><i></i> Wachhund</span></div>
+            <div class="legend"><span><i class="you"></i> Du</span><span><i class="loot"></i> Beute</span><span><i class="stairs"></i> Abstieg</span><span><i class="anvil"></i> Schmiede</span><span id="guard-key" hidden><i></i> Wachhund</span></div>
           </div>
         </section>
       </aside>

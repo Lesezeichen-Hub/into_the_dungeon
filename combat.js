@@ -86,9 +86,11 @@
     return cells;
   }
 
-  function targeting({ level, player }) {
+  function targeting(state) {
+    const { level, player }=state;
     const kind = player.weapon;
     const weapon = weapons[kind];
+    const forged=Forge.active(state,kind);
     const living = level.enemies.filter(enemy => enemy.hp > 0);
     const [dx, dy] = directions[player.dir];
     const within = area => living.filter(enemy => area.has(key(enemy.x, enemy.y)));
@@ -97,11 +99,13 @@
       return { area, targets: within(area) };
     }
     if (kind === "bell") {
-      const area = distances(level, player.x, player.y, weapon.range);
+      const area = distances(level, player.x, player.y, forged?3:weapon.range);
       return { targets: within(area) };
     }
     const targets = [];
-    for (let step = 1; step <= weapon.range; step++) {
+    const throwing=forged&&kind==="axe";
+    const range=throwing?4:weapon.range;
+    for (let step = 1; step <= range; step++) {
       const x = player.x + dx * step, y = player.y + dy * step;
       if (!clear(level, x, y)) break;
       const center = living.find(enemy => at(enemy, x, y));
@@ -112,28 +116,34 @@
           if (adjacent) targets.push(adjacent);
         }
       }
-      if (center && !["spear", "wheel", "maw"].includes(kind)) break;
+      if(center&&kind==="eye"&&forged){
+        if(targets.length===2)break;
+      }else if (center && !throwing && !["spear", "wheel", "maw"].includes(kind)) break;
     }
+    const line=throwing?[...targets]:[];
     if (kind === "axe") {
       for (const side of [-1, 1]) {
         const enemy = living.find(e => at(e, player.x - dy * side, player.y + dx * side));
         if (enemy) targets.push(enemy);
       }
     }
-    if (kind === "storm") {
-      while (targets.length && targets.length < 4) {
+    if (kind === "storm"||kind==="eye"&&forged) {
+      const limit=kind==="eye"?2:forged?6:4;
+      while (targets.length && targets.length < limit) {
         const last = targets.at(-1);
-        const area = distances(level, last.x, last.y, 2);
+        const area = distances(level, last.x, last.y, kind==="storm"&&forged?3:2);
         const next = within(area).filter(enemy => !targets.includes(enemy))
           .sort((a,b) => area.get(key(a.x,a.y)) - area.get(key(b.x,b.y)))[0];
         if (!next) break;
         targets.push(next);
       }
     }
-    return { targets };
+    const splash=forged&&targets.length&&["hook","spear"].includes(kind)
+      ? within(distances(level,targets[0].x,targets[0].y,1)) : [];
+    return {targets,line,splash};
   }
 
-  function repel(level, player, targets, origin, strike, guards, launch) {
+  function repel(level, player, targets, origin, strike, guards, launch, collision=4) {
     const distance = enemy => Math.abs(enemy.x - origin.x) + Math.abs(enemy.y - origin.y);
     // Move the outer ring first so a nearer target can take its place.
     for (const enemy of [...targets].sort((a,b) => distance(b) - distance(a))) {
@@ -146,7 +156,7 @@
       for(let step=0;step<2;step++){
         const x=enemy.x+vx,y=enemy.y+vy;
         if(!clear(level,x,y)){
-          strike(enemy,4);
+          strike(enemy,collision);
           break;
         }
         if(at(player,x,y)||guards.some(g=>at(g,x,y))||level.enemies.some(e=>e.hp>0&&at(e,x,y)))break;
@@ -161,24 +171,36 @@
     const { level, player } = state;
     const kind = player.weapon;
     const weapon = weapons[kind];
-    const { targets } = targeting(state);
-    const effect = { kind, enemies: level.enemies.filter(e => e.hp > 0).map(e => ({ ...e })),
-      targets: targets.map(enemy => ({ ...enemy })) };
+    const forged=Forge.active(state,kind);
+    const {targets,area,line=[],splash=[]}=targeting(state);
+    const effect = { kind, forged, enemies: level.enemies.filter(e => e.hp > 0).map(e => ({ ...e })),
+      targets: [...new Set([...targets,...splash])].map(enemy => ({ ...enemy })) };
+    if(forged&&kind==="hand")level.rain={cells:[...area],turns:3};
     if (!targets.length) {
-      log("Dein Angriff geht ins Leere.");
+      log(level.rain&&kind==="hand"?"Feuer regnet in den Raum.":"Dein Angriff geht ins Leere.");
       return effect;
     }
+    const splashDamage=kind==="hook"?6:8;
+    for(const enemy of splash)if(!targets.includes(enemy))strike(enemy,splashDamage);
     for (const enemy of targets) {
-      const amount = kind === "hand" ? enemy.hp : weapon.damage + bonus;
-      const drained = Math.min(amount, enemy.hp, 6);
+      const amount = kind === "hand" ? enemy.hp : weapon.damage + bonus+(splash.includes(enemy)?splashDamage:0);
+      const drained = Math.min(amount, enemy.hp, forged?10:6);
       strike(enemy, amount);
       if (kind === "chalice") {
         const recovery = Math.min(drained, maxHealth() - player.health);
         player.health += recovery;
         if (recovery) log(`Der Kelch füllt sich. +${recovery} LP.`);
+        if(forged&&state.meta.law!=="Heilverbot")for(const g of Chronicle.guards(state)){
+          g.hp=Math.min(Chronicle.guardMax(g),g.hp+Math.min(5,drained));
+        }
       }
       if (enemy.hp <= 0) continue;
-      if (kind === "wheel") strike(enemy, amount);
+      const ailment=forged&&Forge.ailments[kind];
+      if(ailment)enemy[ailment.status]=ailment.turns;
+      if (kind === "wheel"){
+        strike(enemy,amount);
+        if(forged&&enemy.hp>0)strike(enemy,amount);
+      }
       if (kind === "eye") enemy.frozen = 3;
       if (kind === "hook") {
         const [dx, dy] = directions[player.dir];
@@ -188,7 +210,8 @@
         }
       }
     }
-    if (kind === "bell") repel(level, player, targets, player, strike, Chronicle.guards(state),launch);
+    for(const e of line.reverse())if(e.hp>0)strike(e,Math.ceil((weapon.damage+bonus)/2));
+    if (kind === "bell") repel(level, player, targets, player, strike, Chronicle.guards(state),launch,forged?14:4);
     if (kind === "hand") log(`Das Urteil fällt. ${targets.length} Gegner ausgelöscht.`);
     return effect;
   }

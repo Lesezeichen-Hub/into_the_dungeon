@@ -151,9 +151,10 @@
     ...[
       ["glass","Kathedrale",5,"#9385c8"],["forest","Pilzwald",3,"#2c9383"],
       ["lake","Unterirdischer See",3,"#236586"],["prison","Folterkammer",2,"#8d4844"],
-      ["bones","Knochenkapelle",3,"#a18c65"],["flesh","Fleischgewölbe",2,"#95294e"],
-      ["library","Bibliothek",4,"#9f683d"],["abyss","Abgrund",4,"#493761"],
-      ["flood","Überflutete Gruft",2,"#407492"],["city","Verlassene Stadt",4,"#706480"]
+      ["bones","Knochenkathedrale",4,"#a18c65"],["flesh","Lebendes Gewölbe",2,"#95294e"],
+      ["library","Bibliothek der Verdammten",4,"#9f683d"],["abyss","Endloser Abgrund",4,"#493761"],
+      ["feast","Verlassene Festhalle",3,"#a04a37"],["city","Verlassene Stadt",4,"#706480"],
+      ["ice","Eishöhle",3,"#68c4ec"],["woods","Unterirdischer Wald",5,"#419e75"]
     ].map(([architecture,name,height,color])=>({architecture,name,height,color,style:architecture==="forest"?"fungi":"none"}))
   ];
 
@@ -183,7 +184,10 @@
       }
       return ids;
     }
-    const rooms=cycle(sections.map((_,i)=>i).slice(8));
+    // Reserve the lake for full-sized causeways. Put a featured chamber on small maps too.
+    const rooms=cycle(sections.flatMap((s,i)=>s?.architecture&&s.architecture!=="lake"?[i]:[]));
+    const first=rooms.findIndex(i=>!["city","glass","prison","forest"].includes(sections[i].architecture));
+    [rooms[0],rooms[first]]=[rooms[first],rooms[0]];
     cycle([4,5,6,7]).forEach((id,i)=>rooms.splice(2+i*3,0,id));
     const passages=cycle([0,2,3]);
     // Rotate styles and prefer a contrasting material at each shared edge.
@@ -257,9 +261,10 @@
       if(kind==="city")wall=d>=2&&(band===1||band===4||band===2&&d===2||band===3&&d===5);
       if(kind==="library")wall=d===2&&band>0;
       if(kind==="glass"||kind==="bones"||kind==="prison")wall=d===2&&band===3;
-      if(kind==="forest"||kind==="flesh")wall=d>1&&d<5&&(x*7+y*13)%9<2;
+      if(kind==="feast")wall=d===3&&band>0;
+      if(kind==="forest"||kind==="flesh"||kind==="woods")wall=d>1&&d<5&&(x*7+y*13)%9<2;
+      if(kind==="ice")wall=d>1&&d<5&&((x*5+y*7)%11<3||d===4&&band===2);
       if(kind==="abyss")wall=d>0&&d<5&&y>2&&y<end-1&&y!==end-6;
-      if(kind==="flood")wall=d===3&&band>1;
       grid[y][x]=Number(wall);
     }
     if(["glass","library","city"].includes(kind)){
@@ -281,7 +286,9 @@
     const grid = Array.from({ length: height }, () => Array(width).fill(1));
     const start = { x: floor.architecture ? width>>1 : floor.hall ? Math.floor(width / 4) * 2 + 1 : 3, y: height - 2 };
     const level = { grid, start, exit: null, enemies: [], items: [], traps: [], torches: [], seen: {}, theme: floor.theme };
-    const stack = [[start.x, start.y]];
+    // Two-tile carving must start on an odd column to preserve both outer walls.
+    const stack = [[start.x | 1, start.y]];
+    grid[start.y][start.x | 1] = 0;
     grid[start.y][start.x] = 0;
     while (stack.length) {
       const [x, y] = stack.at(-1);

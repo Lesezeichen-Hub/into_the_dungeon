@@ -18,6 +18,7 @@ Im Hub **Hinzufügen → Lokales Modul** wählen, eine Gruppe auswählen und den
 | H | Einen Heiltrank trinken |
 | Z | Mit dem Zombieherz einen Gegner als Wachhund binden |
 | I | Inventar, Ausrüstung und Talentbaum öffnen |
+| S | Schmiede öffnen, Rezepte prüfen und Waffenmodifikationen umschalten |
 | G | Gefolge benennen, füttern und befehligen |
 | U | Umgebung untersuchen, handeln, opfern oder warten |
 | L | Gegner mit Lärm an deine aktuelle Position locken |
@@ -97,6 +98,31 @@ Wähle die Waffe per Taste oder im Ausrüstungsgürtel und greife mit der Leerta
 
 Die Hand Gottes erfasst die offene Raumfläche um dich herum, auch hinter dir. Mauerecken und schmale Türen begrenzen die Wirkung. In einem Gang reicht sie bis zur nächsten Kreuzung. Beim Ausrüsten siehst du die Zahl der betroffenen Gegner. Auch in älteren Spielständen sind alle freigeschalteten Waffen unbegrenzt nutzbar.
 
+### Dämonische Schmiede
+
+Auf der Karte markiert ein orangefarbenes Feld den Amboss. Er steht meist gleich rechts vom Etagenstart. Stell dich auf sein Feld oder direkt davor mit Blick auf den Amboss und drücke **E**. Im Karteneditor kannst du die Schmiede selbst platzieren.
+
+Besiegte Gegner liefern automatisch einen Knochensplitter, eine Giftdrüse oder einen Glutkern. Von Bossen bekommst du alle drei Teile. Wähle am Amboss eine Waffe aus deinem Besitz. Fehlen dir Zutaten, kannst du sie für **8 Gold pro Stück** nachkaufen. Erst **Schmieden** verbraucht die Zutaten und aktiviert den Umbau. Das kostet keinen Zug. Im Gottmodus kannst du überall kostenlos schmieden.
+
+Mit **S** kannst du unterwegs Rezepte ansehen und bereits geschmiedete Verbesserungen kostenlos aus- und einschalten. Vorräte und Umbauten gehören zum Spielstand der jeweiligen Expedition. Auch ältere Spielstände erhalten beim Laden eine Schmiede.
+
+| Waffe | Umbau | Zutaten | Wirkung |
+| --- | --- | --- | --- |
+| Schwert | Aderlass | 2 Knochensplitter | Die Wunde blutet 3 Züge lang für je 3 Schaden. |
+| Streitaxt | Henkerflug | 2 Knochensplitter, 1 Glutkern | Die Axt fliegt bis zu 4 Felder weit und trifft auf dem Rückweg mit halbem Schaden. Der Rundhieb bleibt erhalten. |
+| Speer | Berstspitze | 1 Knochensplitter, 2 Glutkerne | Eine Explosion fügt dem ersten Ziel und seinen direkten Nachbarn 8 Extraschaden zu. |
+| Zahnorgel | Natternzähne | 2 Giftdrüsen | Gift verursacht 4 Züge lang je 2 Schaden. |
+| Galgenhaken | Galgenstrom | 1 Glutkern, 1 Knochensplitter | Vor dem Heranziehen trifft ein Stromschlag das Ziel und seine direkten Nachbarn für 6 Extraschaden. |
+| Höllenschlund | Schwarzbrand | 2 Glutkerne, 1 Giftdrüse | Alle Getroffenen brennen 2 Züge lang für je 4 Schaden. |
+| Donnerwirbel | Gewitterkranz | 2 Glutkerne | Der Blitz trifft bis zu 6 Gegner und springt jeweils bis zu 3 Felder weit. |
+| Blutkelch | Blutbund | 1 Giftdrüse, 1 Knochensplitter | Heilt dich um bis zu 10 LP und jeden Begleiter um bis zu 5 LP. Heilverbote gelten weiterhin. |
+| Totenglocke | Mauerbrecher | 2 Knochensplitter, 1 Glutkern | Die Schockwelle reicht 3 Felder weit. Ein Aufprall an Wand oder Tür verursacht 14 Schaden. |
+| Frostauge | Zwillingsfrost | 1 Giftdrüse, 1 Glutkern | Ein zweiter Strahl friert einen weiteren Gegner in der Schusslinie oder bis zu 2 Felder vom ersten Ziel entfernt ein. |
+| Ketzerrad | Dritte Schneide | 2 Knochensplitter, 1 Giftdrüse | Das Rad durchsägt die Reihe ein drittes Mal. |
+| Hand Gottes | Feuergericht | 3 Glutkerne, 1 Knochensplitter, 1 Giftdrüse | Nach dem Urteil regnet 3 Züge lang Feuer. Gegner im markierten Bereich verlieren pro Zug 8 LP. |
+
+Blutung, Gift, Schwarzbrand und Feuerregen wirken schon am Ende des Angriffszugs. Ein erneuter Treffer mit demselben Effekt erneuert die Dauer.
+
 ### Treffer und Rückstoß
 
 Ein kritischer Waffentreffer verursacht 50 % mehr Schaden, aufgerundet. Die Chance beträgt 8 % plus zwei Prozentpunkte pro Glückspunkt. Die Hand Gottes braucht keinen kritischen Treffer. Ein kurzes Beben und Zeitlupe markieren den Einschlag.
@@ -143,13 +169,29 @@ Auf derselben Zufallsebene wechseln sich niedrige Stein-, Sporen- und Rankengän
 
 Der Seed bestimmt die Abfolge. Die Raumaufteilung bleibt beim Zurückgehen, nach Wanddurchbrüchen und im Spielstand erhalten. Arena und eigene Karten behalten zunächst ihren einheitlichen Stil. Für eigene Karten kannst du im Editor **Raumhöhen und Bewuchs abwechseln** einschalten. Die Einstellung wird mit der Karte exportiert.
 
+## Lebende Tiefen
+
+Über **Spiel einrichten → Dungeon-Profil → Lebende Tiefen** kannst du alle sieben Schauplätze in einer Expedition erkunden. In Zufallsdungeons tauchen sie auch als einzelne Räume zwischen den Gängen auf.
+
+| Schauplatz | Was dich erwartet |
+| --- | --- |
+| Verlassene Festhalle | Hinter roten Bannern stehen gedeckte Tafeln, erloschene Kerzen und umgestürzte Stühle. |
+| Eishöhle | Zwischen Eiszapfen und Kristallen sind Gegner im Eis eingeschlossen. Kommst du auf vier Wegfelder heran, erwachen sie nach zwei bis vier Zügen. Außer Reichweite pausiert das Auftauen. Ein Treffer sprengt das Eis sofort. |
+| Unterirdischer Wald | Glühwürmchen tanzen zwischen abgestorbenen Baumriesen, Nebel zieht über den Boden. |
+| Bibliothek der Verdammten | Lose Seiten wirbeln vor hohen Regalen. In der großen Bibliothek erreichst du die Galerie über goldene Treppen. |
+| Endloser Abgrund | Holzstege führen über die Tiefe. Violette Funken steigen aus dem Abgrund auf. |
+| Knochenkathedrale | Riesige Schädel flankieren die Rippenbögen im Mittelschiff. |
+| Lebendes Gewölbe | Augen verfolgen dich aus pulsierenden Wänden. Die Türen atmen und tragen Zähne. |
+
+Die Dekoration versperrt keine Wege. Für die Räume brauchst du keine neuen Tasten. Bereits erkundete Karten behalten ihren Grundriss.
+
 ## Die Nachtlande
 
-Wähle **Die Nachtlande** über die Themenwelten oder unter **Spiel einrichten**. Die zehn Etagen führen durch eine Kathedrale mit Buntglasfenstern, einen Pilzwald, einen unterirdischen See mit Stegen, eine Folterkammer, eine Knochenkapelle, ein pulsierendes Fleischgewölbe, eine Bibliothek, einen Abgrund mit schmalen Brücken, eine überflutete Gruft und eine verlassene Stadt.
+Wähle **Die Nachtlande** über die Themenwelten oder unter **Spiel einrichten**. Die zehn Etagen führen durch eine Kathedrale mit Buntglasfenstern, einen Pilzwald, einen unterirdischen See mit Stegen, eine Folterkammer, eine Knochenkathedrale, ein pulsierendes Fleischgewölbe, eine Bibliothek, einen Abgrund mit schmalen Brücken, eine Festhalle und eine verlassene Stadt.
 
 - In Kathedrale, Bibliothek und Stadt betrittst du eine goldene Treppe und drückst **E**. Die Galerie hat eine eigene Karte, eine bewachte Truhe und einen zweiten Treppenabgang. Das jeweils andere Stockwerk pausiert. Dein Gefolge kommt mit.
 - Die Pendelklingen der Folterkammer treffen in jedem geraden Zug. Die Karte warnt in Rot, wenn der nächste Zug gefährlich ist. Auf der Klinge verlierst du 4 LP, deine Gegner 6 LP.
-- In der Bibliothek öffnest du das verborgene Regal mit **E**. In der Gruft steigt das Wasser während der ersten 60 Züge von 5 auf 35 cm und verdeckt zunehmend den Boden.
+- In der Bibliothek öffnest du das verborgene Regal mit **E**. Die neunte Etage ist auch in älteren Spielständen eine trockene Festhalle.
 - Die Raumstile kommen auch in neu generierten Mischdungeons vor. Die großen Grundrisse mit Galerien und Brücken entstehen auf den dafür konfigurierten Etagen.
 
 ## Wurzeldom
@@ -167,7 +209,7 @@ Die beiden Weltenschaltflächen unter der Ausrüstung öffnen die Einrichtung f�
 
 ## Eigene Dungeon-Profile
 
-In [config.js](config.js) stehen sieben Profile. Weitere Profile können unter `profiles` ergänzt werden. Jedes Profil erhält einen Namen, eine Beschreibung, Startwerte und ein Array von Etagen. `defaultProfile` wählt das Profil für den ersten Start.
+In [config.js](config.js) kannst du unter `profiles` weitere Profile ergänzen. Jedes Profil erhält einen Namen, eine Beschreibung, Startwerte und ein Array von Etagen. `defaultProfile` wählt das Profil für den ersten Start.
 
 | Einstellung | Bedeutung |
 | --- | --- |
@@ -175,7 +217,7 @@ In [config.js](config.js) stehen sieben Profile. Weitere Profile können unter `
 | `floors` | 1 bis 20 Etagen in ihrer Spielreihenfolge |
 | `width`, `height` | Kartenmaße von 11 bis 51 Feldern, gerade Werte werden auf die nächste ungerade Zahl gesetzt |
 | `hall` | Bei `true` beginnt eine Zufallskarte in einem Mittelschiff mit massiven Pfeilern, Querbögen und Seitengängen. |
-| `architecture` | Ab 15 × 17 Feldern legt `glass`, `forest`, `lake`, `prison`, `bones`, `flesh`, `library`, `abyss`, `flood` oder `city` das Bauwerk der Etage fest. |
+| `architecture` | Ab 15 × 17 Feldern legt `feast`, `ice`, `woods`, `library`, `abyss`, `bones`, `flesh`, `glass`, `forest`, `lake`, `prison` oder `city` das Bauwerk der Etage fest. `woods` erzeugt einen Wald aus Baumriesen und `forest` einen Pilzwald. |
 | `variety` | Standardmäßig wechseln die Räume ihren Stil. Mit `false` gelten `ceiling` und `growth` auf der ganzen Etage, sonst nur im Eingangsbereich. |
 | `ceiling` | Raumhöhe von 1 bis 5. Ohne Angabe sind Hallen und Eisenetagen 3 Einheiten hoch, Moosetagen 2 und übrige Etagen 1. |
 | `growth` | `fungi` für Leuchtpilze, `roots` für Baumstämme und Ranken, `wild` für beides, `none` für kahle Wände. Moosetagen verwenden standardmäßig `wild`. |

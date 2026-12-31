@@ -32,6 +32,7 @@
     key:"Eisenschlüssel", door:"Verschlossene Tür", gate:"Offene Tür", barricade:"Barrikade",
     oil:"Ölfass", gas:"Giftgas", water:"Wasser", rift:"Verborgene Treppe", secret:"Geheimwand",
     shift:"Wanderwand", rubble:"Brüchige Decke", fire:"Feuer",
+    forge:"Dämonische Schmiede",
   };
   const items = {
     eye:["Auge des Gehängten","Zeigt Feinde durch Stein. Kostet alle 8 Züge 1 LP.",20,"charm"],
@@ -67,7 +68,7 @@
   function newMeta(mode, clock, seed, map) {
     return { mode, clock, map, curses:[], kills:0, hands:0, theft:0, wave:1, rolls:0,
       seal:0, egg:0, bag:mode === "divine" ? Object.keys(items) : ["dice","finger","wood"],
-      gear:[], extra:[], lure:null, secret:false, id:Date.now().toString(36) + Math.random().toString(36).slice(2),
+      gear:[], forge:Forge.fresh(), extra:[], lure:null, secret:false, id:Date.now().toString(36) + Math.random().toString(36).slice(2),
       fate:Math.floor(randomFor(seed)()*2147483647) };
   }
   function roll(m, n) {
@@ -119,6 +120,7 @@
     if (!l.start || !l.exit) throw Error("Start und Abstieg fehlen oder sind unvollständig.");
     const reach=distances(l,l.start.x,l.start.y);
     if (![l.exit,...l.enemies.filter(e=>boss(e.kind))].every(t=>reach.has(key(t.x,t.y)))) throw Error("Abstieg und Bosse müssen über Boden erreichbar sein.");
+    Forge.place(l);
     return l;
   }
   function free(l,p,minimum=1) {
@@ -157,6 +159,9 @@
     for(const field of ["grid","start","exit","seen","props","traps","enemies","items","torches","marks"]){
       [l[field],l.other[field]]=[l.other[field],l[field]];
     }
+    [l.rain,l.other.rain]=[l.other.rain,l.rain];
+    if(!l.rain)delete l.rain;
+    if(!l.other.rain)delete l.other.rain;
     l.upper=!l.upper;
     s.meta.lure=null;
     for(const g of guards(s))Object.assign(g,{x:p.x,y:p.y});
@@ -177,6 +182,7 @@
       l.traps=[];
       for(let y=1;y<l.grid.length-1;y++) l.grid[y].fill(0,1,-1);
       add("trader",{x:l.start.x-1,y:l.start.y});
+      Forge.place(l);
       return l;
     }
     if(l.stairs){
@@ -199,14 +205,27 @@
     add("secret",hidden[Math.floor(rng()*hidden.length)]);
     if(legacy){
       l.props=l.props.filter(t=>!at(s.player,t.x,t.y)&&!guards(s).some(g=>at(g,t.x,t.y)));
+      Forge.place(l);
       return l;
     }
+    Forge.place(l);
     const species=["confessor","faceless","eater","thief","jaws","digger"];
+    let sleepers=0;
     for(let i=0;i<l.enemies.length;i++){
       const e=l.enemies[i];
       if(e.kind==="boss" && m.mode!=="normal") e.kind=rng()<.5?"god":"cathedral";
       else if(!boss(e.kind) && i%3===2 && !bestiary[e.kind].detail) e.kind=species[Math.floor(rng()*species.length)];
       e.hp=bestiary[e.kind].hp+(m.mode==="endless"?s.depth*2:0);
+      if(!boss(e.kind)&&(Dungeon.sections[l.sections?.[e.y][e.x]]?.architecture??l.architecture)==="ice"&&sleepers++%2===0){
+        e.iced=2+(e.x+e.y)%3;
+      }
+    }
+    // Keep an example in sight of the entrance without blocking the starting chest.
+    const display=l.architecture==="ice"?l.enemies.find(e=>e.iced):
+      l.architecture==="flesh"?l.props.find(t=>t.type==="door"):null;
+    if(display){
+      const spot=cells.find(t=>t.x===l.start.x&&t.y<=l.start.y-5&&t.y>=l.start.y-8);
+      if(spot)Object.assign(display,{x:spot.x,y:spot.y});
     }
     if(l.items.length>2) l.items[2+Math.floor(rng()*(l.items.length-2))].mimic=true;
     return l;
@@ -240,6 +259,7 @@
     if(Array.isArray(l.enemies))for(const e of l.enemies)if(e?.stolen==="salt")e.stolen="potion";
     const point=t=>t&&int(t.x,50)&&int(t.y,50)&&inside(l,t.x,t.y);
     const tile=t=>point(t)&&isFloor(l,t.x,t.y);
+    if(l.architecture==="flood")l.architecture="feast";
     check(l.architecture===undefined||Dungeon.sections.some(t=>t?.architecture===l.architecture));
     if(l.other!==undefined){
       check(!nested&&typeof l.upper==="boolean"&&l.other.theme===l.theme);
@@ -249,9 +269,14 @@
     }else check(!l.stairs&&!l.upper);
     if(l.marks!==undefined)check(list(l.marks,256,t=>t&&int(t.x,l.grid[0].length-1)&&int(t.y,l.grid.length-1)&&int(t.u,63)&&int(t.v,63)
       &&["blood","hole","scorch"].includes(t.type)&&int(t.side,3,-1)));
-    check(int(l.tide??0,60));
+    delete l.tide;
+    if(l.rain!==undefined)check(int(l.rain.turns,3,1)&&list(l.rain.cells,2601,id=>{
+      if(typeof id!=="string"||!/^\d{1,2},\d{1,2}$/.test(id))return false;
+      return inside(l,...id.split(",").map(Number));
+    }));
     check(tile(l.start)&&tile(l.exit)&&list(l.enemies,3000,e=>tile(e)&&known(bestiary,e.kind)&&int(e.hp,Number.MAX_SAFE_INTEGER,-100000)
-      &&int(e.frozen??0,5)&&int(e.growth??0,100000)&&int(e.stolenGold??0)&&(!e.stolen||known(items,e.stolen))
+      &&int(e.frozen??0,5)&&int(e.iced??0,4)&&int(e.growth??0,100000)&&int(e.stolenGold??0)&&(!e.stolen||known(items,e.stolen))
+      &&Object.values(Forge.ailments).every(a=>int(e[a.status]??0,a.turns))
       &&(e.headless===undefined||typeof e.headless==="boolean"))
       &&list(l.items,300,c=>tile(c)&&int(c.gold)&&typeof c.open==="boolean"&&(!c.weapon||known(Dungeon.weapons,c.weapon)))
       &&list(l.traps,300,t=>tile(t)&&int(t.damage,999)&&typeof t.active==="boolean")
@@ -297,6 +322,12 @@
       m.home={x:m.home.x,y:m.home.y,dir:m.home.dir};
     }
     validLevel(l);
+    if(m.forge===undefined){
+      m.forge=Forge.fresh();
+      Forge.place(l);
+      if(m.secret)Forge.place(m.returnLevel);
+    }
+    check(Forge.valid(m.forge,hero.owned));
     check(l.theme===floorFor(profile,data).theme&&int(p.x,50)&&int(p.y,50)&&isFloor(l,p.x,p.y));
     for(const k of ["bombs","hearts","potions","gold"])check(int(p[k]));
     const homeTheme=m.secret?m.returnLevel.theme:l.theme;

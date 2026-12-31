@@ -331,15 +331,22 @@
     advanceTurn();
   }
 
-  function strike(enemy, amount, weapon="impact", time=performance.now(), critical=false) {
+  function strike(enemy, amount, weapon="impact", time, critical=false) {
     if(enemy.hp<=0)return;
+    // Turn-end damage can be lethal while the triggering swing is still winding up.
+    time??=Math.max(performance.now(),attackEffect?.hitTime??0);
     const { gold } = bestiary[enemy.kind];
     const name = enemyName(enemy);
     enemy.hp -= amount;
+    if(enemy.iced){
+      Visions.effect(enemy,"thaw",time);
+      delete enemy.iced;
+    }
     if(weapon!=="bomb"||boss(enemy.kind))Impacts.hit(state,enemy,weapon,time,critical);
     if (enemy.hp <= 0) {
       state.player.gold += gold;
-      log(`${name} besiegt. +${gold} Gold.`);
+      const part=Forge.collect(state,enemy);
+      log(`${name} besiegt. +${gold} Gold · ${part}`);
       gainXP(boss(enemy.kind) ? 30 : gold + 3);
       adventure.death(enemy);
     } else {
@@ -375,10 +382,9 @@
     if(w==="hand"&&++state.meta.hands%5===0){
       adventure.spawn("god");log("Deine Gebete haben den Falschen Gott geweckt.");
     }
-    attackEffect = { ...effect, start, slow, impact };
+    attackEffect = { ...effect, start, slow, impact, hitTime:time };
     sound.play(effect.kind);
     if (effect.targets.length) {
-      const impact = effect.kind === "hand" ? .51 : .42;
       sound.play("hit", impact * weapons[effect.kind].duration / 1000);
     }
     const turns = weapons[effect.kind].turns ?? 1;
@@ -400,6 +406,7 @@
     // Keep the generated slot for save validation, without awarding a kill.
     target.hp = 0;
     delete target.frozen;
+    delete target.iced;
     player.hearts--;
     adventure.companion({ x, y, kind, hp: bestiary[kind].hp });
     guardEffect = { start: performance.now() };
@@ -510,7 +517,7 @@
     const target = nearbyObject();
     const m=state.meta;
     if(!target){
-      for(const type of ["trader","key","door","barricade","secret","rift","bones","corpse","altar","gate"]){
+      for(const type of ["forge","trader","key","door","barricade","secret","rift","bones","corpse","altar","gate"]){
         if(!adventure.nearby(type))continue;
         if(type==="altar"||type==="gate")book.open("field");
         else adventure.useSite(type);
@@ -635,7 +642,8 @@
   }
 
   function damageText(kind, bonus) {
-    return `${kind === "wheel" ? "2 × " : ""}${weapons[kind].damage + bonus} Schaden`;
+    const hits=kind==="wheel"?(Forge.active(state,kind)?"3 × ":"2 × "):"";
+    return `${hits}${weapons[kind].damage + bonus} Schaden`;
   }
 
   function onStairs(){
@@ -692,7 +700,8 @@
     $("health-bar").value = player.health;
     $("gold").textContent = player.gold;
     $("bombs").textContent = player.bombs;
-    for (const id of ["pack","crew","field","chronicle"]) $(id).disabled = Boolean(thrown);
+    for (const id of ["pack","crew","field","chronicle","smith"]) $(id).disabled = Boolean(thrown);
+    $("smith").classList.toggle("at-forge",Forge.available(state));
     $("bomb-action").textContent = thrown ? "Wurf …" : aim ? "Werfen" : "Bomben";
     $("bomb").setAttribute("aria-pressed", String(Boolean(aim)));
     $("bomb").disabled = status !== "playing" || !player.bombs || Boolean(thrown);
@@ -730,6 +739,11 @@
     }
     for (const [kind, { button, description }] of weaponButtons) {
       const owned = player.owned.includes(kind);
+      const forged=Forge.active(state,kind);
+      button.classList.toggle("forged",forged);
+      const mod=Forge.recipes[kind];
+      button.style.setProperty("--rune",mod.color);
+      button.title=button.dataset.baseTitle+(forged?" · "+mod.name+" · "+mod.detail:"");
       button.disabled = !owned || status !== "playing";
       button.setAttribute("aria-pressed", String(player.weapon === kind));
       if (!owned) description.textContent = "Noch verborgen";
@@ -739,7 +753,8 @@
     const weapon = weapons[player.weapon];
     const damageLabel = weapon.damage ? damageText(player.weapon, power(player.weapon)) : "Ganzer Raum";
     $("weapon-info").textContent = `${weapon.name} · ${damageLabel}`;
-    $("weapon-detail").textContent = weapon.detail;
+    const mod=Forge.active(state,player.weapon)&&Forge.recipes[player.weapon];
+    $("weapon-effect").textContent = mod?mod.name+" · "+mod.detail:weapon.detail;
     const target = nearbyObject();
     const exitPrompt = m.mode==="arena"?"Arena · Kein Ausgang":m.secret?"E · Zurück":finalFloor() ? `E · ${world().relic} bergen` : "E · Zur nächsten Ebene";
     const targetPrompt = { chest: `E · ${lootName()} plündern`, trap: "E · Falle entschärfen", exit: bossAlive() ? "Durchgang versiegelt" : exitPrompt };
@@ -757,6 +772,7 @@
     const inSight=state.level.enemies.find(e=>e.hp>0&&Expedition.facing(state.level,player,e)
       && Math.hypot(player.x-e.x,player.y-e.y)<5&&(theme!=="ink"||player.light||Math.hypot(player.x-e.x,player.y-e.y)<1.7));
     if(inSight&&!enemy&&!target&&!aim)$("prompt").textContent=enemyName(inSight)+" · "+inSight.hp+" LP";
+    if(inSight?.iced&&!aim&&!target&&player.weapon!=="hand")$("prompt").textContent=enemyName(inSight)+" · Erwacht in "+(inSight.iced===1?"1 Zug":inSight.iced+" Zügen");
     if(!target&&!enemy&&site&&!aim)$("prompt").textContent=Chronicle.features[site]+" · U Umgebung";
     if(!target&&site==="door"&&!aim)$("prompt").textContent="E · Aufschließen oder mit Angriff aufbrechen";
     if (canBind && !aim && status === "playing") {
@@ -766,11 +782,11 @@
       prompt.textContent += (prompt.textContent ? " · " : "") + label;
     }
     if(state.level.upper)$("objective").textContent="Galerie · Goldene Treppe betreten und E drücken.";
-    if(section.architecture==="flood")$("objective").textContent="Wasserstand "+(5+Math.floor((state.level.tide??0)/2))+" cm · Finde den Abstieg.";
     const next=Expedition.front(player);
     if(Dungeon.blade(state.level,next.x,next.y)&&!aim&&!enemy&&!target)
       $("prompt").textContent=state.turns%2?"Pendelklinge · Nächster Zug gefährlich":"Pendelklinge · Nächster Zug frei";
     if(onStairs())$("prompt").textContent=state.level.upper?"E · Treppe hinunter":"E · Zur Galerie hinauf";
+    if(!enemy&&!target&&!onStairs()&&Forge.nearby(state))$("prompt").textContent="E · Dämonische Schmiede";
     if (aim) {
       const risk = aim.range <= 2 ? ` · Gefahr −${aim.range === 1 ? 12 : 6} LP` : "";
       $("prompt").textContent = aim.range
@@ -841,7 +857,7 @@
     button.dataset.action = kind;
     const hotkey = "1234567890qr"[index];
     keypad.set(hotkey, kind);
-    button.title = `${weapon.name} (${hotkey.toUpperCase()}) · ${weapon.detail}`;
+    button.dataset.baseTitle = `${weapon.name} (${hotkey.toUpperCase()}) · ${weapon.detail}`;
     const icon = iconArt[kind];
     icon.setAttribute("aria-hidden", "true");
     const label = document.createElement("span");
@@ -910,7 +926,7 @@
     if (state.status === "playing") $("view").focus({ preventScroll: true });
   }
   const savedHeroes = archive({ key: saveKey, profiles, current: () => state, resume, setup: openSettings, update });
-  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"], ["wurzeldom",null],["nachtlande",null]]) {
+  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"], ["wurzeldom",null],["nachtlande",null],["tiefen",null]]) {
     const profile = profiles[id];
     if (!profile) continue;
     const button = document.createElement("button");
@@ -923,7 +939,7 @@
     const label = document.createElement("span");
     label.textContent = profile.name;
     const caption = document.createElement("small");
-    caption.textContent = inspiration ? "Inspiriert von " + inspiration : id==="nachtlande"?"Zehn Bauwerke und Galerien":"Pilze, Wurzeln und hohe Hallen";
+    caption.textContent = inspiration ? "Inspiriert von " + inspiration : id==="tiefen"?"Sieben lebendige Gewölbe":id==="nachtlande"?"Zehn Bauwerke und Galerien":"Pilze, Wurzeln und hohe Hallen";
     label.append(caption);
     button.append(icon, label);
     button.addEventListener("click", () => {
@@ -963,7 +979,7 @@
   document.addEventListener("keydown", event => {
     if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target === $("volume") && event.key.startsWith("Arrow")) return;
-    const tab={i:"pack",g:"crew",u:"field"}[event.key.toLowerCase()];
+    const tab={i:"pack",g:"crew",u:"field",s:"forge"}[event.key.toLowerCase()];
     if(tab){event.preventDefault();if(!thrown)book.open(tab);return;}
     if(event.key.toLowerCase()==="l"&&state.status==="playing"&&!event.repeat&&!thrown){
       event.preventDefault();sound.start();adventure.noise();update();return;

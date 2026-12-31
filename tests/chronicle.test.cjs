@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 global.window = global;
-for (const name of ["config", "dungeon", "chronicle", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
+for (const name of ["config", "dungeon", "forge", "chronicle", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
 const profiles = Dungeon.normalizeProfiles(DUNGEON_CONFIG);
 test("Wurzeldom has connected aisles and a clear central nave at all heights",()=>{
   const floors=profiles.wurzeldom.floors;
@@ -123,6 +123,102 @@ test("Knockback stops at traps, walls, companions and doors",()=>{
   l.grid[e.y-1][e.x]=0;
   push();assert.equal(e.y,p.y-4);
 });
+test("Forge placement, migration and save validation work on both storeys",()=>{
+  const s=stateFor("nachtlande");
+  assert(s.level.props.some(t=>t.type==="forge"));
+  Object.assign(s.player,s.level.stairs[0]);
+  Chronicle.changeStorey(s);
+  delete s.meta.forge;
+  s.level.other.props=s.level.other.props.filter(t=>t.type!=="forge");
+  const restored=Characters.validateRun(s,profiles);
+  assert.deepEqual(restored.meta.forge,Forge.fresh());
+  assert(restored.level.other.props.some(t=>t.type==="forge"));
+  assert(!restored.level.props.some(t=>t.type==="forge"));
+  for(const change of [
+    v=>v.meta.forge.parts.bone=-1,v=>v.meta.forge.parts.ember=1.5,
+    v=>v.meta.forge.made.push("axe"),v=>v.meta.forge.made.push("sword","sword"),
+    v=>v.meta.forge.off.push("sword"),v=>v.level.rain={turns:4,cells:[]},
+    v=>v.level.enemies[0].poisoned=5
+  ]){
+    const copy=structuredClone(restored);change(copy);
+    assert.throws(()=>Characters.validateRun(copy,profiles));
+  }
+});
+test("Crafting consumes only the required materials, purchases and toggles are explicit",()=>{
+  const s=stateFor(),f=s.meta.forge;
+  Forge.collect(s,{kind:"skeleton"});Forge.collect(s,{kind:"rat"});Forge.collect(s,{kind:"sentinel"});
+  assert.deepEqual(f.parts,{bone:1,venom:1,ember:1});
+  s.player.gold=7;
+  assert(!Forge.nearby(s));
+  s.player.dir=1;
+  assert(Forge.nearby(s));
+  assert(!Forge.supply(s,"sword"));assert(!Forge.craft(s,"sword"));
+  s.player.gold=8;s.player.dir=0;
+  assert(!Forge.supply(s,"sword"));
+  s.player.dir=1;
+  assert(Forge.supply(s,"sword"));assert.equal(s.player.gold,0);
+  assert(Forge.craft(s,"sword"));assert(Forge.active(s,"sword"));
+  assert.deepEqual(f.parts,{bone:0,venom:1,ember:1});
+  assert(!Forge.craft(s,"sword"));assert(!Forge.craft(s,"axe"));
+  s.player.dir=0;
+  Forge.toggle(s,"sword");assert(!Forge.active(s,"sword"));
+  Forge.collect(s,{kind:"boss"});assert.deepEqual(f.parts,{bone:1,venom:2,ember:2});
+  assert.deepEqual(Characters.validateRun(structuredClone(s),profiles),s);
+  Forge.toggle(s,"sword");assert(Forge.active(s,"sword"));
+  assert.equal(s.turns,0);
+});
+function forgedAttack(kind,positions,prepare=()=>{}){
+  const s=stateFor("wurzeldom","Schmiede","divine");
+  const {level:l,player:p}=s;
+  p.owned=Object.keys(Dungeon.weapons);p.weapon=kind;
+  l.props=[];l.traps=[];
+  l.enemies=positions.map(([dx,d])=>({x:p.x+dx,y:p.y-d,kind:"sentinel",hp:100}));
+  prepare(s);
+  assert(Forge.craft(s,kind));
+  const effect=Combat.attack(s,0,(e,n)=>e.hp-=n,()=>{},()=>30);
+  assert(effect.forged);
+  return s;
+}
+test("Forged blades, venom and black fire deal their full damage once over time",()=>{
+  for(const [kind,status,ticks,damage] of [["sword","bleeding",3,3],["organ","poisoned",4,2],["maw","burning",2,4]]){
+    const s=forgedAttack(kind,[[0,1]]);
+    const e=s.level.enemies[0];
+    assert.equal(e[status],ticks);
+    const runtimeFor=runtime(s);
+    for(let i=0;i<ticks+1;i++)runtimeFor.finishTurn();
+    assert.equal(e.hp,100-Dungeon.weapons[kind].damage-ticks*damage);
+    assert(!(status in e));
+  }
+});
+test("Thrown axe, spear, hook and wheel hit the intended positions",()=>{
+  const hp=s=>s.level.enemies.map(e=>e.hp);
+  assert.deepEqual(hp(forgedAttack("axe",[[0,1],[0,4],[0,5],[1,0]])),[83,83,100,89]);
+  assert.deepEqual(hp(forgedAttack("spear",[[0,1],[0,2],[1,1],[1,2]])),[85,85,92,100]);
+  const s=forgedAttack("hook",[[0,4],[1,4],[0,2]]);
+  assert.deepEqual(hp(s),[100,100,86]);assert.equal(s.level.enemies[2].y,s.player.y-1);
+  assert.deepEqual(hp(forgedAttack("hook",[[0,3],[1,3],[0,4]])),[86,94,94]);
+  assert.deepEqual(hp(forgedAttack("wheel",[[0,1],[0,4]])),[82,82]);
+});
+test("Forged lightning and frost, blood healing, wall impacts and fire rain",()=>{
+  const storm=forgedAttack("storm",[[0,1],[0,4],[0,5],[0,6],[0,7],[0,8],[0,9]]);
+  assert.equal(storm.level.enemies.filter(e=>e.hp<100).length,6);
+  const eye=forgedAttack("eye",[[0,1],[0,4],[1,1]]);
+  assert.deepEqual(eye.level.enemies.map(e=>e.frozen),[3,3,undefined]);
+  const blood=forgedAttack("chalice",[[0,1]],s=>{
+    s.player.health=10;
+    s.player.guard={...s.level.start,kind:"skeleton",hp:3};
+  });
+  assert.equal(blood.player.health,18);assert.equal(blood.player.guard.hp,8);
+  const bell=forgedAttack("bell",[[0,3]],s=>s.level.grid[s.player.y-4][s.player.x]=1);
+  assert.equal(bell.level.enemies[0].hp,80);
+  const hand=forgedAttack("hand",[[0,2]]);
+  assert.equal(hand.level.enemies[0].hp,0);
+  const newcomer={...hand.level.enemies[0],hp:100};
+  hand.level.enemies.push(newcomer);
+  const game=runtime(hand);
+  for(let i=0;i<4;i++)game.finishTurn();
+  assert.equal(newcomer.hp,76);assert(!hand.level.rain);
+});
 test("Bomb debris includes oil kills and shattered wood, but no survivors or old corpses",()=>{
   const s=stateFor("wurzeldom");
   const {level:l}=s;
@@ -200,6 +296,64 @@ test("Room and corridor changes are repeatable and independent of gameplay place
       assert.deepEqual(sections,Dungeon.generate(floor,String(i),0).sections);
     }
   }
+});
+test("All seven living chambers occur on mixed maps and have playable landmark floors",()=>{
+  const kinds=["feast","ice","woods","library","abyss","bones","flesh"];
+  const mixed=new Set();
+  for(let i=0;i<60;i++){
+    const l=Dungeon.generate(profiles.gruft.floors[1],String(i),1);
+    for(const id of l.sections.flat())mixed.add(Dungeon.sections[id]?.architecture);
+  }
+  assert(!mixed.has("lake")&&!mixed.has("flood"));
+  assert.deepEqual(profiles.tiefen.floors.map(f=>f.architecture),kinds);
+  for(const [depth,floor] of profiles.tiefen.floors.entries()){
+    assert(mixed.has(floor.architecture));
+    for(let i=0;i<10;i++){
+      const s=stateFor("tiefen",String(i));
+      s.depth=depth;
+      const l=s.level=Chronicle.decorate(s,Dungeon.generate(floor,s.seed,depth));
+      const reach=Dungeon.distances(l,l.start.x,l.start.y);
+      for(const t of [l.exit,...l.enemies,...l.items,...l.stairs??[]])assert(reach.has(Dungeon.key(t.x,t.y)));
+      assert.deepEqual(Characters.validateRun(structuredClone(s),profiles),s);
+      if(floor.architecture==="ice")assert(l.enemies.some(e=>e.iced));
+      if(floor.architecture==="flesh")assert(l.props.some(t=>t.type==="door"));
+    }
+  }
+});
+test("Ice seals only thaw at close range and survive a save mid-thaw",()=>{
+  const s=stateFor("tiefen");
+  s.depth=1;
+  s.level=Chronicle.decorate(s,Dungeon.generate(profiles.tiefen.floors[1],s.seed,1));
+  const index=s.level.enemies.findIndex(e=>e.iced);
+  const e=s.level.enemies[index],game=runtime(s),turns=e.iced;
+  const id=Dungeon.key(e.x,e.y);
+  assert(game.special(e,new Map([[id,5]])));assert.equal(e.iced,turns);
+  assert(game.special(e,new Map([[id,4]])));
+  const loaded=Characters.validateRun(structuredClone(s),profiles);
+  const enemy=loaded.level.enemies[index],after=runtime(loaded);
+  assert.equal(enemy.iced,turns-1);
+  for(let j=1;j<turns;j++)assert(after.special(enemy,new Map([[id,2]])));
+  assert(!("iced" in enemy));
+  enemy.iced=5;
+  assert.throws(()=>Characters.validateRun(loaded,profiles));
+});
+test("Old flood saves retain progress on dry ground, unrelated config changes still fail",()=>{
+  const s=stateFor("nachtlande");
+  s.depth=8;
+  const old=JSON.parse(s.config);
+  Object.assign(old.floors[8],{name:"Flut der Namenlosen",architecture:"flood"});
+  s.config=JSON.stringify(old);
+  s.level=Chronicle.decorate(s,Dungeon.generate(profiles.nachtlande.floors[8],s.seed,8));
+  s.level.architecture="flood";
+  s.level.tide=18;
+  const loaded=Characters.validateRun(structuredClone(s),profiles);
+  assert.equal(loaded.level.architecture,"feast");
+  assert(!("tide" in loaded.level));
+  assert.deepEqual(loaded.level.grid,s.level.grid);
+  assert.equal(loaded.config,JSON.stringify(profiles.nachtlande));
+  old.health++;
+  s.config=JSON.stringify(old);
+  assert.throws(()=>Characters.validateRun(s,profiles));
 });
 test("Save validation preserves section IDs after a wall changes and rejects unknown types",()=>{
   const s=stateFor();

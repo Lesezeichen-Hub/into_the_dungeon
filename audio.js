@@ -177,6 +177,13 @@ window.createGameAudio = function createGameAudio(storageKey) {
       voice(type, hz, end, length, level, delay + offset);
     const notes = (pitches, spacing) => pitches.forEach((hz, i) => chime(hz, .105, .68, delay + i * spacing));
     switch (event) {
+      case "forge":
+        for(const offset of [0,.17,.41]){
+          burst(4100,440,.11,.21,offset);
+          tone(217,85,.18,.19,offset,"triangle");
+          chime(957,.074,.34,delay+offset);
+        }
+        break;
       case "bind":
         burst(160, 2400, .66, .32, 0, .12);
         tone(74, 296, .54, .16, 0, "triangle");

@@ -66,6 +66,24 @@
       if(id==="jaws"){eye(6,15);eye(25,14);}
     });
   }
+  register("forge",.98,.98,(r,d,skull)=>{
+    // Horns, coal bed, molten metal and the iron horn of the anvil.
+    d(0,16,29,15,3);r(0,5,21,22,9);r(1,6,21,20,7);
+    for(let i=0;i<6;i++)r(i%2?2:9,7+i*3,25,2,4);
+    for(const sign of [-1,1])for(let i=0;i<9;i++){
+      const x=16+sign*(12-Math.floor(i*i/11));
+      r(0,x-2,3+i,5,4);r(i<3?5:3,x-1,4+i,3,2);
+    }
+    for(let i=0;i<11;i++){
+      const h=4+(i*7%11);
+      r(8,6+i*2,16-h,2,h);r("#ff712e",6+i*2,18-h,2,h);
+      r(4,6+i*2,17-Math.floor(h*.55),2,h*.6);
+    }
+    r(0,1,13,30,4);r(9,2,13,28,2);r(5,3,13,23);
+    for(let i=0;i<6;i++)r(i%2?1:0,3+i*2,15+i,26-i*4,2);
+    r(0,10,19,12,4);r(9,6,23,20,2);
+    r(0,8,21,16,8);skull(16,23);r("#fe4d24",13,23,2,1);r("#fe4d24",18,23,2,1);
+  });
   for(const id of Object.keys(Chronicle.features)){
     if(sprites[id])continue;
     const flat=["water","blood","bones","corpse","rift"].includes(id);
@@ -113,7 +131,7 @@
       else {d(tint,16,19,8);r(5,13,5,6,9);r(9,12,5,8,3);r(5,11,16,2,5);}
     });
   }
-  function effect(t,type){events.push({x:t.x,y:t.y,type,time:performance.now()});if(events.length>40)events.shift();}
+  function effect(t,type,time=performance.now()){events.push({x:t.x,y:t.y,type,time});if(events.length>40)events.shift();}
   function intro(name){title={name,time:performance.now()};}
   function clear(){events.length=0;title=null;}
   function lunge(t,now){
@@ -134,6 +152,7 @@
     const dx=Math.sin(camera.angle),dy=-Math.cos(camera.angle);
     for(let i=events.length-1;i>=0;i--){
       const e=events[i],t=Math.max(0,(now-e.time)/670);
+      if(now<e.time)continue;
       if(t>=1){events.splice(i,1);continue;}
       const rx=e.x+.5-camera.x,ry=e.y+.5-camera.y,d=rx*dx+ry*dy;
       const x=Math.round(center+(ry*dx-rx*dy)*center/(fov*d));
@@ -142,6 +161,13 @@
       if(e.type==="attack"){
         ctx.fillStyle="#ffccb4";
         for(let j=0;j<3;j++)for(let k=0;k<30;k++)ctx.fillRect(x+j*12-k,90+80*t+k*2,3,3);
+      }else if(e.type==="thaw"){
+        for(let j=0;j<28;j++){
+          const dx=Math.cos(j*2.39),dy=Math.sin(j*2.39);
+          const a=Math.max(1,Math.floor((5+j%6)/d));
+          ctx.fillStyle=j%2?"#95ebff":"#e4fffe";
+          ctx.fillRect(x+dx*(25+110*t)/d,145+(dy*(44+100*t)+174*t*t)/d,a,a*2);
+        }
       }else{
         const soul=e.type==="soul";
         ctx.fillStyle=({soul:"#f7e394",slime:"#8dff67",burst:"#ff913f"})[e.type]??"#cb1640";

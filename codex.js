@@ -154,7 +154,8 @@
       }
     }
     $("mode").onchange=modeChanged;
-    const tabs={pack:"Inventar",skills:"Talente",crew:"Gefolge",field:"Umgebung",trade:"Handel",chronicle:"Chronik",graves:"Friedhof"};
+    const tabs={pack:"Inventar",forge:"Schmiede",skills:"Talente",crew:"Gefolge",field:"Umgebung",trade:"Handel",chronicle:"Chronik",graves:"Friedhof"};
+    let selected;
     const header=text=>node(pages,"h3",text);
     const para=text=>node(pages,"p",text);
     function bury(){
@@ -167,6 +168,7 @@
     }
     function open(tab){
       const s=current(),{player:p,meta:m}=s;
+      if(!book.open||tab!=="forge")selected=p.weapon;
       if(!book.open){book.showModal();$("notice").textContent="";}
       $("book-title").textContent=p.name+" · "+p.gold+" Gold";
       $("chapters").replaceChildren();pages.replaceChildren();
@@ -179,6 +181,7 @@
           fn();update();
           if(s.status!=="playing"||level!==s.level||turn!==s.turns){book.close();return;}
           open(tab);$("notice").textContent=s.log.at(-1)!==previous?s.log.at(-1):"";
+          if(tab==="forge")$("notice").scrollIntoView({block:"nearest"});
         },disabled||s.status!=="playing");
       }
       function itemRow(parent,id){
@@ -205,6 +208,78 @@
           else action(row,text+(count>1?" ×"+count:""),()=>a.use(id));
         }
         if(!m.bag.length)para("Leer. Suche Truhen oder einen Händler.");
+      }
+      if(tab==="forge"){
+        const f=m.forge, divine=m.mode==="divine", near=Forge.available(s);
+        const shop=node(pages,"section",undefined,"forge-shop");
+        const top=node(shop,"div",undefined,"forge-banner");
+        top.append(Visions.sprites.forge.cloneNode());
+        top.firstChild.getContext("2d").drawImage(Visions.sprites.forge,0,0);
+        const heading=node(top,"div");
+        node(heading,"h3","Dämonische Schmiede");
+        node(heading,"p",divine?"Gottmodus · Alle Umbauten sind kostenlos.":near?
+          "Am Amboss · Schmieden kostet keinen Zug. Fehlende Teile kosten je "+Forge.partPrice+" Gold.":
+          "Der Amboss ist auf der Karte orange markiert, meist rechts vom Start. Stell dich auf sein Feld oder direkt davor mit Blick auf ihn.");
+        const stock=node(shop,"div",undefined,"forge-stock");
+        for(const [id,label] of Object.entries(Forge.materials)){
+          const part=node(stock,"span");
+          node(part,"b",divine?"∞":f.parts[id]);
+          node(part,"span",label);
+        }
+        const kinds=node(shop,"div",undefined,"forge-weapons");
+        for(const [kind,weapon] of Object.entries(Dungeon.weapons)){
+          const recipe=Forge.recipes[kind];
+          const btn=button(kinds,"",()=>{
+            selected=kind;open("forge");$("notice").textContent="";
+            pages.querySelector(".forge-weapons [aria-pressed=true]").focus({preventScroll:true});
+            pages.querySelector(".forge-recipe").scrollIntoView({block:"nearest"});
+          });
+          btn.setAttribute("aria-pressed",kind===selected);
+          btn.title=recipe.name+" · "+recipe.detail;
+          const img=node(btn,"canvas");img.width=img.height=40;
+          img.getContext("2d").drawImage(DungeonRenderer.iconArt[kind],0,0,40,40);
+          const label=node(btn,"span");
+          node(label,"b",weapon.name);
+          const count=Forge.missing(s,kind);
+          const info=Forge.active(s,kind)?"Aktiv":f.made.includes(kind)?"Inaktiv":!p.owned.includes(kind)?"Nicht gefunden":
+            divine||!count?"Bereit":count===1?"1 fehlt":count+" fehlen";
+          node(label,"small",info);
+          if(f.made.includes(kind))btn.classList.add("crafted");
+        }
+        const recipe=Forge.recipes[selected],made=f.made.includes(selected);
+        const detail=node(shop,"section",undefined,"forge-recipe");
+        detail.style.setProperty("--rune",recipe.color);
+        node(detail,"h3",Dungeon.weapons[selected].name+" · "+recipe.name);
+        node(detail,"p",recipe.detail);
+        if(!made){
+          const costs=node(detail,"div",undefined,"forge-cost");
+          for(const [id,qty] of Object.entries(recipe.cost)){
+            node(costs,"span",qty+" × "+Forge.materials[id],divine||f.parts[id]>=qty?"enough":"missing");
+          }
+        }
+        const row=node(detail,"div",undefined,"actions");
+        const price=Forge.missing(s,selected)*Forge.partPrice;
+        if(!p.owned.includes(selected))node(row,"p","Du musst diese Waffe zuerst finden.");
+        else if(made){
+          action(row,Forge.active(s,selected)?"Deaktivieren":"Aktivieren",()=>{
+            Forge.toggle(s,selected);
+            log(recipe.name+(Forge.active(s,selected)?" aktiviert.":" deaktiviert."));
+            sound.play("equip");
+          });
+          node(row,"small","Geschmiedet · Kostenlos umschaltbar");
+        }else{
+          action(row,"Schmieden",()=>{
+            if(!Forge.craft(s,selected))return;
+            log(recipe.name+" geschmiedet und aktiviert.");
+            sound.play("forge");
+          },!near||!divine&&price>0).classList.add("smith-action");
+          if(price&&!divine)action(row,"Fehlende Teile kaufen · "+price+" Gold",()=>{
+            if(!Forge.supply(s,selected))return;
+            log("Schmiedeteile gekauft. −"+price+" Gold.");
+            sound.play("loot");
+          },!near||price>p.gold);
+        }
+        para("Besiegte Gegner liefern automatisch Teile. Bosse geben von jeder Sorte eins. Die Umbauten gelten für diese Expedition.");
       }
       if(tab==="skills"){
         const {skills}=p.build;
@@ -258,6 +333,7 @@
           const row=node(pages,"article",undefined,"entry");
           node(row,"b",title);
           if(type==="trader")button(row,"Handeln",()=>open("trade"));
+          if(type==="forge")button(row,"Schmieden",()=>open("forge"));
           if(actions[type])action(row,actions[type],()=>a.useSite(type));
           if(type==="corpse"&&a.has("tooth"))action(row,"Verschlingen",()=>a.feed());
         }
@@ -287,6 +363,7 @@
       }
     }
     $("close-book").onclick=()=>book.close();
+    $("smith").onclick=()=>open("forge");
     for(const id of ["pack","crew","field","chronicle"])$(id).onclick=()=>open(id);
     return {open,map,modeChanged,bury};
   }

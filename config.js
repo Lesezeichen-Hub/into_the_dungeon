@@ -2,6 +2,20 @@
 window.DUNGEON_CONFIG = {
   defaultProfile: "aschengrund",
   profiles: {
+    tiefen: {
+      name: "Lebende Tiefen",
+      description: "Sieben Etagen vom verlassenen Festsaal bis in den Bauch der Bestie. Im Eis schlafen Wachen, zwischen Baumriesen tanzen Glühwürmchen.",
+      health: 38, potions: 4, heal: 15, rest: 10,
+      floors: [
+        ["Das letzte Gastmahl","feast"], ["Der Reifbruch","ice"], ["Der tote Hain","woods"],
+        ["Die verbotenen Schriften","library"], ["Der endlose Sturz","abyss"],
+        ["Das Schiff der Gebeine","bones"], ["Die hungernden Pforten","flesh"]
+      ].map(([name,architecture],i)=>({
+        name, architecture, width:17, height:19, theme:"iron", monsters:7+i, treasures:5,
+        traps:3, torches:[8,4,3,7,5,8,5][i], enemies:["rat","slime","skeleton","sentinel"],
+        weapon:["axe","spear"][i], boss:i===3||i===6
+      }))
+    },
     nachtlande: {
       name: "Die Nachtlande",
       description: "Zehn Bauwerke, von der gläsernen Kathedrale bis zur verlassenen Stadt. Goldene Treppen führen mit E auf die Galerien.",
@@ -10,7 +24,7 @@ window.DUNGEON_CONFIG = {
         ["Dom der neun Sonnen","glass"], ["Der Myzelhain","forest"], ["Der schwarze Spiegel","lake"],
         ["Das Pendel","prison"], ["Ossuarium","bones"], ["Die schlafende Bestie","flesh"],
         ["Archiv der Ketzer","library"], ["Brücke der Verdammten","abyss"],
-        ["Flut der Namenlosen","flood"], ["Die leere Stadt","city"]
+        ["Das Mahl der Namenlosen","feast"], ["Die leere Stadt","city"]
       ].map(([name,architecture],i)=>({
         name, architecture, width:15, height:17, theme:"iron", ceiling:4,
         monsters:6+i, treasures:5, traps:3, torches:8, enemies:["rat","slime","skeleton","sentinel"],
