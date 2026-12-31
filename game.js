@@ -18,6 +18,8 @@
   const sound = window.createGameAudio(saveKey + ":audio");
   const { guards, capacity, guardMax, values, boss, modes } = Chronicle;
   const renderer = new Renderer($("view"), $("map"));
+  const collection=window.createCollectionView(saveKey+":collection",()=>state,sound);
+  renderer.onSpot=collection.discover;
   $("bomb-icon").getContext("2d").drawImage(window.DungeonRenderer.bombIcon, 0, 0);
   $("heart-icon").getContext("2d").drawImage(window.DungeonRenderer.heartIcon, 0, 0);
   const settings = $("settings");
@@ -56,18 +58,13 @@
     advanceTurn,startFloor,snapCamera,door:Impacts.queue,show:tab=>book.open(tab)});
   const book=Codex.create({current:()=>state,adventure,update,log,sound,saveKey,advanceTurn,enemyName:enemy=>enemyName(enemy)});
   const worlds = {
-    gallows: { boss: "Glockenwurm", relic: "Siegel", intro: "Messingstaub fällt wie Schnee. Noch schweigt die Glocke." },
-    ink: { boss: "Tiefenmaul", relic: "Grubenlicht", intro: "Etwas atmet im Schacht. Deine Fackel brennt für 30 Züge." },
+    gallows: { relic: "Siegel", intro: "Messingstaub fällt wie Schnee. Noch schweigt die Glocke." },
+    ink: { relic: "Grubenlicht", intro: "Etwas atmet im Schacht. Deine Fackel brennt für 30 Züge." },
   };
   const world = () => state.profile==="wurzeldom"&&!state.meta.secret
-    ? { boss:"Borkenkönig",relic:"Herzsamen",intro:"Sporen schweben zwischen den Pfeilern. Hoch über dir knarrt das Wurzelwerk." }
-    : worlds[floor().theme] ?? { boss: "Aschenkönig", relic: "Krone", intro: "Dein Abstieg beginnt. Du hörst Holz knistern." };
-  const enemyName = enemy => {
-    if (enemy.kind === "boss") return world().boss;
-    if (floor().theme === "gallows" && enemy.kind === "skeleton") return "Glockenbüßer";
-    if (floor().theme === "ink" && enemy.kind === "slime") return "Nachtzehrer";
-    return bestiary[enemy.kind].name;
-  };
+    ? { relic:"Herzsamen",intro:"Sporen schweben zwischen den Pfeilern. Hoch über dir knarrt das Wurzelwerk." }
+    : worlds[floor().theme] ?? { relic: "Krone", intro: "Dein Abstieg beginnt. Du hörst Holz knistern." };
+  const enemyName = enemy => DungeonCollection.entries[DungeonCollection.identify(state,enemy)].name;
   const lootName = () => ({ gallows: "Opferaltar", ink: "Knochenhort" })[floor().theme] ?? "Truhe";
   const bossAlive = () => state.level.enemies.some(enemy => boss(enemy.kind) && enemy.hp > 0);
   const enemyAt = (x, y) => state.level.enemies.find(enemy => enemy.hp > 0 && at(enemy, x, y));
@@ -359,6 +356,7 @@
     }
     if(weapon!=="bomb"||boss(enemy.kind))Impacts.hit(state,enemy,weapon,time,critical);
     if (enemy.hp <= 0) {
+      collection.slay(state,enemy);
       state.player.gold += gold;
       const part=Forge.collect(state,enemy);
       log(`${name} besiegt. +${gold} Gold · ${part}`);
@@ -394,6 +392,7 @@
       ()=>state.meta.law==="Heilverbot"?state.player.health:maxHealth(),(e,from)=>Impacts.launch(e,from,time));
     if(w==="organ")for(let i=0;i<4;i++)Impacts.wall(state.level,state.player,"hole",weapons[w].range);
     adventure.environment(w);
+    if(w==="hand"&&effect.targets.length>=5)collection.award("hand");
     if(w==="hand"&&++state.meta.hands%5===0){
       adventure.spawn("god");log("Deine Gebete haben den Falschen Gott geweckt.");
     }
@@ -423,6 +422,8 @@
     delete target.frozen;
     delete target.iced;
     player.hearts--;
+    collection.discover(state,target);
+    collection.award("hound");
     adventure.companion({ x, y, kind, hp: bestiary[kind].hp });
     guardEffect = { start: performance.now() };
     sound.play("bind");
@@ -476,7 +477,9 @@
       }
     }
     Combat.repel(level,player,knocked,thrown,(e,n)=>strike(e,n,"bomb"),guards(state),Impacts.launch);
-    thrown.fragments = targets.destroyed().filter(e=>!boss(e.sprite));
+    const debris=targets.destroyed();
+    if(debris.filter(t=>t.debris==="enemy").length>=3)collection.award("bomb");
+    thrown.fragments = debris.filter(e=>!boss(e.sprite));
     log(`Explosion · ${hits} Gegner getroffen, ${traps} Fallen zerstört.`);
     if (range <= 2) {
       const loss = range === 1 ? 12 : 6;
@@ -593,6 +596,7 @@
         log(`Geborgen · ${world().relic}`);
       } else {
         state.depth++;
+        if(m.mode==="endless")m.descent=true;
         sound.play("descent");
         startFloor();
       }
@@ -666,6 +670,7 @@
   }
   function update() {
     const { player, status, depth, seed } = state;
+    collection.check(state);
     const m=state.meta;
     if(adventure.divine())Object.assign(player,{bombs:99,potions:99,hearts:99});
     const leader=state.level.enemies.find(e=>e.hp>0&&boss(e.kind));
@@ -714,7 +719,7 @@
     $("health-bar").value = player.health;
     $("gold").textContent = player.gold;
     $("bombs").textContent = player.bombs;
-    for (const id of ["pack","crew","field","chronicle","smith"]) $(id).disabled = Boolean(thrown);
+    for (const id of ["pack","crew","field","chronicle","smith","collection-open"]) $(id).disabled = Boolean(thrown);
     $("smith").classList.toggle("at-forge",Forge.available(state));
     $("bomb-action").textContent = thrown ? "Wurf …" : aim ? "Werfen" : "Bomben";
     $("bomb").setAttribute("aria-pressed", String(Boolean(aim)));
@@ -993,6 +998,11 @@
   document.addEventListener("keydown", event => {
     if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target === $("volume") && event.key.startsWith("Arrow")) return;
+    if(event.key.toLowerCase()==="k"){
+      event.preventDefault();
+      if(!event.repeat&&!thrown)collection.open();
+      return;
+    }
     const tab={i:"pack",g:"crew",u:"field",s:"forge"}[event.key.toLowerCase()];
     if(tab){event.preventDefault();if(!thrown)book.open(tab);return;}
     if(event.key.toLowerCase()==="l"&&state.status==="playing"&&!event.repeat&&!thrown){

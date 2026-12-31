@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 global.window = global;
-for (const name of ["config", "dungeon", "forge", "chronicle", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
+for (const name of ["config", "dungeon", "forge", "chronicle", "collection", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
 const profiles = Dungeon.normalizeProfiles(DUNGEON_CONFIG);
 test("Wurzeldom has connected aisles and a clear central nave at all heights",()=>{
   const floors=profiles.wurzeldom.floors;
@@ -38,6 +38,104 @@ function runtime(s){
     healLimit:()=>30,advanceTurn:noop,strike:(e,n)=>e.hp-=n});
   return game;
 }
+test("Monster sightings, boss heads and per-weapon rewards persist across runs",()=>{
+  const storage=new Map(),messages=[];
+  const load=()=>DungeonCollection.create("collection",m=>messages.push(m),{
+    getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)
+  });
+  const c=load(),s=stateFor();
+  assert.equal(Object.keys(DungeonCollection.entries).length,25);
+  assert(!c.equip("axe","ghost"));
+  c.discover(s,{kind:"rat"});
+  c.discover(s,{kind:"rat",variant:"plague"});
+  c.discover(s,{kind:"boss"});
+  assert.equal(c.data.trophies.size,0);
+  assert.deepEqual([...c.data.seen],["rat","plague","boss"]);
+  const n=messages.length;
+  c.discover(s,{kind:"rat"});
+  assert.equal(messages.length,n);
+  c.slay(s,{kind:"rat"});
+  assert.equal(c.data.trophies.size,0);
+  s.player.health=1;
+  c.slay(s,{kind:"boss"});
+  c.slay(s,{kind:"boss"});
+  assert(c.data.earned.has("brink"));
+  assert(!c.unlocked("crown"));
+  for(const [profile,theme,kind] of [["vesper","gallows","skeleton"],["schacht","ink","slime"],["wurzeldom","moss","god"]]){
+    s.profile=profile;s.level.theme=theme;
+    c.discover(s,{kind});
+    c.slay(s,{kind:"boss"});
+  }
+  c.slay(s,{kind:"god"});
+  c.slay(s,{kind:"cathedral"});
+  assert.deepEqual(c.data.trophies,new Set(DungeonCollection.heads));
+  assert(c.data.earned.has("crown")&&c.data.earned.has("witness"));
+  assert(c.data.seen.has("lurker")&&c.data.seen.has("penitent"));
+  assert(c.equip("axe","ghost")&&c.equip("sword","blood")&&c.equip("hand","crown"));
+  const fresh=load();
+  assert.deepEqual(fresh.data,c.data);
+  const run=stateFor("gruft","A","endless");
+  run.player.guard={kind:"swarm"};
+  run.depth=8;fresh.check(run);
+  assert(fresh.data.seen.has("swarm"));
+  assert(!fresh.equip("organ","void"));
+  run.depth++;fresh.check(run);
+  fresh.check(stateFor());
+  assert(fresh.equip("organ","void"));
+  assert.equal(load().data.best,10);
+  assert(load().data.earned.has("abyss"));
+});
+test("Damaged or unavailable collection storage never blocks play or equips locked looks",()=>{
+  const invalid=DungeonCollection.create("x",undefined,{getItem:()=>JSON.stringify({
+    best:-1,seen:["constructor","no"],trophies:["rat"],earned:["unknown"],skins:{sword:"void"}
+  })});
+  assert.equal(invalid.data.skins.sword,"base");
+  assert.equal(invalid.data.seen.size+invalid.data.trophies.size+invalid.data.earned.size+invalid.data.best,0);
+  const memory=DungeonCollection.create("x",undefined,{getItem:()=>"{",setItem(){throw Error("quota");}});
+  memory.check({...stateFor(),status:"dead"});
+  assert(memory.data.earned.has("dead")&&!memory.data.saved);
+});
+test("Seeded endless tours rotate all dry landmarks, scale danger and survive saving",()=>{
+  const sites=Dungeon.sections.filter(t=>t?.architecture&&t.architecture!=="lake").map(t=>t.architecture);
+  for(const profile of ["gruft","vesper","schacht","nachtlande","wurzeldom"]){
+    const s=stateFor(profile,"Down","endless"),route=[];
+    for(let depth=1;depth<=2*(sites.length+1);depth++){
+      s.depth=depth;
+      const floor=Chronicle.floorFor(profiles[profile],s);
+      assert.deepEqual(floor,Chronicle.floorFor(profiles[profile],s));
+      route.push(floor.architecture);
+      const level=s.level=Chronicle.decorate(s,Dungeon.generate(floor,s.seed,depth));
+      Object.assign(s.player,level.start);
+      assert.equal(level.architecture,floor.architecture);
+      assert.equal(level.enemies.some(e=>Chronicle.boss(e.kind)),(depth+1)%5===0);
+      for(const e of [...level.enemies,...(level.other?.enemies??[])])assert.equal(e.hp,Dungeon.bestiary[e.kind].hp+depth*2+(e.variant?2:0));
+      const reachable=Dungeon.distances(level,s.player.x,s.player.y);
+      for(const t of [level.exit,...(level.stairs??[])])assert(reachable.has(Dungeon.key(t.x,t.y)));
+      const data=JSON.parse(JSON.stringify(s));
+      assert.deepEqual(Characters.validateRun(structuredClone(data),profiles),data);
+    }
+    for(let i=0;i<route.length;i+=sites.length+1){
+      assert.deepEqual(new Set(route.slice(i,i+sites.length)),new Set(sites));
+      assert.equal(route[i+sites.length],undefined);
+    }
+    delete s.meta.descent;
+    assert.equal(Chronicle.floorFor(profiles[profile],s),profiles[profile].floors[s.depth%profiles[profile].floors.length]);
+  }
+});
+test("Rare variants respect regional forms and reject mismatched saves",()=>{
+  const found=new Set();
+  for(const profile of ["vesper","schacht","finsternis"])for(let i=0;i<12;i++){
+    const s=stateFor(profile,String(i));
+    for(const e of s.level.enemies){
+      if(profile==="vesper"&&e.kind==="skeleton"||profile==="schacht"&&e.kind==="slime")assert(!e.variant);
+      if(e.variant)found.add(e.variant);
+    }
+  }
+  assert(found.has("plague"));
+  const s=stateFor();
+  s.level.enemies[0].variant="cinder";
+  assert.throws(()=>Characters.validateRun(s,profiles));
+});
 test("All ten landmarks have reachable exits and both storeys survive a save round trip",()=>{
   const profile=profiles.nachtlande;
   assert.equal(new Set(profile.floors.map(f=>f.architecture)).size,10);
@@ -315,7 +413,7 @@ test("Bomb debris includes oil kills and shattered wood, but no survivors or old
     {x,y:y-4,type:"oil"}, {x,y:y-5,type:"door"}
   ];
   l.enemies=[
-    {x,y:y-5,kind:"slime",growth:2,hp:3},
+    {x,y:y-5,kind:"slime",variant:"frost",growth:2,hp:3},
     {x,y:y-6,kind:"slime",hp:42},
     {x,y:y-4,kind:"slime",hp:0}
   ];
@@ -325,7 +423,7 @@ test("Bomb debris includes oil kills and shattered wood, but no survivors or old
   runtime(s).environment("bomb",area);
   assert.equal(l.enemies[1].hp,24);
   assert.deepEqual(targets.destroyed(),[
-    {x,y:y-5,sprite:"slime",growth:2,debris:"enemy"},
+    {x,y:y-5,sprite:"slime",variant:"frost",growth:2,debris:"enemy"},
     {x,y:y-2,sprite:"door",debris:"wood"},
     {x,y:y-3,sprite:"barricade",debris:"wood"}
   ]);

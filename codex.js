@@ -343,6 +343,7 @@
         action(pages,"Lärm machen [L]",a.noise);
         action(pages,"Einen Zug warten",advanceTurn);
         header("Bestiarium");
+        button(pages,"Illustriertes Monsterbuch [K]",()=>{book.close();$("collection-open").click();});
         para("Verfeindete Gruppen kämpfen untereinander. Bleib auf Abstand und durchsuche danach die Leichen. Stehst du oder dein Wachhund direkt neben einem Gegner, greift er euch zuerst an.");
         for(const [group,kinds] of Object.entries(Combat.factions)){
           para(group+" · "+kinds.map(kind=>enemyName({kind})).join(", "));

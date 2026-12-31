@@ -347,6 +347,7 @@
   };
 
   const drawWeapon = window.weaponArt(art, noise, iconArt);
+  const collectionArt=window.createCollectionArt({sprites,realms,bosses,iconArt});
 
   function ray(level, x, y, dx, dy, rooms, spans, horizon, scale,eye) {
     let mx = Math.floor(x), my = Math.floor(y);
@@ -730,7 +731,9 @@
         let sprite = sprites[object.sprite]??Architecture.sprites[object.sprite];
         if(object.sprite==="cluster")sprite=grove.clusters[object.variant];
         if (object.sprite === "torch") sprite = torchFrames[Math.floor(now / 95 + object.x + object.y) % torchFrames.length];
-        if (object.sprite === "boss" && bosses[level.theme]) sprite = bosses[level.theme];
+        if (Object.hasOwn(Dungeon.bestiary,object.sprite)){
+          sprite=collectionArt.beasts[DungeonCollection.identify(state,{kind:object.sprite,variant:object.variant})];
+        }
         if (realm?.sprites[object.sprite]) {
           sprite = realm.sprites[object.sprite];
           if (object.sprite === "chest" || object.sprite === "open") wide = tall = .98;
@@ -782,6 +785,7 @@
           ctx.ellipse(screenX+Math.sin(now/340)*spriteWidth*.12,top+spriteHeight*.96,spriteWidth*.52,spriteHeight*.08,0,0,Math.PI*2);ctx.fill();
         }
         ctx.globalAlpha = object.ally ? .72 + .15 * pulse : Math.max(.28, 1 - object.distance * .037);
+        let spotted=false;
         for (let col = Math.max(0, Math.ceil(left)); col < Math.min(width, left + spriteWidth); col++) {
           if (object.distance > this.depth[col] + .02) {
             if(xray){
@@ -802,7 +806,10 @@
               }
             }
           }
-          if(visible>0)ctx.drawImage(sprite, sourceX, 0, 1, sprite.height*visible, col, top, 1, Math.ceil(spriteHeight*visible));
+          if(visible>0){
+            ctx.drawImage(sprite, sourceX, 0, 1, sprite.height*visible, col, top, 1, Math.ceil(spriteHeight*visible));
+            if(sourceX>sprite.width*.22&&sourceX<sprite.width*.78)spotted=true;
+          }
           if(object.iced){
             const frost=Math.floor(spriteHeight*(1.12-.32*Math.abs(sourceX/sprite.width-.5)+.095*noise(sourceX,3)));
             ctx.fillStyle=sourceX%7===1?"#caffffc2":"#35c4f985";
@@ -815,6 +822,7 @@
             ctx.fillRect(col, top + Math.ceil(spriteHeight) - frost, 1, frost);
           }
         }
+        if(spotted&&object.hp>0&&!object.ally&&object.kind)this.onSpot?.(state,object);
         const glow=object.sprite==="forge"?"#ff902d":object.burning?"#c866ff":object.poisoned?"#c1ff62":object.bleeding?"#ff1a48":null;
         if(glow&&object.distance<=this.depth[Math.round(screenX)]+.02){
           const anvil=object.sprite==="forge";
@@ -1034,5 +1042,5 @@
     }
   }
 
-  window.DungeonRenderer = { Renderer, iconArt, bombIcon, heartIcon, drawPortrait, drawEmblem, sprites };
+  window.DungeonRenderer = { Renderer, iconArt, bombIcon, heartIcon, drawPortrait, drawEmblem, sprites, collectionArt };
 })();

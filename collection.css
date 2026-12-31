@@ -1,0 +1,75 @@
+#discovery {
+  position: absolute; top: 10px; left: 10px; max-width: 43%; z-index: 3;
+  color: #ffda92; background: #171111eb; border-left: 3px solid #d48741;
+  padding: 6px 9px; font: 12px/1.4 var(--mono); pointer-events: none;
+}
+.journal .panel-head { gap: 4px; flex-wrap: wrap; }
+#collection-open { color: var(--gold); }
+#collection[open] {
+  display: flex; flex-direction: column; gap: 13px;
+  width: min(840px, 96vw); max-height: 93dvh;
+  background: linear-gradient(120deg,#29251e,#151515 65%); box-shadow: 0 15px 50px #000b;
+}
+#collection h2 { font: bold 26px Georgia, serif; }
+#collection small { color: var(--muted); font: 11px/1.45 var(--mono); }
+#collection .quiet { white-space: normal; border-color: #494235; padding: 5px; font-size: 13px; }
+#collection [aria-pressed=true] { border-color: var(--gold); background: #422e1e; color: #ffdc97; }
+#collection .quiet:enabled:hover { border-color: #d1a569; background-color: #342b22; }
+#collection .quiet:disabled { cursor: default; color: #b6ac98; }
+#collection-nav { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; }
+#collection-nav small, #collection .monster-detail small, #collection .deeds small { color: var(--gold); }
+#collection-nav button { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; column-gap: 8px; }
+#collection-body { overflow: auto; padding: 5px; margin: -5px; overscroll-behavior: contain; }
+#collection-body > p, #collection-body > strong { display: block; text-align: center; margin-top: 12px; }
+#collection-body strong { font: bold 21px Georgia, serif; color: #ffda9d; }
+#collection-body canvas { object-fit: contain; width: 100%; display: block; }
+#collection-status { border-top: 1px solid #443e34; padding-top: 8px; }
+.monster-spread { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; }
+.monster-detail, .skin-options button, .trophy-wall > div {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
+}
+.monster-detail {
+  padding: 13px; justify-content: center; border: 1px solid #604b34;
+  background: radial-gradient(ellipse at 50% 35%,#4a3729,#1c1817 65%); box-shadow: inset 0 0 0 4px #181613, inset 0 0 0 5px #423427;
+}
+.monster-detail canvas { height: clamp(95px,22vh,185px); filter: drop-shadow(0 6px 3px #0008); }
+.monster-grid, .skin-rack, .skin-options, .deeds, .trophy-wall { display: grid; gap: 6px; }
+.monster-grid, .skin-options { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.monster-grid > * { display: grid; place-items: center; min-width: 0; }
+.monster-grid > .sealed { font: 24px Georgia,serif; }
+.monster-grid > *, .skin-rack button { height: clamp(52px,9vh,76px); }
+.monster-grid canvas, .skin-rack canvas { height: 100%; min-height: 0; }
+#collection .sealed { color: #786651; border: 1px solid #393229; background: #161514; }
+#collection .sealed small { color: #8e7c68; }
+.trophy-wall {
+  grid-template-columns: repeat(3,1fr); padding: 14px 0; row-gap: 25px;
+  background: repeating-linear-gradient(90deg,#140f0f 0 2px,#ffffff03 2px 6px,#0002 6px 39px,#0004 40px 42px),
+    radial-gradient(ellipse at top,#643d27,#211617 85%); box-shadow: inset 0 0 25px #0009;
+}
+.trophy-wall canvas { height: clamp(85px,20vh,170px); filter: drop-shadow(0 6px 2px #0e0505aa); }
+.trophy-wall b { font: bold 15px Georgia,serif; background: #211715; border: 1px solid #896036; padding: 4px 8px; }
+.trophy-wall .vacant { opacity: .53; }
+.skin-rack { grid-template-columns: repeat(12,minmax(0,1fr)); }
+.skin-options { margin-top: 12px; }
+.skin-options canvas { height: clamp(68px,16vh,116px); }
+.skin-options :disabled canvas { opacity: .62; }
+.deeds { grid-template-columns: repeat(2,1fr); }
+.deeds > div { background: #32271f; border: 1px solid #775632; padding: 13px; }
+.deeds small { float: right; padding-left: 5px; }
+.deeds p { margin-top: 3px; }
+@media (max-width: 740px) {
+  #collection[open] { padding: 12px; gap: 10px; }
+  #collection-nav, .trophy-wall { grid-template-columns: repeat(2,1fr); }
+  .monster-spread, .deeds { grid-template-columns: 1fr; }
+  .monster-detail { gap: 4px; }
+  .monster-detail canvas { height: 90px; }
+  .skin-rack { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .monster-grid > *, .skin-rack button { height: 50px; }
+  .skin-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .trophy-wall b { font-size: 12px; }
+  #discovery { font-size: 10px; padding: 3px; }
+}
+@media (max-height: 460px) {
+  #collection[open] { display: block; }
+  #collection-nav, #collection-body, #collection-status { display: grid; margin: 8px 0; }
+}

@@ -1,6 +1,6 @@
 # Into the Dungeon
 
-Ein rundenbasierter 3D-Dungeon-Crawler in eigener Pixelgrafik. Erkunde sieben Dungeon-Profile, entschärfe Fallen, sammle Beute und besiege die Wächter der Gewölbe.
+Ein rundenbasierter 3D-Dungeon-Crawler in eigener Pixelgrafik. Erkunde die Dungeon-Profile, entschärfe Fallen, sammle Beute und besiege die Wächter der Gewölbe.
 
 ## Start im Lesezeichen-Hub
 
@@ -21,6 +21,7 @@ Im Hub **Hinzufügen → Lokales Modul** wählen, eine Gruppe auswählen und den
 | S | Schmiede öffnen, Rezepte prüfen und Waffenmodifikationen umschalten |
 | G | Gefolge benennen, füttern und befehligen |
 | U | Umgebung untersuchen, handeln, opfern oder warten |
+| K | Sammlung mit Monsterbuch, Trophäen, Waffenoptiken und Erfolgen |
 | L | Gegner mit Lärm an deine aktuelle Position locken |
 | M | Die Karte ein- oder ausblenden |
 | F | In Gelbe Vesper ein Omen einsetzen, im Lichtschacht eine Fackel entzünden |
@@ -37,7 +38,7 @@ Unter **Spiel einrichten** wählst du den Modus. Optional löst die Weltuntergan
 | Modus | Spielregeln |
 | --- | --- |
 | Expedition | Das gewählte Profil bis zum Relikt durchspielen. |
-| Endloser Abstieg | Die Etagenfolge wird wiederholt. Jeder Abstieg erzeugt eine neue Karte, die Gegner gewinnen LP und Schaden. |
+| Endloser Abstieg | Nach der Eingangsebene wechseln sich die Bauwerke in einer vom Seed bestimmten Reihenfolge mit gemischten Labyrinthen ab. Die Gegner gewinnen LP und Schaden. Jede fünfte Ebene hat einen Boss. |
 | Permadeath | Du beginnst mit einer frischen Figur. Nur der automatische Spielstand ist verfügbar. Der Tod beendet diese Expedition. Der Friedhof im Inventar merkt sich die Gefallenen aller Modi lokal. |
 | Arena | Sieben Wellen auf einem offenen Feld. Die dritte, fünfte und siebte Welle bringen Bosse. Zwischen Wellen erhältst du Heilung und einen Trank. |
 | Tagesdungeon | Das UTC-Datum dient als Seed. Die Karte ist für alle mit derselben Konfiguration gleich. Das erste Profil wird automatisch gewählt. |
@@ -222,6 +223,15 @@ Die beiden Weltenschaltflächen unter der Ausrüstung öffnen die Einrichtung f�
 
 - **Gelbe Vesper** greift die apokalyptische Stimmung von [MÖRK BORG](https://www.morkborg.com/) auf. Unter der schwarzen Sonne durchquerst du Glockenhöfe mit Opferaltären. Alle 20 Züge schlägt eine Glocke. Je nach Fluchstufe richten Gegner 1 bis 3 Punkte mehr Schaden an. Glockenbüßer heilen sich bei jedem Angriff um 1 LP, solange der Fluch wirkt. Ab dem siebten Schlag kostet jedes Läuten zusätzlich 5 LP. Mit F verbrauchst du ein Omen und senkst den Fluch um bis zu zwei Stufen. Altäre enthalten weitere Omen. Besiege den Glockenwurm und birg das Siegel.
 - **Lichtschacht** greift die Lichtknappheit und Schatzsuche aus [Shadowdark](https://www.thearcanelibrary.com/pages/shadowdark) auf. Die Fackel brennt in den Tropfsteingängen 30 Züge. Ohne Licht schrumpft die Sicht und Gegner verursachen einen Punkt mehr Schaden. Nachtzehrer bewegen sich im Licht jeden vierten Zug, im Dunkeln jeden Zug. Jede Etage beginnt mit einer brennenden Fackel und einer Reserve. Knochenhorte liefern Nachschub und 20 EP. Im letzten Gewölbe bewacht das Tiefenmaul das Grubenlicht.
+
+## Sammlung
+
+Drücke **K** oder wähle **Sammlung** im Expeditionsprotokoll. Die Sammlung gilt für alle Figuren und Spielmodi im selben Browser an derselben Spieladresse. Sie überdauert Tod und Neustart und wird getrennt von Spielständen gespeichert. Beim Export einer Figur oder eines Spielstands wird sie nicht mitgenommen.
+
+- Das **Monsterbuch** zeichnet gesichtete oder besiegte Gegner mit Bild und Grundwerten auf. Regionale Formen und seltene Varianten haben eigene Einträge.
+- An der **Trophäenwand** hängt nach dem ersten Sieg über jeden Boss sein Kopf. Weitere Siege über denselben Boss belegen keinen neuen Platz.
+- Unter **Waffenoptiken** wählst du zuerst die Waffe und dann eine freigeschaltete Optik. Du siehst dort auch die Bedingungen für die vier besonderen Optiken. Die Auswahl ändert keine Kampfwerte.
+- Die Namen und Bedingungen der 16 **geheimen Erfolge** erscheinen erst beim Freischalten. Die Sammlung zeigt außerdem deine tiefste erreichte Ebene im endlosen Abstieg.
 
 ## Eigene Dungeon-Profile
 

@@ -266,7 +266,7 @@
       destroyed() {
         return [
           ...enemies.filter(e => e.hp <= 0).map(e => ({
-            x:e.x, y:e.y, sprite:e.kind, growth:e.growth, debris:"enemy"
+            x:e.x, y:e.y, sprite:e.kind, variant:e.variant, growth:e.growth, debris:"enemy"
           })),
           ...doors.filter(d => d.target.type === "gate").map(({target,sprite}) => ({
             x:target.x, y:target.y, sprite, debris:"wood"

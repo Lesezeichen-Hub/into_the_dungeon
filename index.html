@@ -7,10 +7,13 @@
   <title>Into the Dungeon</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="codex.css">
+  <link rel="stylesheet" href="collection.css">
   <script defer src="config.js"></script>
   <script defer src="dungeon.js"></script>
   <script defer src="forge.js"></script>
   <script defer src="chronicle.js"></script>
+  <script defer src="collection.js"></script>
+  <script defer src="collection-art.js"></script>
   <script defer src="visions.js"></script>
   <script defer src="expedition.js"></script>
   <script defer src="codex.js"></script>
@@ -25,6 +28,7 @@
   <script defer src="characters.js"></script>
   <script defer src="soundscape.js"></script>
   <script defer src="audio.js"></script>
+  <script defer src="collection-view.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -58,6 +62,7 @@
             <button type="button" class="quiet small" id="resource" data-action="resource" hidden></button>
             <div class="scene-compass" id="compass" aria-hidden="true">N</div>
             <div id="guard-status" role="status" hidden></div>
+            <div id="discovery" role="status" hidden></div>
             <div class="reticle" aria-hidden="true">+</div>
             <div class="scene-prompt" id="prompt"></div>
             <div class="ending" id="ending" hidden>
@@ -109,7 +114,7 @@
           </span>
         </button>
         <section class="panel journal">
-          <h2>Expedition</h2>
+          <div class="panel-head"><h2>Expedition</h2><button class="quiet small" id="collection-open" type="button" aria-keyshortcuts="k">Sammlung <kbd>K</kbd></button></div>
           <p class="objective"><span aria-hidden="true">✦</span><b id="objective"></b></p>
           <button type="button" class="quiet" id="chronicle" hidden></button>
           <ol id="log" role="log" aria-live="polite" aria-relevant="additions"></ol>
@@ -166,6 +171,15 @@
       <p id="replace-warning" hidden>Der automatische Spielstand wird ersetzt. Manuelle Spielstände bleiben verfügbar.</p>
       <button class="primary" type="submit">Expedition beginnen</button>
     </form>
+  </dialog>
+  <dialog id="collection" aria-labelledby="collection-title">
+    <div class="panel-head">
+      <div><h2 id="collection-title">Sammlung</h2><small id="collection-depth"></small></div>
+      <button type="button" class="quiet small" id="collection-close">Schließen</button>
+    </div>
+    <nav id="collection-nav" aria-label="Sammlung"></nav>
+    <div id="collection-body"></div>
+    <small id="collection-status" role="status"></small>
   </dialog>
   <dialog id="book" aria-labelledby="book-title">
     <div class="panel-head"><h2 id="book-title">Expedition</h2><button class="quiet" type="button" id="close-book">Schließen</button></div>

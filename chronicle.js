@@ -18,9 +18,16 @@
     bestiary[id] = { name, hp, damage, gold, detail };
   }
   const boss = kind => ["boss","cathedral","god"].includes(kind);
+  const variants={
+    plague:{kind:"rat",name:"Pestratte",detail:"Gelbgrüne Beulen leuchten unter dem Fell."},
+    thorn:{kind:"skeleton",name:"Dornengerippe",detail:"Ein Geweih aus Dornen durchbohrt die Schädeldecke."},
+    frost:{kind:"slime",name:"Frostkriecher",detail:"Eiskristalle wachsen aus seinem Rücken."},
+    cinder:{kind:"sentinel",name:"Glutwache",detail:"In ihrer Rüstung glimmt noch das Feuer der Schmiede."}
+  };
+  const strains=new Map(Object.entries(variants).map(([id,v])=>[v.kind,id]));
   const modes = {
     normal: ["Expedition", "Erkunde die Etagen und berge das Relikt."],
-    endless: ["Endloser Abstieg", "Die Etagen wiederholen sich mit immer stärkeren Gegnern."],
+    endless: ["Endloser Abstieg", "Nach dem Eingang wechseln die Bauwerke. Die Gegner werden stärker und jede fünfte Ebene hat einen Boss. Deine tiefste Ebene bleibt in der Sammlung."],
     iron: ["Permadeath", "Frischer Held, ein Leben. Nur die automatische Fortsetzung ist möglich. Beim Tod bleibt ein Grab."],
     arena: ["Arena", "Überlebe sieben Wellen. Besiege in Welle 3, 5 und 7 einen Boss."],
     daily: ["Tagesdungeon", "Gleicher UTC-Tag, gleiches Profil, gleicher Seed für alle."],
@@ -66,7 +73,7 @@
   const plagues = ["Blutregen","Grabschrei","Finsternis","Hungersnot","Erdbeben","Die Jagd","Letztes Gericht"];
   const freshBuild = () => ({ attrs:[1,1,1,1], skills:[] });
   function newMeta(mode, clock, seed, map) {
-    return { mode, clock, map, curses:[], kills:0, hands:0, theft:0, wave:1, rolls:0,
+    return { mode, clock, map, ...(mode==="endless"?{descent:true}:{}), curses:[], kills:0, hands:0, theft:0, wave:1, rolls:0,
       seal:0, egg:0, bag:mode === "divine" ? Object.keys(items) : ["dice","finger","wood"],
       gear:[], forge:Forge.fresh(), extra:[], lure:null, secret:false, id:Date.now().toString(36) + Math.random().toString(36).slice(2),
       fate:Math.floor(randomFor(seed)()*2147483647) };
@@ -130,17 +137,38 @@
       return {x,y,d};
     }).filter(t=>t.d>=minimum&&!used.has(key(t.x,t.y)));
   }
+  const landmarks=Dungeon.sections.filter(t=>t?.architecture&&t.architecture!=="lake");
+  function endlessFloor(floor,s,first){
+    const depth=s.depth;
+    if(!depth)return floor;
+    // Each seeded tour visits every landmark once, followed by a mixed maze.
+    const slot=(depth-1)%(landmarks.length+1),tour=Math.floor((depth-1)/(landmarks.length+1));
+    const random=randomFor("descent|"+s.seed+"|"+tour);
+    const order=[...landmarks];
+    for(let i=order.length-1;i>0;i--){
+      const j=Math.floor(random()*(i+1));
+      [order[i],order[j]]=[order[j],order[i]];
+    }
+    if(!tour&&order[0].architecture===first.architecture)order.push(order.shift());
+    const site=order[slot];
+    const size=17+Math.min(12,2*Math.floor(depth/5));
+    return {...floor,name:site?.name??"Irrgarten der Verlorenen",architecture:site?.architecture,
+      hall:false,variety:true,width:Math.max(size,floor.width),height:Math.max(size,floor.height),
+      monsters:Math.max(floor.monsters,7+Math.min(depth,25)),traps:Math.max(floor.traps,3+Math.min(12,Math.floor(depth/2))),
+      boss:(depth+1)%5===0};
+  }
   function floorFor(profile,s) {
     const m=s.meta;
     const floor=profile.floors[s.depth%profile.floors.length];
     if (m?.secret) return {...floor, architecture:undefined,name:"Die Kammer unter der Haut",theme:"iron",width:13,height:13,boss:false,monsters:3,treasures:5,hall:false,ceiling:2,growth:"none"};
+    if(m?.mode==="endless"&&m.descent)return endlessFloor(floor,s,profile.floors[0]);
     if(m?.mode==="editor"){
       const style=m.mapStyle??{};
       return {...floor,architecture:undefined,hall:false,ceiling:style.ceiling??floor.ceiling,growth:style.growth??floor.growth,variety:style.variety===true};
     }
     return floor;
   }
-  function gallery(l) {
+  function gallery(l,hpBonus) {
     const [south,north]=l.stairs;
     const c=south.x+1;
     const grid=l.grid.map((row,y)=>row.map((_,x)=>Number(
@@ -148,7 +176,7 @@
       x===c&&![north.y,south.y,south.y-4].includes(y)
     )));
     return {grid,theme:l.theme,start:{...south},exit:{...north},seen:{},props:[],traps:[],
-      enemies:[{x:c+1,y:south.y-5,kind:"sentinel",hp:bestiary.sentinel.hp}],
+      enemies:[{x:c+1,y:south.y-5,kind:"sentinel",hp:bestiary.sentinel.hp+hpBonus}],
       items:[{x:c,y:south.y-4,gold:35,potion:true,open:false,weapon:null}],
       torches:[{x:c,y:north.y,offset:0}],marks:[]};
   }
@@ -185,9 +213,10 @@
       Forge.place(l);
       return l;
     }
+    const hpBonus=m.mode==="endless"?s.depth*2:0;
     if(l.stairs){
       l.marks=[];
-      l.other=gallery(l);
+      l.other=gallery(l,hpBonus);
       l.upper=false;
     }
     const shop=cells.findIndex(t=>t.x===l.start.x-(l.stairs?3:1)&&t.y===l.start.y-2);
@@ -210,12 +239,15 @@
     }
     Forge.place(l);
     const species=["confessor","faceless","eater","thief","jaws","digger"];
+    const strainRoll=randomFor("strains|"+s.seed+"|"+s.depth+"|"+m.seal+"|"+m.secret);
     let sleepers=0;
     for(let i=0;i<l.enemies.length;i++){
       const e=l.enemies[i];
       if(e.kind==="boss" && m.mode!=="normal") e.kind=rng()<.5?"god":"cathedral";
       else if(!boss(e.kind) && i%3===2 && !bestiary[e.kind].detail) e.kind=species[Math.floor(rng()*species.length)];
-      e.hp=bestiary[e.kind].hp+(m.mode==="endless"?s.depth*2:0);
+      const themed=l.theme==="gallows"&&e.kind==="skeleton"||l.theme==="ink"&&e.kind==="slime";
+      if(!themed&&strains.has(e.kind)&&strainRoll()<.2)e.variant=strains.get(e.kind);
+      e.hp=bestiary[e.kind].hp+(e.variant?2:0)+hpBonus;
       if(!boss(e.kind)&&(Dungeon.sections[l.sections?.[e.y][e.x]]?.architecture??l.architecture)==="ice"&&sleepers++%2===0){
         e.iced=2+(e.x+e.y)%3;
       }
@@ -275,6 +307,7 @@
       return inside(l,...id.split(",").map(Number));
     }));
     check(tile(l.start)&&tile(l.exit)&&list(l.enemies,3000,e=>tile(e)&&known(bestiary,e.kind)&&int(e.hp,Number.MAX_SAFE_INTEGER,-100000)
+      &&(e.variant===undefined||known(variants,e.variant)&&variants[e.variant].kind===e.kind)
       &&int(e.frozen??0,5)&&int(e.iced??0,4)&&int(e.growth??0,100000)&&int(e.stolenGold??0)&&(!e.stolen||known(items,e.stolen))
       &&Object.values(Forge.ailments).every(a=>int(e[a.status]??0,a.turns))
       &&(e.headless===undefined||typeof e.headless==="boolean"))
@@ -314,6 +347,7 @@
           (growth===undefined||["none","roots","fungi","wild"].includes(growth)));
       }
     }
+    check(m.descent===undefined||m.mode==="endless"&&m.descent===true);
     check(m.law===undefined||["Bluttribut","Heilverbot"].includes(m.law));
     if(m.secret) {
       const ret=validLevel(m.returnLevel);
@@ -339,5 +373,5 @@
     return {...data,player:{...p,...hero}};
   }
   window.Chronicle={modes,boss,features,items,talents,orders,plagues,newMeta,roll,values,guards,capacity,guardMax,
-    tiles,inside,custom,migrateMap,free,floorFor,decorate,build,restore,changeStorey};
+    variants,tiles,inside,custom,migrateMap,free,floorFor,decorate,build,restore,changeStorey};
 })();
