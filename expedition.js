@@ -220,7 +220,7 @@
       }
       sound.play("bite");advanceTurn();
     }
-    function death(e){
+    function death(e,credited=true){
       const s=current(),{player:p,level:l,meta:m}=s;
       if(e.stolen)give(e.stolen);
       p.gold+=e.stolenGold??0;
@@ -228,12 +228,20 @@
         l.props.push({x:e.x,y:e.y,type:"corpse",kind:e.kind});
       }
       l.props.push({x:e.x,y:e.y,type:"blood",ttl:18});
+      if(!credited)return;
       m.kills++;
       if(m.kills%10===0){
         spawn("jaws");log("Der Blutgeruch lockt ein Tausendmaul an.");
       }
       if(values(s).set===4)heal(2);
       if(e.kind==="god")delete m.law;
+    }
+    function clash(attacker,target){
+      const s=current();
+      const amount=bestiary[attacker.kind].damage+(s.meta.mode==="endless"?Math.floor(s.depth/2):0);
+      target.hp-=amount;
+      if(target.hp<=0)death(target,false);
+      return amount;
     }
     function trapCheck(){
       const l=current().level;
@@ -367,7 +375,7 @@
       }
     }
     return {nearby,blocked,give,consume,heal,spawn,wave,drill,environment,portal,useSite,
-      companion,dismiss,use,feed,death,noise,tick,finishTurn,special,onHit,skill,has,rand,divine};
+      companion,dismiss,use,feed,death,clash,noise,tick,finishTurn,special,onHit,skill,has,rand,divine};
   }
   window.Expedition={create,front,facing};
 })();

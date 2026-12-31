@@ -71,6 +71,20 @@ Durchsuche Leichen und Knochen, untersuche verdächtige Wände oder opfere am Al
 
 **Umgebung → Bestiarium** zeigt die Fähigkeiten der neuen Gegner. Jeder zehnte Sieg lockt ein Tausendmaul an. Bei 80 Gold und jedem weiteren erreichten Vielfachen erscheint ein Sammler. Jedes fünfte Urteil der Hand Gottes ruft einen Falschen Gott. Die Hand bleibt unbegrenzt nutzbar.
 
+### Kämpfe zwischen Monstern
+
+Im Umkreis von sechs Wegfeldern um dich bekämpfen sich drei Gruppen. Die Mitglieder derselben Gruppe halten zusammen.
+
+| Gruppe | Mitglieder |
+| --- | --- |
+| Wächter | Skelettwache, Eisenwache, Beichtvater, Totengräber |
+| Brut | Gruftratte, Grabkriecher, Madenschwarm, Kerzenfresser, Truhenmaul |
+| Verstoßene | Namenloser, Sammler, Spiegelbruder |
+
+Rivalen auf benachbarten Feldern können sofort zuschlagen. Auf ihrem Bewegungszug verfolgen sie nähere Rivalen über bis zu drei freie Wegfelder. Wände, geschlossene Türen und Barrikaden sperren den Weg. Bosse und Tausendmäuler behalten ihr eigenes Verhalten.
+
+Locke mit **L** mehrere Gruppen zusammen und geh auf Abstand. Unter **U → Einen Zug warten** kannst du zusehen. Stehst du oder ein Wachhund direkt neben einem Gegner, hat der Angriff auf euch Vorrang vor dem Streit. Für einen fremden Abschuss gibt es keine EP, Schmiedeteile oder automatischen Goldbelohnungen. Gestohlene Beute bekommst du zurück und hinterlassene Leichen kannst du durchsuchen.
+
 ## Spielton
 
 Der Ton startet bei der ersten Spielaktion. Oben kannst du ihn stummschalten oder die Lautstärke einstellen. Der Browser merkt sich beides für diese Modul-URL. Die Geräusche entstehen offline im Browser. Jede Waffe klingt anders. Im Lichtschacht hörst du Tropfen, in der Gelben Vesper ferne Glocken. Beim Wechsel in einen anderen Tab pausiert der Ton.

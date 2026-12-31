@@ -8,7 +8,12 @@
   }
   function pose(enemy,now){
     const flight=flights.get(enemy);
-    if(!flight)return enemy;
+    if(!flight){
+      const swing=events.findLast(e=>e.attacker===enemy&&Math.abs(now-e.time)<145);
+      if(!swing)return enemy;
+      const arc=Math.cos((now-swing.time)*Math.PI/290);
+      return {...enemy,x:enemy.x+swing.dx*arc*.32,y:enemy.y+swing.dy*arc*.32,lift:.065*arc};
+    }
     const t=Math.max(0,(now-flight.time)/340);
     if(t>=1){flights.delete(enemy);return enemy;}
     const {x,y}=flight.from;
@@ -20,16 +25,29 @@
     if(events.length>128)events.shift();
   }
   function frame(now){
-    const visible=[];
+    const visible=[],pending=[];
     let shake=0;
     for(let i=events.length-1;i>=0;i--){
       const e=events[i], t=(now-e.time)/e.duration;
       if(t>=1){events.splice(i,1);continue;}
-      if(t<0)continue;
+      if(t<0){
+        if(e.mode==="clash"&&e.hp<=0)pending.push(e.victim);
+        continue;
+      }
       if(e.mode==="critical"||e.mode==="king"||e.mode==="cathedral")shake=Math.max(shake,1-t);
       visible.push({...e,t});
     }
-    return {visible,shake};
+    return {visible,pending,shake};
+  }
+  function clash(s,attacker,victim,amount,start){
+    // Let the first blow land before the opponent lunges back.
+    const reply=events.some(e=>e.victim===attacker&&e.time>=start);
+    const time=start+(reply?320:145);
+    const dx=victim.x-attacker.x,dy=victim.y-attacker.y;
+    const dir=directions.findIndex(([x,y])=>x===dx&&y===dy);
+    queue({...victim,attacker,victim,amount,dx,dy},"clash",time,475);
+    hit(s,victim,"rival",time,false,dir);
+    return time;
   }
   function mark(l,x,y,type,side=-1){
     const marks=l.marks??=[];
@@ -47,14 +65,14 @@
       }
     }
   }
-  function hit(s,e,weapon,time,critical){
+  function hit(s,e,weapon,time,critical,dir=s.player.dir){
     const l=s.level;
     const lethal=e.hp<=0;
     const boss=Chronicle.boss(e.kind);
     const cold=e.frozen||weapon==="eye";
     if(critical)queue(e,"critical",time,450);
     mark(l,e.x,e.y,weapon==="maw"?"scorch":"blood");
-    if(weapon!=="maw"&&weapon!=="hand")wall(l,{...e,dir:s.player.dir},"blood",2);
+    if(weapon!=="maw"&&weapon!=="hand")wall(l,{...e,dir},"blood",2);
     if(!lethal){
       if(e.kind==="skeleton"&&!e.headless&&["axe","sword","wheel","hook"].includes(weapon)){
         queue(e,"head",time);
@@ -116,7 +134,20 @@
       ctx.drawImage(img,u*img.width,v*img.height,a*img.width,b*img.height,-w*a*k/2,-h*b*k/2,w*a*k,h*b*k);
       ctx.restore();
     };
-    if(m==="critical"){
+    if(m==="clash"){
+      const size=Math.max(9,Math.min(38,w*.6)),cy=y+h*.42;
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6,r=size*(.18+t*(1+j%3)*.65);
+        rect(j%3===0?"#ffe298":"#dc213d",c+Math.cos(a)*r,cy+Math.sin(a)*r+t*t*size,2,3);
+      }
+      if(t<.46)for(const slope of [-1,1])for(let i=-size;i<size;i+=2){
+        rect(Math.abs(i)<size*.6?"#fff1c6":"#fa722d",c+i,cy+i*slope,3,3);
+      }
+      ctx.textAlign="center";ctx.font="bold 13px monospace";
+      const top=Math.max(14,y-3-18*t);
+      ctx.fillStyle="#140616";ctx.fillText("−"+e.amount,c+1,top+1);
+      ctx.fillStyle="#ffbf70";ctx.fillText("−"+e.amount,c,top);
+    }else if(m==="critical"){
       ctx.textAlign="center";ctx.font="bold 16px monospace";ctx.fillStyle="#140616";
       const top=Math.max(26,y+12-t*30);
       ctx.fillText("KRITISCH",c+2,top+2);ctx.fillStyle="#ffdb63";ctx.fillText("KRITISCH",c,top);
@@ -178,5 +209,5 @@
     }
     ctx.restore();
   }
-  window.Impacts={frame,draw,hit,queue,wall,mark,decals,headless,launch,pose,clear:()=>{events.length=0;},active:()=>events.length>0};
+  window.Impacts={frame,draw,hit,clash,queue,wall,mark,decals,headless,launch,pose,clear:()=>{events.length=0;},active:()=>events.length>0};
 })();

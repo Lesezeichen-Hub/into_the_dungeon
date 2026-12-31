@@ -85,7 +85,7 @@
   const isFloor = (level, x, y) => level.grid[y]?.[x] === 0;
   const at = (entity, x, y) => entity.x === x && entity.y === y;
 
-  function distances(level, x, y, limit = Infinity) {
+  function distances(level, x, y, limit = Infinity, passable = isFloor) {
     const found = new Map([[key(x, y), 0]]);
     const queue = [[x, y]];
     for (let index = 0; index < queue.length; index++) {
@@ -94,7 +94,7 @@
       if (distance >= limit) continue;
       for (const [nx, ny] of neighbors(cx, cy)) {
         const id = key(nx, ny);
-        if (!isFloor(level, nx, ny) || found.has(id)) continue;
+        if (found.has(id) || !passable(level, nx, ny)) continue;
         found.set(id, distance + 1);
         queue.push([nx, ny]);
       }

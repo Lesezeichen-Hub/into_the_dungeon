@@ -700,10 +700,12 @@
         ...level.items.map(item => ({ ...item, sprite: item.open ? "open" : "chest" })),
         ...level.traps.map(trap => ({ ...trap, sprite: trap.active ? "trap" : "sprung" })),
         ...level.torches.filter(t=>!Dungeon.gap(level,t.x,t.y)&&!level.stairs?.some(st=>Dungeon.at(st,t.x,t.y))).map(torch => ({ ...torch, sprite: "torch" })),
-        ...level.props.filter(t=>!(windingUp&&["blood","corpse"].includes(t.type)
-          &&attack.targets.some(enemy=>Dungeon.at(t,enemy.x,enemy.y)))).map(t=>({...t,sprite:t.type})),
+        ...level.props.filter(t=>!(["blood","corpse"].includes(t.type)
+          &&(impacts.pending.some(e=>Dungeon.at(t,e.x,e.y))||
+            windingUp&&attack.targets.some(e=>Dungeon.at(t,e.x,e.y))))).map(t=>({...t,sprite:t.type})),
         ...state.meta.extra.map(g=>({...g,sprite:g.kind,ally:true})),
-        ...enemies.filter(enemy => enemy.hp > 0).map(enemy => ({ ...Impacts.pose(enemy,now), sprite: enemy.kind })),
+        ...enemies.filter(enemy => enemy.hp > 0).concat(windingUp?[]:impacts.pending)
+          .map(enemy => ({ ...Impacts.pose(enemy,now), sprite: enemy.kind })),
         ...(motion.throwing?.fragments ?? []),
         ...impacts.visible,
         ...(guard && (guard.x !== player.x || guard.y !== player.y) ? [{

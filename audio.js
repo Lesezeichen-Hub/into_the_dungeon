@@ -304,5 +304,19 @@ window.createGameAudio = function createGameAudio(storageKey) {
     voice("noise",630,95,.47,.25,0,.03,pan);
     voice("triangle",116,42,.49,.11,0,.02,pan);
   }
-  return { start, scene, play, direction, step };
+  function clash(p,target,delay){
+    if(!context||muted||toggle.disabled||document.hidden)return;
+    const pan=DungeonSoundscape.bearing(p,target);
+    const distance=Math.hypot(target.x-p.x,target.y-p.y);
+    const gain=1/(1+distance*.27);
+    const at=Math.max(0,delay);
+    const id="clash:"+Math.sign(pan);
+    const time=context.currentTime+at;
+    if(time-(recent.get(id)??-1)<.09)return;
+    recent.set(id,time);
+    voice("noise",3100,380,.21,gain*.31,at,.006,pan);
+    voice("triangle",164,54,.24,gain*.15,at,.008,pan);
+    voice("sine",890,870,.38,gain*.05,at,.003,pan);
+  }
+  return { start, scene, play, direction, step, clash };
 };

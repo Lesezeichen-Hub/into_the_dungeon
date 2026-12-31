@@ -105,6 +105,93 @@ test("Frozen, burnt, electrified and boss deaths have distinct finishes",()=>{
     assert.equal(Impacts.frame(100).visible[0].mode,expected);
   }
 });
+function duel(){
+  const s=stateFor("wurzeldom");
+  const {player:p,level:l}=s;
+  l.props=[];l.traps=[];l.items=[];
+  l.enemies=[{kind:"skeleton",x:p.x-1,y:p.y-3,hp:11},{kind:"rat",x:p.x,y:p.y-3,hp:5}];
+  return s;
+}
+test("Only awake rival factions fight, and the player and guards take priority",()=>{
+  const s=duel(),[a,b]=s.level.enemies;
+  const act=Combat.skirmishes(s);
+  assert.equal(act(a,false).target,b);
+  assert.equal(act(b,false).target,a);
+  for(const kind of ["sentinel","confessor","digger","skeleton","boss","god","cathedral","jaws"]){
+    b.kind=kind;
+    assert(!act(a,true));
+    assert(!act(b,true));
+  }
+  b.kind="thief";
+  assert.equal(act(a,false).target,b);
+  for(const status of ["frozen","iced"]){
+    b[status]=1;
+    assert(!act(a,true));assert(!act(b,true));
+    delete b[status];
+  }
+  s.player.guard={x:a.x,y:a.y+1,kind:"rat",hp:5};
+  assert(!act(a,true));
+  delete s.player.guard;
+  Object.assign(s.player,{x:a.x,y:a.y+1});
+  assert(!Combat.skirmishes(s)(a,true));
+});
+test("Pursuit respects blocked routes, other actors, the movement turn and local range",()=>{
+  const s=duel(),[a,b]=s.level.enemies;
+  const middle={x:b.x,y:b.y};
+  b.x++;
+  const move=()=>Combat.skirmishes(s)(a,true);
+  assert.deepEqual(move(),{step:middle});
+  assert(!Combat.skirmishes(s)(a,false));
+  for(const type of ["door","barricade"]){
+    s.level.props=[{...middle,type}];
+    assert(!move());
+  }
+  s.level.props=[];
+  s.level.grid[middle.y][middle.x]=1;
+  assert(!move());
+  s.level.grid[middle.y][middle.x]=0;
+  s.level.enemies.push({...middle,hp:10,kind:"skeleton"});
+  assert(!move());
+  a.y=b.y=s.player.y-8;
+  b.x--;
+  assert(!move());
+});
+test("Rival kills leave searchable remains and restore theft without player kill rewards",()=>{
+  const s=duel(),[a,b]=s.level.enemies,game=runtime(s);
+  s.meta.kills=9;
+  s.meta.gear=["mail","helm","ring","medallion"];
+  s.meta.bag.push(...s.meta.gear);
+  Object.assign(b,{kind:"thief",hp:3,stolenGold:4,stolen:"wood"});
+  const before=structuredClone(s.player);
+  const wood=s.meta.bag.filter(id=>id==="wood").length;
+  const fate=s.meta.fate;
+  assert.equal(game.clash(a,b),3);
+  assert.equal(b.hp,0);
+  assert.equal(s.meta.kills,9);
+  assert.equal(s.level.enemies.length,2);
+  assert.equal(s.meta.fate,fate);
+  assert.deepEqual(s.player,{...before,gold:before.gold+4});
+  assert.deepEqual(s.meta.forge,Forge.fresh());
+  assert.equal(s.meta.bag.filter(id=>id==="wood").length,wood+1);
+  assert(s.level.props.some(t=>t.type==="corpse"&&t.kind==="thief"&&Dungeon.at(t,b.x,b.y)));
+  assert(!Combat.skirmishes(s)(b,true));
+  assert.deepEqual(Characters.validateRun(structuredClone(s),profiles),s);
+});
+test("Rivals lunge, exchange staggered hits and stay visible until the killing blow",()=>{
+  const s=duel(),[a,b]=s.level.enemies,game=runtime(s);
+  Impacts.clear();
+  a.hp=2;
+  const first=Impacts.clash(s,a,b,game.clash(a,b),100);
+  const second=Impacts.clash(s,b,a,game.clash(b,a),100);
+  assert(first<second);
+  assert(Impacts.pose(a,first).x>a.x);
+  assert.deepEqual(Impacts.frame(first).pending,[a]);
+  assert(Impacts.frame(second-1).visible.every(e=>e.mode!=="cleave"));
+  const contact=Impacts.frame(second);
+  assert.equal(contact.pending.length,0);
+  assert(contact.visible.some(e=>e.mode==="cleave"));
+  assert(!Impacts.frame(2000).visible.length);
+});
 test("Knockback stops at traps, walls, companions and doors",()=>{
   const s=stateFor("wurzeldom");
   const {level:l,player:p}=s;

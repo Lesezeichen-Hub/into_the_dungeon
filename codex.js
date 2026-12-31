@@ -343,6 +343,10 @@
         action(pages,"Lärm machen [L]",a.noise);
         action(pages,"Einen Zug warten",advanceTurn);
         header("Bestiarium");
+        para("Verfeindete Gruppen kämpfen untereinander. Bleib auf Abstand und durchsuche danach die Leichen. Stehst du oder dein Wachhund direkt neben einem Gegner, greift er euch zuerst an.");
+        for(const [group,kinds] of Object.entries(Combat.factions)){
+          para(group+" · "+kinds.map(kind=>enemyName({kind})).join(", "));
+        }
         for(const b of Object.values(Dungeon.bestiary))if(b.detail)para(b.name+" · "+b.detail);
       }
       if(tab==="chronicle"){

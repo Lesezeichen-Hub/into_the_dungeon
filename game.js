@@ -243,6 +243,7 @@
       log(`Dein Wachhund beißt zu. ${amount} Schaden.`);
       strike(enemy, amount);
     },g);
+    const rivalAction=Combat.skirmishes(state);
     for (const enemy of [...level.enemies]) {
       if(state.status!=="playing")break;
       if (enemy.hp <= 0) continue;
@@ -285,7 +286,21 @@
         adventure.onHit(enemy);
         damage(attack, `${enemyName(enemy)} trifft dich für ${attack} Schaden.`);
         if (state.status === "dead") break;
-      } else if (path > 1 && (shade ? !player.light || state.turns % 4 === 0 : state.turns % 2 === 0)) {
+        continue;
+      }
+      const canMove=shade ? !player.light || state.turns % 4 === 0 : state.turns % 2 === 0;
+      const rival=rivalAction(enemy,canMove&&!trail?.has(id));
+      if(rival?.target){
+        const target=rival.target;
+        const amount=adventure.clash(enemy,target);
+        const start=Math.max(performance.now(),attackEffect?.hitTime??0);
+        const hit=Impacts.clash(state,enemy,target,amount,start);
+        sound.clash(player,target,(hit-performance.now())/1000);
+        const result=target.hp<=0?"tötet":"trifft";
+        log(`${enemyName(enemy)} ${result} ${enemyName(target)} · −${amount} LP.`);
+      }else if(rival?.step){
+        Object.assign(enemy,rival.step);
+      }else if (path > 1 && canMove) {
         const step = directions.map(([dx, dy]) => [enemy.x + dx, enemy.y + dy])
           .find(([x, y]) => paths.get(key(x, y)) === path - 1 && !enemyAt(x, y)
             && !adventure.blocked(x,y) && !at(player,x,y) && !guards(state).some(g=>at(g,x,y)));

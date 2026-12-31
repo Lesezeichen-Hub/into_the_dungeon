@@ -2,6 +2,46 @@
   "use strict";
   const { directions, weapons, bestiary, isFloor, distances, key, at } = window.Dungeon;
   const clear=(l,x,y)=>isFloor(l,x,y)&&!l.props?.some(t=>at(t,x,y)&&["door","barricade"].includes(t.type));
+  const factions={
+    "Wächter":["skeleton","sentinel","confessor","digger"],
+    "Brut":["rat","slime","swarm","eater","mimic"],
+    "Verstoßene":["faceless","thief","twin"]
+  };
+  const faction=new Map(Object.entries(factions).flatMap(([name,kinds])=>kinds.map(id=>[id,name])));
+
+  // Only the active neighbourhood fights. Recheck occupancy after each actor moves.
+  function skirmishes(state){
+    const {level,player}=state;
+    const local=distances(level,player.x,player.y,6,clear);
+    const awake=e=>e.hp>0&&!e.frozen&&!e.iced&&faction.has(e.kind);
+    return function rivalAction(enemy,canMove){
+      const id=key(enemy.x,enemy.y);
+      if(!awake(enemy)||!local.has(id)||local.get(id)<=1)return;
+      const guards=Chronicle.guards(state);
+      if(guards.some(g=>Math.abs(g.x-enemy.x)+Math.abs(g.y-enemy.y)===1))return;
+      const occupied=new Map();
+      for(const e of level.enemies)if(e.hp>0)occupied.set(key(e.x,e.y),e);
+      for(const g of guards)occupied.set(key(g.x,g.y),g);
+      occupied.set(key(player.x,player.y),player);
+      // Take the shortest free route, but never divert a monster following a lure.
+      const range=canMove?Math.min(3,local.get(id)-1):1;
+      const queue=[{x:enemy.x,y:enemy.y,d:0}],seen=new Set([id]);
+      for(let i=0;i<queue.length;i++){
+        const {x,y,d,step}=queue[i];
+        for(const [dx,dy] of directions){
+          const a=x+dx,b=y+dy,k=key(a,b);
+          if(seen.has(k)||!local.has(k))continue;
+          seen.add(k);
+          const target=occupied.get(k);
+          if(target){
+            if(target!==player&&!guards.includes(target)&&awake(target)&&faction.get(target.kind)!==faction.get(enemy.kind)){
+              return step?{step}:{target};
+            }
+          }else if(d+1<range)queue.push({x:a,y:b,d:d+1,step:step??{x:a,y:b}});
+        }
+      }
+    };
+  }
 
   function zombieTarget({ level, player }) {
     const [dx, dy] = directions[player.dir];
@@ -236,5 +276,5 @@
     };
   }
 
-  window.Combat = { targeting, attack, zombieTarget, guardTurn, roomArea, blastTargets, repel };
+  window.Combat = { targeting, attack, zombieTarget, guardTurn, roomArea, blastTargets, repel, factions, skirmishes };
 })();
