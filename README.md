@@ -14,7 +14,8 @@ Im Hub **Hinzufügen → Lokales Modul** wählen, eine Gruppe auswählen und den
 | ← / → | Um 90° drehen |
 | Leertaste | Mit der ausgerüsteten Waffe angreifen |
 | E | Truhe öffnen, benachbarte Falle entschärfen oder Durchgang benutzen |
-| 1 bis 0, Q, R | Waffe ausrüsten |
+| W | Zwischen Grundarsenal und Bosswaffen wechseln |
+| 1 bis 0, Q, R | Waffe ausrüsten, auf der Bossseite mit 1 bis 8 |
 | H | Einen Heiltrank trinken |
 | Z | Mit dem Zombieherz einen Gegner als Wachhund binden |
 | I | Inventar, Ausrüstung und Talentbaum öffnen |
@@ -96,7 +97,7 @@ Mit Kopfhörern hörst du, auf welcher Seite sich Feuer und Gegner befinden. Das
 
 ## Waffen und Relikte
 
-Wähle die Waffe per Taste oder im Ausrüstungsgürtel und greife mit der Leertaste oder **Angriff** an. Schwert und neun Relikte stehen sofort bereit. Axt und Speer liegen in den ersten Beuteplätzen der entsprechenden Etagen. Alle zwölf Waffen können unbegrenzt oft eingesetzt werden. Ein Fehlschlag kostet einen Zug.
+Wähle die Waffe per Taste oder im Ausrüstungsgürtel und greife mit der Leertaste oder **Angriff** an. Schwert und neun Relikte stehen sofort bereit. Axt und Speer liegen in den ersten Beuteplätzen der entsprechenden Etagen. Acht weitere Waffen erbeutest du von den Sagenbossen. Alle 20 Waffen können unbegrenzt oft eingesetzt werden. Ein Fehlschlag kostet einen Zug.
 
 | Taste | Waffe | Wirkung |
 | --- | --- | --- |
@@ -114,6 +115,23 @@ Wähle die Waffe per Taste oder im Ausrüstungsgürtel und greife mit der Leerta
 | R | Hand Gottes | Vernichtet alle Gegner und Bosse im goldfarbenen Kartenbereich |
 
 Die Hand Gottes erfasst die offene Raumfläche um dich herum, auch hinter dir. Mauerecken und schmale Türen begrenzen die Wirkung. In einem Gang reicht sie bis zur nächsten Kreuzung. Beim Ausrüsten siehst du die Zahl der betroffenen Gegner. Auch in älteren Spielständen sind alle freigeschalteten Waffen unbegrenzt nutzbar.
+
+### Bosswaffen
+
+Besiege einen Sagenboss, um seine Waffe sofort zu erhalten. Drücke **W** oder klicke im Gürtel auf **Bosse** und wähle mit **1 bis 8**. Mit **W** kommst du zurück. Neben dem Totenkopf siehst du, welcher Boss dir noch fehlt.
+
+Die Trophäenwand unter **K** gilt für alle Figuren und Spielstände in diesem Browser. Bereits gesammelte Köpfe zählen rückwirkend. Beim Import einer Figur gelten die Trophäen am Zielort. Im Gottmodus sind alle acht Waffen von Anfang an verfügbar. Dort errungene Siege bleiben in der getrennten Sammlung.
+
+| Taste | Boss | Waffe | Angriff | Umbau in der Schmiede |
+| --- | --- | --- | --- | --- |
+| 1 | Bergtroll | Felskeule | 12 Schaden, zwei Felder Rückstoß und 8 Extraschaden beim Aufprall auf ein Hindernis | Bergsturz · 16 Aufprallschaden und ein Zug Betäubung |
+| 2 | Zentaur | Sternenbogen | 7 Schaden auf bis zu acht Felder, +2 pro Feld nach dem ersten | Sternschnuppe · durchbohrt das erste Ziel und trifft ein zweites |
+| 3 | Krampus | Rutenkette | 7 Schaden auf drei Spuren bis drei Felder weit, +6 Gold pro Todesstoß | Zehnt des Teufels · vier Felder Reichweite und +12 Gold pro Todesstoß |
+| 4 | Medusa | Gorgonenblick | 5 Schaden und zwei Züge Starre. Ein weiterer Treffer bricht die Starre für +12 Schaden. | Marmortod · +24 Schaden beim Brechen |
+| 5 | Minotaurus | Labrys | 9 Schaden in einer Reihe von vier Feldern, +5 pro zuvor getroffenem Gegner | Labyrinthspalter · sechs Felder Reichweite und +8 pro Gegner |
+| 6 | Fenrir | Fenrirs Fang | 9 Schaden, doppelt gegen Verwundete. Ein tödlicher Biss heilt 4 LP. | Mondhunger · 8 LP Heilung und drei Züge Blutung |
+| 7 | Tiefenorakel | Sternenbrut | Drei Arme treffen um Ecken bis zu vier Felder weit für je 7 Schaden und stoppen angekündigte Bossangriffe. | Tausend Arme · fünf Ziele auf bis zu sechs Feldern Wegstrecke |
+| 8 | Baphomet | Sabbatfeuer | 9 Schaden am Ziel und seinen direkten Nachbarn, dazu zwei Züge Brandschaden | Höllenkreis · zwei Felder Explosionsradius |
 
 ### Dämonische Schmiede
 

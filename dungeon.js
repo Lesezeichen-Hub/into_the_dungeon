@@ -14,7 +14,16 @@
     eye: { name: "Frostauge", damage: 5, range: 4, relic: true, duration: 770, detail: "Friert das erste Ziel in vier Feldern Reichweite für drei Gegnerzüge ein." },
     wheel: { name: "Ketzerrad", damage: 6, range: 5, relic: true, duration: 940, detail: "Sägekranz trifft auf Hin- und Rückweg alle Gegner in einer Linie von fünf Feldern." },
     hand: { name: "Hand Gottes", relic: true, duration: 1500, detail: "Tilgt alle Gegner im markierten Raum, auch Bosse. In schmalen Gängen wirkt sie bis zur nächsten Kreuzung." },
+    club: { name:"Felskeule", boss:"troll", damage:12, range:1, duration:670, detail:"Schleudert das Ziel zwei Felder zurück. Aufprall an Stein oder Türen kostet 8 LP." },
+    longbow: { name:"Sternenbogen", boss:"centaur", damage:7, range:8, duration:590, detail:"Schießt acht Felder weit. Jedes Feld nach dem ersten bringt +2 Schaden." },
+    chain: { name:"Rutenkette", boss:"krampus", damage:7, range:3, duration:680, detail:"Fegt über drei Spuren vor dir. Jeder Todesstoß bringt 6 Gold extra." },
+    gorgon: { name:"Gorgonenblick", boss:"medusa", damage:5, range:4, duration:760, detail:"Erstarrung für zwei Züge. Ein zweiter Blick zerschmettert die Starre für +12 Schaden." },
+    labrys: { name:"Labrys", boss:"minotaur", damage:9, range:4, duration:640, detail:"Eine Schneide durch vier Felder. Jeder weitere Gegner in der Reihe nimmt 5 Schaden mehr." },
+    fang: { name:"Fenrirs Fang", boss:"fenrir", damage:9, range:1, duration:420, detail:"Doppelter Schaden gegen verwundete Gegner. Ein Todesstoß heilt 4 LP." },
+    tendrils: { name:"Sternenbrut", boss:"oracle", damage:7, range:4, duration:820, detail:"Drei Fangarme jagen um Ecken und unterbrechen angekündigte Bossangriffe." },
+    sabbath: { name:"Sabbatfeuer", boss:"baphomet", damage:9, range:5, duration:880, detail:"Ein Feuerball trifft das Ziel und seine direkten Nachbarn. Sie brennen zwei Züge." },
   };
+  const bossWeapons=Object.keys(weapons).filter(id=>weapons[id].boss);
   const relics = Object.keys(weapons).filter(id => weapons[id].relic);
   const bestiary = {
     rat: { name: "Gruftratte", hp: 5, damage: 2, gold: 3 },
@@ -56,7 +65,7 @@
             torches: clampInt(floor.torches, 15, 0, 300),
             theme: themes.includes(floor.theme) ? floor.theme : themes[0],
             enemies: enemies.length ? enemies : ["rat", "skeleton"],
-            weapon: Object.hasOwn(weapons, floor.weapon) ? floor.weapon : null,
+            weapon: Object.hasOwn(weapons, floor.weapon)&&!weapons[floor.weapon].boss ? floor.weapon : null,
             boss: window.Myths?.isMyth(floor.boss)?floor.boss:floor.boss===true,
             ...(sections.some(s=>s?.architecture && s.architecture===floor.architecture)
               && floor.width>=15 && floor.height>=17 ? {architecture:floor.architecture} : {}),
@@ -401,6 +410,6 @@
     return isFloor(l,x,y)&&!l.upper&&(x*13+y*7)%9===1&&
       (sections[l.sections?.[y][x]]?.architecture??l.architecture)==="prison";
   }
-  window.Dungeon = { directions, weapons, relics, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key, randomFor, blade,
+  window.Dungeon = { directions, weapons, relics, bossWeapons, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key, randomFor, blade,
     sections, entrance, divideLevel, gap };
 })();

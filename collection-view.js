@@ -15,7 +15,8 @@ window.createCollectionView=function(key,current,sound){
   function notify(message){
     clearTimeout(timer);
     notices.push(message);
-    toast.textContent=message+(notices.length>1?"  +"+(notices.length-1):"")+"  [K]";
+    const prize=notices.find(text=>text.startsWith("Bosswaffe"));
+    toast.textContent=(prize??message)+(notices.length>1?"  +"+(notices.length-1):"")+(prize?"  [W]":"  [K]");
     toast.hidden=false;
     timer=setTimeout(clear,3200);
   }
@@ -77,6 +78,8 @@ window.createCollectionView=function(key,current,sound){
       node(detail,"strong","",name);
       node(detail,"small","",Myths.isMyth(id)?"Sagenboss · "+b.move:id!==kind?"Variante · "+b.name:heads.includes(id)?"Boss":"Grundform");
       node(detail,"p","",description);
+      const reward=DungeonCollection.rewards[id];
+      if(reward)node(detail,"small","",(data.trophies.has(id)?"Freigeschaltet · ":"Beute · ")+weapons[reward].name);
       node(detail,"small","","Basis · "+(b.hp+(Chronicle.variants[id]?2:0))+" LP · "+b.damage+" Schaden · "+b.gold+" Gold");
     }
     describe(selected);
@@ -98,6 +101,8 @@ window.createCollectionView=function(key,current,sound){
       plate(hook,mounts[have?id:"empty"]);
       node(hook,"b","",have||data.seen.has(id)?entries[id].name:"Unbekannt");
       if(data.marks[id]!==undefined)node(hook,"small","",bossName(id,data.marks[id]));
+      const reward=DungeonCollection.rewards[id];
+      if(have&&reward)node(hook,"small","","W · "+weapons[reward].name);
     }
     node(body,"p","","Auf jeder Plakette steht der Name des zuletzt besiegten Bosses dieser Art.");
   }
@@ -134,6 +139,10 @@ window.createCollectionView=function(key,current,sound){
         body.querySelector('.skin-rack [aria-pressed="true"]').focus({preventScroll:true});
       });
       plate(b,looks[kind][data.skins[kind]]);
+      if(w.boss&&!data.trophies.has(w.boss)){
+        b.disabled=true;
+        b.title=w.name+" · Sieg über "+bestiary[w.boss].name;
+      }
     }
     node(body,"strong","",weapons[weapon].name+" · Optik wählen");
     const options=node(body,"div","skin-options");

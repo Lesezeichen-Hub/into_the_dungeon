@@ -25,6 +25,20 @@
   const settings = $("settings");
   if (/^\/modules\/\d+$/.test(base)) $("hub-link").hidden = false;
   const weaponButtons = new Map();
+  const {bossWeapons}=Dungeon;
+  let bossPage=false,rackOwner;
+  function showRack(bosses){
+    bossPage=bosses;
+    const count=bossWeapons.filter(id=>state.player.owned.includes(id)).length;
+    $("gear-title").textContent=bosses?"Bosswaffen":"Waffen";
+    $("rack-label").textContent=bosses?"Arsenal":"Bosse "+count+"/"+bossWeapons.length;
+    $("weapon-page").title=bosses?"Zum Arsenal wechseln (W)":"Bosswaffen anzeigen (W)";
+    for(const [kind,{button}] of weaponButtons)button.hidden=Boolean(weapons[kind].boss)!==bosses;
+  }
+  $("weapon-page").onclick=()=>{
+    showRack(!bossPage);
+    $("view").focus({preventScroll:true});
+  };
   const keypad = new Map([
     ["b", "bomb"], ["Escape", "cancel"],
     ["ArrowUp", "forward"], ["ArrowDown", "back"], ["ArrowLeft", "left"], ["ArrowRight", "right"],
@@ -359,12 +373,15 @@
     if(execution||critical)sound.play(execution?"execution":"critical",Math.max(0,(time-performance.now())/1000));
     if(weapon!=="bomb"||boss(enemy.kind))Impacts.hit(state,enemy,weapon,time,critical);
     if (enemy.hp <= 0) {
+      const prize=DungeonCollection.rewards[enemy.kind];
+      const fresh=prize&&!state.player.owned.includes(prize);
       collection.slay(state,enemy);
       state.player.gold += gold;
       const part=Forge.collect(state,enemy);
       log(`${name} besiegt. +${gold} Gold · ${part}`);
       gainXP(boss(enemy.kind) ? 30 : gold + 3);
       adventure.death(enemy);
+      if(fresh)log("Bosswaffe freigeschaltet · "+weapons[prize].name+" [W]");
     } else {
       log(`${name} hat noch ${enemy.hp} LP.`);
     }
@@ -575,7 +592,7 @@
         loot.push("1 Omen");
       }
       if (chest.potion) loot.push("1 Heiltrank");
-      if (chest.weapon && !state.player.owned.includes(chest.weapon)) {
+      if (chest.weapon && !weapons[chest.weapon].boss && !state.player.owned.includes(chest.weapon)) {
         state.player.owned.push(chest.weapon);
         loot.push(weapons[chest.weapon].name);
       }
@@ -658,6 +675,7 @@
         if (!state.player.owned.includes(action)) return;
         if (state.player.weapon !== action) sound.play("equip");
         state.player.weapon = action;
+        if(Boolean(weapons[action].boss)!==bossPage)showRack(!bossPage);
     }
     reveal();
     update();
@@ -665,7 +683,8 @@
 
   function damageText(kind, bonus) {
     const hits=kind==="wheel"?(Forge.active(state,kind)?"3 × ":"2 × "):"";
-    return `${hits}${weapons[kind].damage + bonus} Schaden`;
+    const extra=["longbow","labrys","fang","gorgon","club"].includes(kind)?"+":"";
+    return `${hits}${weapons[kind].damage + bonus}${extra} Schaden`;
   }
 
   function onStairs(){
@@ -674,6 +693,11 @@
   function update() {
     const { player, status, depth, seed } = state;
     collection.check(state);
+    if(rackOwner!==player){
+      rackOwner=player;
+      bossPage=Boolean(weapons[player.weapon].boss);
+    }
+    showRack(bossPage);
     const m=state.meta;
     if(adventure.divine())Object.assign(player,{bombs:99,potions:99,hearts:99});
     const leader=state.level.enemies.find(e=>e.hp>0&&boss(e.kind));
@@ -767,8 +791,13 @@
       button.style.setProperty("--rune",mod.color);
       button.title=button.dataset.baseTitle+(forged?" · "+mod.name+" · "+mod.detail:"");
       button.disabled = !owned || status !== "playing";
+      button.classList.toggle("boss-locked",!owned&&Boolean(weapons[kind].boss));
       button.setAttribute("aria-pressed", String(player.weapon === kind));
-      if (!owned) description.textContent = "Noch verborgen";
+      if (!owned&&weapons[kind].boss){
+        const name=bestiary[weapons[kind].boss].name;
+        description.textContent="☠ "+name;
+        button.title="Besiege "+name+" · "+button.dataset.baseTitle;
+      }else if (!owned) description.textContent = "Noch verborgen";
       else if (kind === "hand") description.textContent = "Ganzer Raum";
       else description.textContent = damageText(kind, power(kind));
     }
@@ -883,8 +912,8 @@
     button.className = "weapon";
     button.type = "button";
     button.dataset.action = kind;
-    const hotkey = "1234567890qr"[index];
-    keypad.set(hotkey, kind);
+    const hotkey = weapon.boss?String(bossWeapons.indexOf(kind)+1):"1234567890qr"[index];
+    if(!weapon.boss)keypad.set(hotkey, kind);
     button.dataset.baseTitle = `${weapon.name} (${hotkey.toUpperCase()}) · ${weapon.detail}`;
     const icon = iconArt[kind];
     icon.setAttribute("aria-hidden", "true");
@@ -1008,6 +1037,11 @@
   document.addEventListener("keydown", event => {
     if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target === $("volume") && event.key.startsWith("Arrow")) return;
+    if(event.key.toLowerCase()==="w"){
+      event.preventDefault();
+      if(!event.repeat)$("weapon-page").click();
+      return;
+    }
     if(event.key.toLowerCase()==="k"){
       event.preventDefault();
       if(!event.repeat&&!thrown)collection.open();
@@ -1018,7 +1052,8 @@
     if(event.key.toLowerCase()==="l"&&state.status==="playing"&&!event.repeat&&!thrown){
       event.preventDefault();sound.start();adventure.noise();update();return;
     }
-    const action = keypad.get(event.key.toLowerCase()) ?? keypad.get(event.key);
+    const action = bossPage&&/^[1-8]$/.test(event.key)?bossWeapons[Number(event.key)-1]:
+      keypad.get(event.key.toLowerCase()) ?? keypad.get(event.key);
     if (!action || (action === "attack" && event.target.closest("button, a"))) return;
     event.preventDefault();
     if (event.repeat && !["forward", "back", "left", "right"].includes(action)) return;

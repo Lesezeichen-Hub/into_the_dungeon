@@ -259,7 +259,10 @@
         }
         const row=node(detail,"div",undefined,"actions");
         const price=Forge.missing(s,selected)*Forge.partPrice;
-        if(!p.owned.includes(selected))node(row,"p","Du musst diese Waffe zuerst finden.");
+        if(!p.owned.includes(selected)){
+          const owner=Dungeon.weapons[selected].boss;
+          node(row,"p",owner?"Besiege zuerst "+Dungeon.bestiary[owner].name+".":"Du musst diese Waffe zuerst finden.");
+        }
         else if(made){
           action(row,Forge.active(s,selected)?"Deaktivieren":"Aktivieren",()=>{
             Forge.toggle(s,selected);

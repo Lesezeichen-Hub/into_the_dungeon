@@ -243,6 +243,43 @@ window.createGameAudio = function createGameAudio(storageKey) {
         tone(367, 84, .51, .08, .42, "sawtooth");
         for (let i = 0; i < 12; i++) burst(1830, 450, .095, .17, .068 * i);
         break;
+      case "club":
+        burst(450,95,.38,.42,0,.12);
+        tone(148,31,.46,.32,.23);
+        burst(1350,90,.33,.32,.24);
+        break;
+      case "longbow":
+        tone(290,85,.18,.16,.08,"triangle");
+        burst(6900,740,.27,.25,.1);
+        chime(1244,.08,.54,delay+.22);
+        break;
+      case "chain":
+        for(let i=0;i<5;i++){
+          burst(4100,940,.12,.19,.075*i);
+          chime(i%2?784:1175,.055,.23,delay+.075*i);
+        }
+        break;
+      case "gorgon":
+        burst(2300,6400,.55,.23,0,.19);
+        for(const hz of [630,651,1260])tone(hz,hz/2,.45,.05,.22,"triangle");
+        break;
+      case "labrys":
+        for(const t of [0,.16])burst(280,2450,.26,.38,t,.11);
+        chime(196,.17,.57,delay+.3);
+        break;
+      case "fang":
+        tone(185,47,.34,.12,0,"sawtooth");
+        for(const t of [.09,.14,.18])burst(1900,150,.13,.26,t);
+        break;
+      case "tendrils":
+        for(let i=0;i<6;i++)tone(64+i*19,290-i*32,.21,.095,.075*i,"triangle");
+        burst(780,85,.47,.29,.26);
+        break;
+      case "sabbath":
+        tone(59,166,.38,.2,0,"triangle");
+        burst(1450,85,.63,.54,.27);
+        tone(145,28,.58,.28,.3);
+        break;
       case "hand":
         for (const hz of [146.83, 220, 293.66, 369.99, 440]) {
           voice("triangle", hz * .985, hz, 1.95, .09, delay, .48);

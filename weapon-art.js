@@ -117,6 +117,136 @@ window.weaponArt = function weaponArt(art, noise, icons) {
     eye(r,20,23,gold);
   });
 
+  // The trophy weapons share the same grip position for the hand and the belt.
+  function grip(r){
+    r(dark,15,16,10,24);r(rust,17,17,6,22);r(brass,17,18,2,20);
+    for(let i=22;i<39;i+=4){r(dark,16,i,8,2);r(brass,16,i,4,1);}
+    r(brass,15,36,10,3);r(bone,16,36,5,1);
+  }
+  function mirror(p){
+    return (color,points)=>{
+      p(color,points);
+      p(color,points.map(([x,y])=>[40-x,y]));
+    };
+  }
+  icons.club=art(40,40,(r,p)=>{
+    grip(r);
+    const both=mirror(p);
+    both(dark,[[20,2],[9,1],[6,9],[7,20],[15,28],[20,28]]);
+    both(rust,[[20,4],[10,3],[8,9],[9,19],[15,26],[20,26]]);
+    for(const x of [10,14,19,24,28]){
+      p(x>20?"#5f2d25":"#d08442",[[x,4],[x+2,5],[x+1,19],[13+x/3,25],[x,16]]);
+    }
+    for(const y of [7,17]){
+      r(dark,6,y,28,6);r(shade,7,y+1,26,4);r(steel,8,y+1,17,1);
+      for(const x of [10,18,26])r(bone,x,y+2,2,2);
+      both(steel,[[8,y],[0,y-4],[7,y+5]]);
+      both(white,[[8,y],[0,y-4],[7,y+2]]);
+    }
+    disc(r,dark,20,13,4);disc(r,brass,20,13,3);r(bone,19,11,2,3);
+  });
+  icons.longbow=art(40,40,(r,p)=>{
+    for(let i=0;i<38;i++)r(ice,5+Math.round(Math.abs(i-19)*.24),i+1,1,1);
+    for(const dy of [-1,1]){
+      const limb=(c,pts)=>p(c,pts.map(([x,y])=>[x,20+dy*y]));
+      limb(dark,[[18,0],[18,6],[9,13],[9,20],[19,17],[16,15],[26,7],[25,0]]);
+      limb(brass,[[19,0],[20,6],[11,14],[10,19],[17,17],[14,15],[25,6],[23,0]]);
+      limb(gold,[[19,0],[20,7],[11,14],[10,19],[13,15],[23,7],[21,0]]);
+      limb(ice,[[24,7],[27,14],[18,11]]);
+      limb(white,[[24,7],[27,14],[22,10]]);
+    }
+    r(dark,1,18,33,5);r(ice,2,19,33,2);r(white,8,19,24,1);
+    p(ice,[[29,14],[40,20],[29,26],[32,20]]);p(white,[[29,14],[40,20],[32,20]]);
+    disc(r,brass,21,20,4);disc(r,ice,21,20,2);r(white,20,19,2,1);
+  });
+  icons.chain=art(40,40,(r,p)=>{
+    grip(r);
+    for(const side of [-1,0,1]){
+      const x=20+side*13,y=6+Math.abs(side)*4;
+      for(let j=1;j<=6;j++){
+        const u=Math.round(20+(x-20)*j/6),v=Math.round(27+(y-27)*j/6);
+        disc(r,dark,u,v,3);disc(r,j%2?steel:shade,u,v,2);r(white,u-1,v-1,2,1);r(dark,u,v,1,2);
+      }
+      p(steel,[[x-5,y+5],[x-7,y-4],[x-2,y-2],[x,y-6],[x+3,y-2],[x+6,y-4],[x+5,y+5]]);
+      disc(r,dark,x,y,5);disc(r,brass,x,y,4);r(gold,x-3,y-2,3,4);
+      r(dark,x-4,y+1,9,1);r(blood,x-1,y,3,4);r(white,x-2,y-3,3,1);
+    }
+    r(gold,13,26,14,2);
+  });
+  const jade="#48cf85",lime="#bcff64",teal="#176365";
+  icons.gorgon=art(40,40,(r,p)=>{
+    grip(r);
+    for(const s of [-1,1]){
+      for(let i=0;i<3;i++){
+        const x=20+s*(5+i*5),y=4+i*6;
+        for(const outline of [true,false])for(let j=12;j>=0;j--){
+          const a=Math.round(x+s*Math.sin(j/2)*3);
+          if(outline)disc(r,dark,a,y+j,3);
+          else {disc(r,teal,a,y+j,2);r(jade,a-1,y+j,1,1);}
+        }
+        r(jade,x-3,y-2,7,5);r(lime,x+s,y-1,2,2);r(blood,x+3*s,y+2,1,3);
+      }
+    }
+    p(dark,[[9,11],[20,6],[31,11],[29,23],[20,32],[11,23]]);
+    p(steel,[[11,13],[20,8],[29,13],[27,23],[20,30],[13,23]]);
+    eye(r,20,17,lime);r(dark,17,25,7,2);r(white,17,25,1,3);r(white,23,25,1,3);
+  });
+  icons.labrys=art(40,40,(r,p)=>{
+    grip(r);
+    const both=mirror(p);
+    both(dark,[[21,9],[11,7],[2,0],[0,17],[5,30],[12,21],[20,19]]);
+    both(shade,[[20,10],[9,7],[3,2],[1,17],[5,28],[11,20],[20,18]]);
+    both(steel,[[3,2],[7,9],[6,16],[9,22],[5,28],[1,17]]);
+    both(white,[[3,2],[3,15],[5,28],[1,17]]);
+    both(brass,[[21,13],[10,8],[9,12],[12,17],[20,15]]);
+    both(bone,[[18,15],[12,9],[10,1],[15,7],[20,10]]);
+    disc(r,dark,20,15,6);disc(r,rust,20,15,5);
+    p(gold,[[16,15],[20,10],[24,15],[20,20]]);disc(r,blood,20,15,2);
+  });
+  icons.fang=art(40,40,(r,p)=>{
+    grip(r);
+    p(dark,[[3,0],[12,7],[28,11],[34,19],[24,31],[12,26],[6,16]]);
+    p(steel,[[4,2],[12,8],[27,12],[32,19],[23,28],[14,25],[8,16]]);
+    p(bone,[[4,2],[10,8],[23,14],[19,15],[25,19],[18,18],[21,24],[12,18]]);
+    p(white,[[4,2],[9,10],[17,22],[10,16]]);
+    for(let i=0;i<3;i++){
+      const x=14+i*6;
+      p(teal,[[x,25],[x+4,32],[x+11,15]]);
+      p(ice,[[x,25],[x+2,28],[x+11,15]]);
+    }
+    disc(r,dark,21,26,4);disc(r,ice,21,26,3);r(dark,20,24,2,5);
+  });
+  icons.tendrils=art(40,40,(r,p)=>{
+    grip(r);
+    for(const s of [-1,1])for(const inner of [0,1]){
+      for(const layer of [0,1,2])for(let j=0;j<=28;j++){
+        const x=Math.round(20+s*(j*.62+6*Math.sin(j*.29)-inner*6));
+        const y=Math.round(30-j*.73+4*Math.sin(j*.2)-inner*5);
+        const w=j<18?4:2;
+        if(layer===0)disc(r,dark,x,y,w+1);
+        if(layer===1)disc(r,teal,x,y,w);
+        if(layer===2){
+          r(jade,x-1,y-w,2,2);
+          if(j%4===0)disc(r,"#ff80ac",x-s*w,y,1);
+        }
+      }
+    }
+    eye(r,20,13,brass);r(ice,19,23,3,5);
+  });
+  icons.sabbath=art(40,40,(r,p)=>{
+    grip(r);
+    const both=mirror(p);
+    both(blood,[[20,0],[15,9],[10,5],[9,20],[20,22]]);
+    both(gold,[[20,5],[18,11],[14,10],[16,19],[20,17]]);
+    both(dark,[[20,17],[12,12],[6,10],[3,2],[1,14],[8,23],[13,22],[17,31],[20,31]]);
+    both(rust,[[15,17],[6,12],[3,5],[3,13],[8,21]]);
+    both(brass,[[15,17],[6,12],[3,5],[5,14],[9,18]]);
+    both(bone,[[20,15],[10,14],[13,23],[18,30],[20,30]]);
+    both(dark,[[19,21],[12,17],[15,23],[18,23]]);
+    r(blood,14,20,3,2);r(blood,23,20,3,2);r(dark,19,25,2,3);
+    r(rust,19,14,2,6);r(rust,17,17,6,1);
+  });
+
   const clamp = value => Math.max(0, Math.min(1, value));
   const pulse = t => Math.sin(Math.PI * clamp(t));
   const tau = Math.PI * 2;
@@ -154,7 +284,8 @@ window.weaponArt = function weaponArt(art, noise, icons) {
   }
 
   function held(ctx,kind,bob,now,t,forged) {
-    const relic = window.Dungeon.weapons[kind].relic;
+    const weapon=window.Dungeon.weapons[kind];
+    const relic = weapon.relic||weapon.boss;
     const swing = pulse(t), recoil = pulse(t*1.6);
     let x = relic ? 377 : 374;
     let y = 273 + bob * 1.7 + Math.sin(now/380)*1.5;
@@ -172,10 +303,19 @@ window.weaponArt = function weaponArt(art, noise, icons) {
       case "eye": y -= swing*38; size += swing*13; x -= swing*30; break;
       case "wheel": y += pulse(t)*178; angle += swing*2; break;
       case "hand": y += swing*175; break;
+      case "club": x-=swing*70; y-=pulse(t*3)*55+swing*43; angle+=pulse(t*3)*.65-swing*.88; break;
+      case "longbow": x-=swing*97; angle+=swing*.35; y+=swing*12; size+=recoil*26; break;
+      case "chain": x-=swing*88; angle+=Math.sin(t*13)*swing*.65; y-=swing*20; break;
+      case "gorgon": x-=swing*130; y-=swing*23; angle+=swing*.12; break;
+      case "labrys": x-=swing*198; angle-=swing*1.26; y-=recoil*56; break;
+      case "fang": x-=recoil*153; angle-=recoil*.95; y-=pulse(t*3)*37; break;
+      case "tendrils": x-=swing*68; y-=recoil*47; angle+=Math.sin(t*20)*swing*.15; break;
+      case "sabbath": x-=recoil*64; y-=recoil*38; angle-=swing*.62; break;
     }
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     ctx.rotate(angle);
+    if(kind==="longbow")ctx.scale(-1,1);
     const offset = relic ? -size*.48 : -27;
     if ((kind !== "hook" || !t)&&!(forged&&kind==="axe"&&t)) {
       ctx.drawImage(icons[kind], offset, -size, size, size);
@@ -190,6 +330,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
       }
     }
     if (!relic || !["wheel","eye","hand","bell"].includes(kind)) {
+      if(kind==="longbow")ctx.translate(0,-size*.42);
       ctx.fillStyle = "#2b1923";
       ctx.fillRect(-18,-28,39,96);
       for (let finger=0; finger<3; finger++) {
@@ -393,13 +534,103 @@ window.weaponArt = function weaponArt(art, noise, icons) {
         ctx.drawImage(icons.wheel,-size/2,-size/2,size,size);
         break;
       }
+      case "club": {
+        const u=clamp((t-.36)/.64);
+        ctx.globalAlpha=pulse(u);
+        for(let i=0;i<9;i++){
+          const a=i*tau/9,c=Math.cos(a)*u,s=Math.sin(a)*u*.42;
+          line(ctx,dark,4,[[x,y+42],[x+c*38,y+42+s*38],[x+c*64+6,y+42+s*55],[x+c*102,y+42+s*108]]);
+        }
+        ring(ctx,brass,x,y+42,u*130,u*37,4);
+        burst(ctx,x,y+40,u,rust,58);
+        break;
+      }
+      case "longbow": {
+        const u=clamp((t-.12)/.3),ax=325+(x-325)*u,ay=200+(y-200)*u-22*pulse(u);
+        ctx.globalAlpha=clamp((.69-t)*4)*clamp(t*10);
+        const trail=[[325,200],[ax,ay]];
+        line(ctx,ice,5,trail);line(ctx,white,2,trail);
+        const a=Math.atan2(y-200-22*Math.PI*Math.cos(u*Math.PI),x-325);
+        const barb=d=>[ax-14*Math.cos(a+d),ay-14*Math.sin(a+d)];
+        line(ctx,ice,4,[barb(.63),[ax,ay],barb(-.63)]);
+        spark(ctx,white,ax,ay,10);
+        for(const [a,b] of points)ring(ctx,ice,a,b,24*pulse(u),24*pulse(u),2);
+        break;
+      }
+      case "chain":
+      case "tendrils": {
+        const chain=kind==="chain",reach=clamp(Math.min(t/.42,(1-t)/.37));
+        const count=chain?3:forged?5:3;
+        for(let i=0;i<count;i++){
+          const side=i-(count-1)/2;
+          const [a,b]=chain?[x+side*94,y]:points[i]??[x+side*75,y+side*15];
+          const path=[];
+          for(let j=0;j<=24;j++){
+            const u=j/24*reach;
+            const curl=Math.sin(u*9-t*12+i)*Math.sin(u*Math.PI);
+            path.push([325+(a-325)*u+curl*(chain?10:29),212+(b-212)*u-56*pulse(u)+curl*21]);
+          }
+          ctx.globalAlpha=clamp(power*3);
+          line(ctx,dark,chain?6:14,path);line(ctx,chain?steel:teal,chain?3:10,path);
+          for(let j=0;j<24;j+=2){
+            const [px,py]=path[j];
+            ring(ctx,chain?gold:jade,px,py,chain?4:3,2,2);
+          }
+          const [px,py]=path.at(-1);
+          spark(ctx,chain?gold:blood,px,py,7);
+        }
+        break;
+      }
+      case "gorgon": {
+        const ray=[[358-130*power,187-23*power],[x,y]];
+        ctx.globalAlpha=power;
+        line(ctx,teal,14,ray);line(ctx,lime,6,ray);line(ctx,white,2,ray);
+        ring(ctx,lime,x,y,48*power,23*power,3);ring(ctx,white,x,y,7*power,19*power,3);
+        burst(ctx,x,y,(t-.4)/.6,steel,47);
+        break;
+      }
+      case "labrys":
+        ctx.globalAlpha=power;
+        for(const [a,b] of points)for(const s of [-1,1]){
+          const arc=[];
+          for(let i=0;i<24;i++){
+            const u=i/24;
+            arc.push([a+s*(83-166*u),b+40-80*u-33*pulse(u)*power]);
+          }
+          line(ctx,rust,11,arc);line(ctx,gold,5,arc);line(ctx,white,2,arc);
+        }
+        break;
+      case "fang":
+        ctx.globalAlpha=power;
+        for(let i=-1;i<=1;i++)for(const s of [-1,1]){
+          const a=x+i*19,b=y+s*(68-53*power);
+          const tooth=[[a+10,b+s*42],[a,b],[a-10,b-s*21]];
+          line(ctx,teal,13,tooth);line(ctx,ice,7,tooth);line(ctx,white,3,tooth);
+        }
+        burst(ctx,x,y,(t-.37)*1.6,blood,45);
+        break;
+      case "sabbath": {
+        const u=clamp(t/.42),v=clamp((t-.42)/.58);
+        const a=341+(x-341)*u,b=171+(y-171)*u-30*pulse(u);
+        ctx.globalAlpha=clamp(power*3);
+        const radius=(forged?135:88)*v;
+        ring(ctx,blood,a,b+24*v,radius,radius*.35,5);
+        for(let i=0;i<36;i++){
+          const angle=i*tau/36,px=a+Math.cos(angle)*radius,py=b+24*v+Math.sin(angle)*radius*.35;
+          const h=12+noise(i,frame)*46;
+          line(ctx,blood,9,[[px,py],[px+3,py-h*.55],[px-6,py-h]]);
+          line(ctx,gold,4,[[px,py],[px+3,py-h*.55]]);
+        }
+        break;
+      }
       case "hand":
         judgment(ctx,t,points);
         break;
     }
     ctx.restore();
     if(kind !== "hand" && attack.targets.length) {
-      for(const point of points) burst(ctx,point[0],point[1],(t-.38)*1.8,kind === "eye" ? ice : gold);
+      const color=window.Dungeon.weapons[kind].boss?Forge.recipes[kind].color:kind==="eye"?ice:gold;
+      for(const point of points) burst(ctx,point[0],point[1],(t-.38)*1.8,color);
     }
   }
   return draw;

@@ -14,7 +14,15 @@
     bell:{name:"Mauerbrecher",cost:{bone:2,ember:1},color:"#ffe49c",detail:"Radius 3. Wer gegen eine Wand oder Tür prallt, erleidet 14 statt 4 Aufprallschaden."},
     eye:{name:"Zwillingsfrost",cost:{venom:1,ember:1},color:"#75fff7",detail:"Ein zweiter Strahl friert den nächsten Gegner in der Schusslinie oder im Umkreis von 2 Feldern um das erste Ziel ein."},
     wheel:{name:"Dritte Schneide",cost:{bone:2,venom:1},color:"#ffbb8c",detail:"Das Rad durchsägt die gesamte Reihe ein drittes Mal."},
-    hand:{name:"Feuergericht",cost:{ember:3,bone:1,venom:1},color:"#ffcf53",detail:"Nach dem Urteil regnet 3 Züge lang Feuer im markierten Bereich. Gegner darin verlieren je Zug 8 LP."}
+    hand:{name:"Feuergericht",cost:{ember:3,bone:1,venom:1},color:"#ffcf53",detail:"Nach dem Urteil regnet 3 Züge lang Feuer im markierten Bereich. Gegner darin verlieren je Zug 8 LP."},
+    club:{name:"Bergsturz",cost:{bone:3,ember:1},color:"#ecae65",detail:"16 Aufprallschaden. Überlebende werden für einen Zug betäubt."},
+    longbow:{name:"Sternschnuppe",cost:{ember:2,venom:1},color:"#8cdaff",detail:"Der Pfeil durchbohrt sein erstes Ziel und trifft auch das zweite."},
+    chain:{name:"Zehnt des Teufels",cost:{bone:2,ember:2},color:"#ffb137",detail:"Die Kette reicht vier Felder weit. Jeder Todesstoß bringt 12 Gold extra."},
+    gorgon:{name:"Marmortod",cost:{venom:3,bone:1},color:"#8cff65",detail:"Beim Zerschmettern der Starre entstehen 24 statt 12 Extraschaden."},
+    labrys:{name:"Labyrinthspalter",cost:{bone:3,ember:2},color:"#ff8049",detail:"Die Schneide reicht sechs Felder weit. Jeder weitere Treffer erhält +8 Schaden."},
+    fang:{name:"Mondhunger",cost:{venom:2,bone:2},color:"#50ffe0",detail:"Ein Todesstoß heilt 8 LP und der Biss verursacht drei Züge lang Blutungen."},
+    tendrils:{name:"Tausend Arme",cost:{venom:2,ember:2},color:"#47ffc2",detail:"Fünf Arme erreichen Ziele auf bis zu sechs Feldern Wegstrecke."},
+    sabbath:{name:"Höllenkreis",cost:{ember:3,venom:2},color:"#ff4192",detail:"Der Feuerball erfasst alle Gegner im Umkreis von zwei Feldern."}
   };
   const fresh=()=>({parts:{bone:0,venom:0,ember:0},made:[],off:[]});
   function valid(f,owned){

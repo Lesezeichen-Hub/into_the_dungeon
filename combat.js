@@ -143,8 +143,25 @@
       return { targets: within(area) };
     }
     const targets = [];
+    if(kind==="tendrils"){
+      const area=distances(level,player.x,player.y,forged?6:weapon.range,clear);
+      const distance=e=>area.get(key(e.x,e.y));
+      return {targets:within(area).sort((a,b)=>distance(a)-distance(b)).slice(0,forged?5:3)};
+    }
+    if(kind==="chain"){
+      for(const side of [0,-1,1]){
+        const x=player.x-dy*side,y=player.y+dx*side;
+        if(side&&!clear(level,x,y))continue;
+        for(let i=1;i<=(forged?4:weapon.range);i++){
+          if(!clear(level,x+dx*i,y+dy*i))break;
+          const hit=living.find(e=>at(e,x+dx*i,y+dy*i));
+          if(hit)targets.push(hit);
+        }
+      }
+      return {targets};
+    }
     const throwing=forged&&kind==="axe";
-    const range=throwing?4:weapon.range;
+    const range=throwing?4:forged&&kind==="labrys"?6:weapon.range;
     for (let step = 1; step <= range; step++) {
       const x = player.x + dx * step, y = player.y + dy * step;
       if (!clear(level, x, y)) break;
@@ -156,9 +173,14 @@
           if (adjacent) targets.push(adjacent);
         }
       }
-      if(center&&kind==="eye"&&forged){
+      if(center&&forged&&(kind==="eye"||kind==="longbow")){
         if(targets.length===2)break;
-      }else if (center && !throwing && !["spear", "wheel", "maw"].includes(kind)) break;
+      }else if (center && !throwing && !["spear", "wheel", "maw","labrys"].includes(kind)) break;
+    }
+    if(kind==="sabbath"&&targets.length){
+      const [hit]=targets;
+      const area=distances(level,hit.x,hit.y,forged?2:1,clear);
+      targets.push(...within(area).filter(e=>e!==hit));
     }
     const line=throwing?[...targets]:[];
     if (kind === "axe") {
@@ -222,10 +244,28 @@
     }
     const splashDamage=kind==="hook"?6:8;
     for(const enemy of splash)if(!targets.includes(enemy))strike(enemy,splashDamage);
-    for (const enemy of targets) {
-      const amount = kind === "hand" ? enemy.hp : weapon.damage + bonus+(splash.includes(enemy)?splashDamage:0);
+    for (const [index,enemy] of targets.entries()) {
+      if(enemy.hp<=0)continue;
+      let amount = kind === "hand" ? enemy.hp : weapon.damage + bonus+(splash.includes(enemy)?splashDamage:0);
+      if(kind==="longbow")amount+=2*(Math.abs(enemy.x-player.x)+Math.abs(enemy.y-player.y)-1);
+      if(kind==="labrys")amount+=index*(forged?8:5);
+      if(kind==="gorgon"&&enemy.frozen)amount+=forged?24:12;
+      if(kind==="fang"){
+        const full=bestiary[enemy.kind].hp+(enemy.variant?2:0)+(state.meta.mode==="endless"?state.depth*2:0);
+        if(enemy.hp<full)amount*=2;
+      }
       const drained = Math.min(amount, enemy.hp, forged?10:6);
       strike(enemy, amount);
+      if(kind==="chain"&&enemy.hp<=0){
+        const extra=forged?12:6;
+        player.gold+=extra;
+        log(`Die Kette kassiert. +${extra} Gold.`);
+      }
+      if(kind==="fang"&&enemy.hp<=0){
+        const heal=Math.max(0,Math.min(forged?8:4,maxHealth()-player.health));
+        player.health+=heal;
+        if(heal)log(`Fenrir stillt seinen Hunger. +${heal} LP.`);
+      }
       if (kind === "chalice") {
         const recovery = Math.min(drained, maxHealth() - player.health);
         player.health += recovery;
@@ -235,6 +275,18 @@
         }
       }
       if (enemy.hp <= 0) continue;
+      if(kind==="club"&&forged)enemy.frozen=Math.max(enemy.frozen||0,1);
+      if(kind==="gorgon"){
+        if(enemy.frozen)delete enemy.frozen;
+        else enemy.frozen=2;
+      }
+      if(kind==="fang"&&forged)enemy.bleeding=3;
+      if(kind==="sabbath")enemy.burning=Math.max(enemy.burning||0,2);
+      if(kind==="tendrils"&&enemy.aimAt){
+        delete enemy.aimAt;
+        enemy.cooldown=2;
+        log("Die Fangarme unterbrechen den Bossangriff.");
+      }
       const ailment=forged&&Forge.ailments[kind];
       if(ailment)enemy[ailment.status]=ailment.turns;
       if (kind === "wheel"){
@@ -252,6 +304,7 @@
     }
     for(const e of line.reverse())if(e.hp>0)strike(e,Math.ceil((weapon.damage+bonus)/2));
     if (kind === "bell") repel(level, player, targets, player, strike, Chronicle.guards(state),launch,forged?14:4);
+    if (kind === "club") repel(level,player,targets,player,strike,Chronicle.guards(state),launch,forged?16:8);
     if (kind === "hand") log(`Das Urteil fällt. ${targets.length} Gegner ausgelöscht.`);
     return effect;
   }

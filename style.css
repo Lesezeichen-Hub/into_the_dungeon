@@ -202,8 +202,17 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
 }
 
 /* Each slot keeps the hotkey, pixel icon and name visible. */
-.gear { display: flex; flex-direction: column; gap: 9px; }
+.gear { display: flex; flex-direction: column; gap: 9px; container-type:inline-size; }
 .gear-head { gap: 5px; }
+#weapon-page { color:var(--gold); }
+@container (max-width: 290px) {
+  .gear-head h2 { font-size:14px; }
+  .gear-head .quiet { padding:4px; font-size:10px; }
+  .weapon b { overflow-wrap:anywhere; }
+}
+@container (max-width: 245px) {
+  .gear-head h2 { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+}
 .gear-head > span { text-align: right; color: var(--gold); }
 .weapons { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; flex: 1; }
 .weapon {
@@ -229,6 +238,8 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
 .weapon[aria-pressed=true] kbd { color: #23170f; background: var(--gold); border-color: var(--gold); }
 .weapon:disabled { opacity: .58; cursor: default; }
 .weapon:disabled canvas { filter: grayscale(1); }
+.weapon.boss-locked { opacity: .8; }
+.weapon.boss-locked small { color:var(--gold); }
 #weapon-detail { color: #c9c1b1; border-top: 1px solid var(--border); padding-top: 8px; font-size: 12px; line-height: 1.4; min-height: 4.95em; }
 
 @media (min-width: 981px) {
@@ -340,6 +351,8 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
   .weapon span { grid-column: span 2; text-align: center; }
   .weapon canvas { margin-right: 18px; justify-self: center; }
   .weapon small, .supplies kbd { display: none; }
+  .weapon.boss-locked { grid-template-rows: 22px auto; }
+  .weapon.boss-locked small { display:block; margin-top:1px; }
   .weapon kbd { font-size: 10px; line-height: 16px; }
   .gear-head > span { font-size: 10px; }
   #weapon-detail { font-size: 11px; }

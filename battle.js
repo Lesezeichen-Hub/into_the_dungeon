@@ -2,7 +2,9 @@
   "use strict";
   const tau=Math.PI*2;
   const {seals,name,entries,identify}=DungeonCollection;
-  const colors={eye:"#72eaff",storm:"#96aaff",hand:"#ffe469",maw:"#ff7836",chalice:"#ff3260",bomb:"#ff8d38"};
+  const colors={eye:"#72eaff",storm:"#96aaff",hand:"#ffe469",maw:"#ff7836",chalice:"#ff3260",bomb:"#ff8d38",
+    club:"#ecae65",longbow:"#8cdaff",chain:"#ffb137",gorgon:"#8cff65",labrys:"#ff8049",
+    fang:"#50ffe0",tendrils:"#47ffc2",sabbath:"#ff4192"};
   // Use world-projected sprite bounds. Nothing in combat rendering consumes game RNG.
   function contact(ctx,e,x,y,w,h){
     const {t,seal,execution,critical}=e,dead=e.hp<=0;

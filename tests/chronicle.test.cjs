@@ -165,6 +165,62 @@ test("Aimed moves give one turn to dodge, respect doors, and resume after loadin
     assert.throws(()=>Characters.validateRun(s,profiles));
   }
 });
+test("Only a credited myth kill awards its weapon, including trophies earned before the update",()=>{
+  const rows=new Map([["wall",JSON.stringify({trophies:["troll"]})]]);
+  const storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v)};
+  const load=()=>DungeonCollection.create("wall",undefined,storage);
+  const s=stateFor(),c=load();
+  const ids=Dungeon.bossWeapons;
+  assert.deepEqual(ids.map(id=>Dungeon.weapons[id].boss),Object.keys(Myths.all));
+  assert(!ids.some(id=>s.player.owned.includes(id)));
+  c.check(s);
+  assert.deepEqual(s.player.owned.filter(id=>ids.includes(id)),["club"]);
+  assert(!c.equip("longbow","base"));
+  c.slay(s,{kind:"boss"});
+  for(const [index,id] of ids.entries()){
+    const enemy={kind:Dungeon.weapons[id].boss};
+    c.discover(s,enemy);
+    if(index)assert(!s.player.owned.includes(id));
+    c.slay(s,enemy);
+    c.slay(s,enemy);
+    assert(c.equip(id,"base"));
+    assert.deepEqual(s.player.owned.filter(k=>ids.includes(k)),ids.slice(0,index+1));
+    s.player.weapon=id;
+    const restored=Characters.validateRun(structuredClone(s),profiles);
+    load().check(restored);
+    assert.equal(restored.player.weapon,id);
+  }
+  const next=stateFor("gruft","Next","endless");
+  load().check(next);
+  assert(ids.every(id=>next.player.owned.includes(id)));
+  s.meta.forge.made=Object.keys(Dungeon.weapons).filter(id=>!ids.includes(id));
+  c.check(s);
+  assert(c.data.earned.has("master"));
+});
+
+test("All divine weapons are available without leaking into an imported expedition",()=>{
+  const rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v)};
+  const divine=DungeonCollection.create("wall",undefined,storage,true);
+  const normal=DungeonCollection.create("wall",undefined,storage);
+  const s=stateFor("gruft","Hades","divine");
+  divine.check(s);
+  for(const id of Dungeon.bossWeapons){
+    assert(Forge.craft(s,id));
+    Forge.toggle(s,id);
+  }
+  s.player.weapon="sabbath";
+  divine.slay(s,{kind:"baphomet"});
+  const imported=Characters.validateRun(structuredClone(s),profiles);
+  imported.meta.mode="normal";
+  normal.check(imported);
+  assert.equal(imported.player.weapon,"sword");
+  assert(!Dungeon.bossWeapons.some(id=>imported.player.owned.includes(id)));
+  assert.deepEqual(imported.meta.forge.made,[]);
+  assert.deepEqual(imported.meta.forge.off,[]);
+  assert.equal(normal.data.trophies.size,0);
+  assert(!rows.has("wall"));
+});
+
 test("Divine trophies, seals, skins and kills never change the earned collection",()=>{
   const rows=new Map();
   const storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v)};
@@ -500,18 +556,88 @@ test("Crafting consumes only the required materials, purchases and toggles are e
   Forge.toggle(s,"sword");assert(Forge.active(s,"sword"));
   assert.equal(s.turns,0);
 });
-function forgedAttack(kind,positions,prepare=()=>{}){
+function weaponAttack(kind,positions,prepare=()=>{},forged=false){
   const s=stateFor("wurzeldom","Schmiede","divine");
   const {level:l,player:p}=s;
   p.owned=Object.keys(Dungeon.weapons);p.weapon=kind;
   l.props=[];l.traps=[];
   l.enemies=positions.map(([dx,d])=>({x:p.x+dx,y:p.y-d,kind:"sentinel",hp:100}));
   prepare(s);
-  assert(Forge.craft(s,kind));
+  if(forged)assert(Forge.craft(s,kind));
   const effect=Combat.attack(s,0,(e,n)=>e.hp-=n,()=>{},()=>30);
-  assert(effect.forged);
+  assert.equal(effect.forged,forged);
   return s;
 }
+const forgedAttack=(kind,positions,prepare)=>weaponAttack(kind,positions,prepare,true);
+
+test("Troll, centaur, Krampus and minotaur rewards respect lanes, distance and obstacles",()=>{
+  const hp=s=>s.level.enemies.map(e=>e.hp);
+  const block=s=>s.level.props.push({type:"door",x:s.player.x,y:s.player.y-3});
+  const club=weaponAttack("club",[[0,1]],block);
+  assert.equal(club.level.enemies[0].y,club.player.y-2);
+  assert.deepEqual(hp(club),[80]);
+  const stun=forgedAttack("club",[[0,1]],block);
+  assert.deepEqual(hp(stun),[72]);
+  assert.equal(stun.level.enemies[0].frozen,1);
+  const row=[[0,1],[0,2],[0,4],[0,5]];
+  const open=s=>{for(let i=1;i<=8;i++)s.level.grid[s.player.y-i][s.player.x]=0;};
+  assert.deepEqual(hp(weaponAttack("longbow",[[0,4],[0,5]],open)),[87,100]);
+  assert.deepEqual(hp(forgedAttack("longbow",row,open)),[93,91,100,100]);
+  assert.deepEqual(hp(forgedAttack("longbow",[[0,2],[0,4]],block)),[91,100]);
+  assert.deepEqual(hp(weaponAttack("labrys",row,open)),[91,86,81,100]);
+  assert.deepEqual(hp(forgedAttack("labrys",row,open)),[91,83,75,67]);
+  const lanes=[[-1,1],[0,2],[1,1],[0,4],[2,1]];
+  const setup=s=>{
+    open(s);
+    for(let i=-1;i<=1;i++)s.level.grid[s.player.y][s.player.x+i]=0;
+    s.level.enemies[0].hp=7;
+  };
+  const chain=weaponAttack("chain",lanes,setup);
+  assert.deepEqual(hp(chain),[0,93,93,100,100]);
+  assert.equal(chain.player.gold,6);
+  const longer=forgedAttack("chain",lanes,setup);
+  assert.deepEqual(hp(longer),[0,93,93,93,100]);
+  assert.equal(longer.player.gold,12);
+});
+
+test("Medusa shatters petrified targets and Fenrir heals only from killing bites",()=>{
+  for(const forged of [false,true]){
+    const attack=(id,fn)=>weaponAttack(id,[[0,1]],fn,forged);
+    const stone=attack("gorgon"),target=stone.level.enemies[0];
+    assert.equal(target.frozen,2);
+    Combat.attack(stone,0,(e,n)=>e.hp-=n,()=>{},()=>30);
+    assert.equal(target.hp,forged?66:78);
+    assert(!target.frozen);
+    const bite=attack("fang",s=>{s.player.health=10;s.level.enemies[0].hp=16;});
+    assert.equal(bite.level.enemies[0].hp,-2);
+    assert.equal(bite.player.health,forged?18:14);
+    const full=attack("fang",s=>s.level.enemies[0].hp=17);
+    assert.equal(full.level.enemies[0].hp,8);
+    assert.equal(full.player.health,25);
+    assert.equal(full.level.enemies[0].bleeding,forged?3:undefined);
+  }
+});
+
+test("Oracle arms take open paths and interrupt windups, Sabbath fire spreads from impact",()=>{
+  const hp=s=>s.level.enemies.map(e=>e.hp);
+  const positions=[[0,2],[-1,1],[1,1],[0,3],[0,4],[0,5]];
+  const prepare=s=>{
+    for(let i=0;i<6;i++)for(let dx=-1;dx<=1;dx++)s.level.grid[s.player.y-i][s.player.x+dx]=0;
+    s.level.props.push({type:"door",x:s.player.x,y:s.player.y-1});
+    Object.assign(s.level.enemies[0],{kind:"troll",aimAt:{x:s.player.x,y:s.player.y}});
+  };
+  const arms=weaponAttack("tendrils",positions,prepare);
+  assert.deepEqual(hp(arms),[93,93,93,100,100,100]);
+  assert(!arms.level.enemies[0].aimAt);
+  assert.equal(arms.level.enemies[0].cooldown,2);
+  assert.deepEqual(hp(forgedAttack("tendrils",positions,prepare)),[93,93,93,93,93,100]);
+  const fire=weaponAttack("sabbath",positions);
+  assert.deepEqual(hp(fire),[91,100,100,91,100,100]);
+  assert.equal(fire.level.enemies[0].burning,2);
+  runtime(fire).finishTurn();
+  assert.equal(fire.level.enemies[0].hp,87);
+  assert.deepEqual(hp(forgedAttack("sabbath",positions)),[91,91,91,91,91,100]);
+});
 test("Forged blades, venom and black fire deal their full damage once over time",()=>{
   for(const [kind,status,ticks,damage] of [["sword","bleeding",3,3],["organ","poisoned",4,2],["maw","burning",2,4]]){
     const s=forgedAttack(kind,[[0,1]]);

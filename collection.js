@@ -1,6 +1,8 @@
 (() => {
   "use strict";
-  const {bestiary,weapons}=Dungeon;
+  const {bestiary,weapons,bossWeapons}=Dungeon;
+  const rewards=Object.fromEntries(bossWeapons.map(kind=>[weapons[kind].boss,kind]));
+  const originals=Object.keys(weapons).filter(id=>!weapons[id].boss);
   const {variants,boss}=Chronicle;
   const entries={};
   const notes={
@@ -64,7 +66,7 @@
     crown:["Sechs Hälse, kein König","Sechs verschiedene Bossköpfe gesammelt."],
     myths:["Götterdämmerung","Alle acht Sagengestalten besiegt."],
     forge:["Zähne für den Amboss","Eine Waffe in der dämonischen Schmiede umgebaut."],
-    master:["Die zwölf Werkzeuge des Henkers","Alle zwölf Waffen in einer Expedition umgebaut."],
+    master:["Die zwölf Werkzeuge des Henkers","Alle zwölf Waffen des Grundarsenals in einer Expedition umgebaut."],
     hound:["Bei Fuß, mein Leichnam","Einen Gegner mit dem Zombieherz gebunden."],
     bomb:["Begräbnis in Einzelteilen","Mindestens drei Gegner mit einer Bombe getötet."],
     hand:["Fünf unter einer Hand","Fünf oder mehr Gegner mit einem Urteil ausgelöscht."],
@@ -138,6 +140,7 @@
     }
     function equip(kind,id){
       if(!unlocked(id)||!Object.hasOwn(weapons,kind))return false;
+      if(weapons[kind].boss&&!trophies.has(weapons[kind].boss))return false;
       data.skins[kind]=id;
       save();
       return true;
@@ -181,11 +184,28 @@
         if(trophies.size===2)notify("Waffenoptik · "+styles.crown.name);
         if(trophies.size>=6)award("crown");
         if(Object.keys(Myths.all).every(kind=>trophies.has(kind)))award("myths");
+        if(rewards[id]){
+          syncWeapons(s);
+          notify("Bosswaffe · "+weapons[rewards[id]].name);
+        }
       }
       if(s.player.health===1)award("brink");
     }
+    // The local trophy wall is authoritative, even for heroes saved in divine mode.
+    function syncWeapons(s){
+      const {player:p,meta:m}=s;
+      const allowed=id=>!weapons[id].boss||trophies.has(weapons[id].boss);
+      if(p.owned.some(id=>!allowed(id))){
+        p.owned=p.owned.filter(allowed);
+        m.forge.made=m.forge.made.filter(allowed);
+        m.forge.off=m.forge.off.filter(allowed);
+        if(!allowed(p.weapon))p.weapon="sword";
+      }
+      for(const id of bossWeapons)if(allowed(id)&&!p.owned.includes(id))p.owned.push(id);
+    }
     function check(s){
       const {meta:m}=s;
+      syncWeapons(s);
       for(const e of s.level.enemies)if(e.hp>0&&boss(e.kind))name(s,e);
       // These two creatures can be summoned directly into the party.
       for(const g of Chronicle.guards(s))if(g.kind==="swarm"||g.kind==="twin")discover(s,g);
@@ -196,7 +216,7 @@
       }
       if(m.kills>=10)award("butcher");
       if(m.forge.made.length)award("forge");
-      if(m.forge.made.length===Object.keys(weapons).length)award("master");
+      if(originals.every(id=>m.forge.made.includes(id)))award("master");
       if(m.secret)award("secret");
       if(s.level.upper)award("gallery");
       if(s.status==="dead")award("dead");
@@ -204,5 +224,5 @@
     }
     return {data,unlocked,progress,equip,available,attune,award,discover,slay,check};
   }
-  window.DungeonCollection={entries,identify,heads,styles,secrets,seals,name,bossName,create};
+  window.DungeonCollection={entries,identify,heads,styles,secrets,seals,rewards,name,bossName,create};
 })();
