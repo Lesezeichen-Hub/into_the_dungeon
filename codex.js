@@ -143,9 +143,18 @@
       const mode=$("mode").value;
       $("mode-detail").textContent=modes[mode][1];
       if(mode==="editor")$("mode-detail").textContent+=" · "+memory(saveKey+":map:active","Noch keine Karte ausgewählt");
-      $("party").disabled=mode==="iron";
-      if(mode==="iron"){$("party").value="new";$("party").dispatchEvent(new Event("change"));}
-      $("profile").disabled=$("seed").disabled=mode==="daily";
+      $("party").disabled=mode==="iron"||mode==="weekly";
+      if($("party").disabled){$("party").value="new";$("party").dispatchEvent(new Event("change"));}
+      $("profile").disabled=$("seed").disabled=mode==="daily"||mode==="weekly";
+      $("clock").disabled=mode==="weekly";
+      if(mode==="weekly"){
+        const w=Milestones.week();
+        $("clock").checked=false;
+        $("profile").value=w.profile;
+        $("profile").dispatchEvent(new Event("change"));
+        $("seed").value=w.seed;
+        $("mode-detail").textContent=w.name+" · "+w.goal+" Frische Figur, gleicher Seed für alle. Wechsel montags um 0 Uhr UTC.";
+      }
       if(mode==="daily"){
         $("profile").value=window.DUNGEON_CONFIG.defaultProfile;
         if($("profile").selectedIndex<0)$("profile").selectedIndex=0;
@@ -328,6 +337,12 @@
         }
       }
       if(tab==="field"){
+        const event=s.level.phenomenon;
+        if(event){
+          const [name,detail]=Phenomena.all[event.kind];
+          header(name);
+          para(event.kind==="grave"&&!event.buried?"Die Truhe wurde geöffnet. Die Toten sind erwacht.":detail);
+        }
         header("Unter dir und direkt vor dir");
         const actions={gate:"Verrammeln",barricade:"Abbauen",door:"Aufschließen",bones:"Durchsuchen",corpse:"Durchsuchen",key:"Aufheben",
           altar:"5 LP opfern",rift:"Hinabsteigen",secret:"Öffnen"};

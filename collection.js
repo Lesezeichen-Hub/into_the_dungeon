@@ -83,7 +83,11 @@
     blood:{name:"Blutmond",goal:"Drei geheime Erfolge",palette:["#190f23","#542039","#af1a42","#ff4253","#ffd7af"]},
     ghost:{name:"Geisterglas",goal:"Acht Einträge im Monsterbuch",palette:["#0c1826","#174668","#239fbb","#64fbe7","#edfffa"]},
     crown:{name:"Totengold",goal:"Zwei verschiedene Bossköpfe",palette:["#211329","#632c39","#b36533","#ffbd42","#fff8bd"]},
-    void:{name:"Abgrund",goal:"Ebene zehn im endlosen Abstieg",palette:["#140c2c","#382263","#7439b8","#d778ff","#fff0ff"]}
+    void:{name:"Abgrund",goal:"Ebene zehn im endlosen Abstieg",palette:["#140c2c","#382263","#7439b8","#d778ff","#fff0ff"]},
+    inferno:{name:"Scheiterhaufen",motion:"fire",palette:["#250e21","#7c1d2c","#ea3b1f","#ff9227","#fff798"]},
+    souls:{name:"Seelenzug",motion:"soul",palette:["#07222b","#1c4253","#2c9383","#64ffd3","#efffff"]},
+    thunder:{name:"Blitzader",motion:"bolt",palette:["#110f38","#342369","#5056dc","#7be4ff","#ffffff"]},
+    veins:{name:"Herzblut",motion:"blood",palette:["#210d28","#64102d","#b61232","#fc1644","#ffb5bc"]}
   };
   // Each trophy is also an equippable combat effect. Old achievements count.
   const seals={
@@ -119,27 +123,29 @@
     const available=id=>typeof id==="string"&&Object.hasOwn(seals,id)&&earned.has(id);
     const seal=available(raw.seal)?raw.seal:null;
     const data={seen,earned,trophies,best,skins:{},marks,seal,divine,saved:true};
-    const progress=id=>({
+    const milestones=Milestones.create(data,raw,save,notify);
+    const progress=(id,kind)=>styles[id]?.motion?[data.legacy.counts[kind]??0,Milestones.tasks[kind]?.[1]??1]:({
       base:[1,1],blood:[earned.size,3],ghost:[seen.size,8],crown:[trophies.size,2],void:[data.best,10]
     })[id];
-    function unlocked(id){
+    function unlocked(id,kind){
       if(!Object.hasOwn(styles,id))return false;
-      const [n,total]=progress(id);
+      const [n,total]=progress(id,kind);
       return divine||n>=total;
     }
     for(const kind of Object.keys(weapons)){
       const style=raw.skins?.[kind];
-      data.skins[kind]=typeof style==="string"&&unlocked(style)?style:"base";
+      data.skins[kind]=typeof style==="string"&&unlocked(style,kind)?style:"base";
     }
     function save(){
       try{
         const progress=divine?{}:{seen:[...seen],earned:[...earned],trophies:[...trophies],best:data.best};
-        storage.setItem(key,JSON.stringify({...progress,skins:data.skins,seal:data.seal,marks}));
+        storage.setItem(key,JSON.stringify({...progress,skins:data.skins,seal:data.seal,marks,mask:data.mask,
+          legacy:divine?undefined:data.legacy}));
         data.saved=true;
       }catch{data.saved=false;}
     }
     function equip(kind,id){
-      if(!unlocked(id)||!Object.hasOwn(weapons,kind))return false;
+      if(!Object.hasOwn(weapons,kind)||!unlocked(id,kind))return false;
       if(weapons[kind].boss&&!trophies.has(weapons[kind].boss))return false;
       data.skins[kind]=id;
       save();
@@ -160,6 +166,7 @@
       if(seals[id])notify("Kampfsiegel · "+seals[id].name);
     }
     function discover(s,e){
+      milestones.golden(e);
       const id=identify(s,e);
       if(seen.has(id)||!Object.hasOwn(entries,id))return;
       seen.add(id);
@@ -221,8 +228,9 @@
       if(s.level.upper)award("gallery");
       if(s.status==="dead")award("dead");
       if(s.status==="won")award(m.mode==="arena"?"arena":"finish");
+      milestones.finish(s);
     }
-    return {data,unlocked,progress,equip,available,attune,award,discover,slay,check};
+    return {data,unlocked,progress,equip,available,attune,award,discover,slay,check,...milestones};
   }
   window.DungeonCollection={entries,identify,heads,styles,secrets,seals,rewards,name,bossName,create};
 })();

@@ -15,7 +15,7 @@
     for(let i=1;i<d*2;i++)if(!isFloor(l,Math.round(p.x+x*i/(d*2)),Math.round(p.y+y*i/(d*2))))return false;
     return true;
   }
-  function create({current,log,sound,damage,strike,healLimit,advanceTurn,startFloor,snapCamera,show,door=()=>{}}) {
+  function create({current,log,sound,damage,strike,healLimit,advanceTurn,startFloor,snapCamera,show,door=()=>{},onLoot=()=>{}}) {
     const divine=()=>current().meta.mode==="divine";
     const has=id=>current().meta.gear.includes(id);
     const skill=i=>current().player.build.skills.includes(i);
@@ -31,6 +31,7 @@
     };
     function give(id){
       const {player:p,meta:m}=current();
+      onLoot(id);
       const prop={potion:"potions",bomb:"bombs",heart:"hearts"}[id];
       if(prop)p[prop]++;
       else m.bag.push(id);
@@ -275,6 +276,7 @@
     }
     function tick(){
       const s=current(),{level:l,meta:m,player:p,turns}=s;
+      Phenomena.tick(s,{spawn,death,log,sound});
       if(turns%2===0){
         if(Dungeon.blade(l,p.x,p.y))damage(4,"Die Pendelklinge trifft dich. −4 LP.");
         for(const e of l.enemies)if(e.hp>0&&Dungeon.blade(l,e.x,e.y))strike(e,6);
@@ -335,6 +337,7 @@
         return true;
       }
       if(Myths.isMyth(e.kind))return Myths.special(s,e,{blocked,log,sound,damage});
+      if(!boss(e.kind)&&turns%4===0&&Dungeon.web(l,e.x,e.y))return true;
       if(e.kind==="faceless"&&facing(l,p,e)&&(l.theme!=="ink"||p.light||path===1))return true;
       if(e.kind==="cathedral"){
         if(turns%3===0&&Combat.roomArea(l,e).has(key(p.x,p.y))){

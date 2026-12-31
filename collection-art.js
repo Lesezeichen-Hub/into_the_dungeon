@@ -142,6 +142,65 @@ window.createCollectionArt=function(source){
       if(paint)for(const side of [-1,1])r(paint,25+side*(9-x)*2,9+y*2,2,2);
     }
   }
+  const gold={};
+  for(const id of Milestones.gilded){
+    const c=gold[id]=tint(sprites[id],["#39162b","#904517","#dc8814","#ffce38","#fffdab"]);
+    const r=pen(c);
+    for(let i=0;i<3;i++){
+      const x=Math.floor(c.width*(.21+.3*i)),y=4+i*3;
+      r("#fff9ac",x-2,y,5);r("#fffde0",x,y-2,1,5);
+    }
+  }
+  function face(r,p,id){
+    const ink="#100e20",bone="#ffecbe",gold="#ffcb4d";
+    const [main,light]=({wolf:["#746385",bone],flame:["#a52e26","#ffaf37"],
+      monarch:["#92432f",gold],oracle:["#513084","#4efbe6"],reaper:["#26364f","#65e9c2"],
+      sun:["#c45621",gold]})[id];
+    r(ink,0,0,32,32);
+    for(let i=0;i<32;i+=2)r(main,i,31-i%9,1,8);
+    const both=(color,path)=>{p(color,path);p(color,path.map(([x,y])=>[32-x,y]));};
+    both(main,[[16,3],[8,6],[4,18],[8,22],[1,27],[0,32],[16,32]]);
+    both(ink,[[16,8],[9,12],[8,19],[16,28]]);
+    both(light,[[2,31],[5,26],[14,32]]);
+    if(id==="wolf"){
+      both(bone,[[16,6],[11,8],[3,1],[6,16],[11,21],[14,26],[16,26]]);
+      both(main,[[5,5],[11,10],[8,12]]);
+      both(ink,[[8,13],[15,16],[11,18]]);
+      r(ink,14,21,4,3);
+    }else if(id==="flame"){
+      for(let x=6;x<27;x+=4){
+        p("#ff4321",[[x-3,13],[x,1+x%5],[x+3,13]]);
+        r(gold,x,8,2,6);
+      }
+      r(main,6,12,20,3);r(light,7,12,18,1);
+      for(let x=10;x<23;x+=3)r(main,x,19,2,5);
+    }else if(id==="monarch"||id==="reaper"){
+      both(bone,[[16,10],[10,12],[9,18],[13,21],[13,24],[16,25]]);
+      both(ink,[[9,14],[15,16],[12,19],[10,18]]);
+      r(ink,15,18,2,3);
+      for(let i=13;i<=19;i+=2)r(ink,i,22,1,3);
+      if(id==="monarch"){
+        both(gold,[[16,0],[12,7],[5,3],[8,12],[16,10]]);
+        r("#ff234f",15,5,3,4);
+      }else both(main,[[16,1],[8,5],[2,22],[9,13],[16,10]]);
+    }else if(id==="oracle"){
+      both(light,[[16,5],[9,1],[4,3],[12,5],[16,11]]);
+      both(light,[[16,15],[8,9],[0,7],[7,14],[14,17]]);
+      r(bone,13,9,7,4);r(ink,15,9,2,4);
+      for(let i=9;i<24;i+=3)for(let y=19;y<29;y++)
+        r(i%2?light:main,Math.floor(i+2*Math.sin(i+y*.5)),y,2,1);
+    }else{
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8;
+        p(light,[[16+9*Math.cos(a-.14),15+9*Math.sin(a-.14)],[16+16*Math.cos(a),15+15*Math.sin(a)],
+          [16+9*Math.cos(a+.14),15+9*Math.sin(a+.14)]]);
+      }
+      both(gold,[[16,6],[10,10],[8,17],[16,26]]);
+      both(main,[[16,14],[16,24],[10,19]]);
+      r(ink,10,14,12,3);
+    }
+    for(const x of [11,19])r(id==="wolf"||id==="monarch"?"#ff374b":light,x,16,3,1);
+  }
   const looks={};
   for(const [kind,img] of Object.entries(iconArt)){
     const variants=looks[kind]={base:copy(img)};
@@ -166,6 +225,7 @@ window.createCollectionArt=function(source){
     const c=iconArt[kind],ctx=c.getContext("2d");
     ctx.clearRect(0,0,c.width,c.height);
     ctx.drawImage(looks[kind][id],0,0);
+    c.dataset.motion=styles[id].motion??"";
   }
-  return {beasts,mounts,sigils,looks,wear};
+  return {beasts,gold,face,mounts,sigils,looks,wear};
 };

@@ -14,7 +14,8 @@ window.DungeonSoundscape = (() => {
     const {architecture,style}=roomAt(state,floor);
     if(architecture==="lake")return p.x===l.start.x||p.y%6===0?"wood":"water";
     return ({library:"wood",abyss:"wood",feast:"cloth",ice:"ice",bones:"bones",
-      flesh:"blood",woods:"earth",forest:"earth"})[architecture]??(style==="none"?"stone":"earth");
+      flesh:"blood",woods:"earth",forest:"earth",ichor:"blood",gulletHall:"blood",ossuary:"bones",
+      stacks:"wood",mine:"wood",spores:"earth",web:"cloth"})[architecture]??(style==="none"?"stone":"earth");
   }
 
   function bearing(p,t){
@@ -56,7 +57,7 @@ window.DungeonSoundscape = (() => {
     const foe=nearest(l.enemies,7,e=>e.hp>0&&!e.iced&&!e.frozen);
     const fire=nearest([...l.torches,...l.props],4,t=>!t.type||t.type==="forge"||t.type==="fire");
     const health=p.health/maxHealth;
-    const dark=floor.theme==="ink"&&!p.light;
+    const dark=l.phenomenon?.kind==="night"||floor.theme==="ink"&&!p.light;
     const threat=foe?Math.max(0,1-(foe.d-1)/5):0;
     return {kind,theme:floor.theme,foe,fire,door,threat,dark,health,
       space:Math.min(1,(room.height-1)*.25+(l.upper?.2:0)),
@@ -90,6 +91,10 @@ window.DungeonSoundscape = (() => {
     forest:["rustle","drop","gurgle"], woods:["rustle","creak","wind"], roots:["creak","rustle"],
     fungi:["drop","gurgle"],wild:["rustle","creak","drop"], library:["paper","whisper","creak"],
     prison:["chains","moan","rattle"],city:["creak","bell","wind"],lake:["drop","wind","gurgle"],
+    ichor:["choir","breath","gurgle"],stacks:["paper","creak","whisper"],web:["rustle","squeak","creak"],
+    mine:["rubble","chains","drop"],ossuary:["rattle","choir"],spores:["rustle","gurgle","drop"],
+    stars:["wind","bell","choir"],foundry:["chains","rubble","crack"],
+    inverted:["choir","bell","moan"],gulletHall:["gurgle","breath","moan"],
     tentacles:["gurgle","whisper","choir","breath"],stone:["chains","drop","creak","whisper","moan","rubble"]
   };
   const creatures={
@@ -299,7 +304,7 @@ window.DungeonSoundscape = (() => {
         const pan=range(-.63,.63);
         const ratio=pick([1,1,1.498,.75,1.189]);
         const f=root*ratio;
-        const wind=kind==="abyss"||kind==="ice"||kind==="woods";
+        const wind=kind==="abyss"||kind==="ice"||kind==="woods"||kind==="stars";
         // Crossfade long, beating overtones instead of restarting on every step.
         ambient("triangle",root,root*.992,10,.046,0,2.4,-pan,{hold:5});
         ambient("sine",f*2,f*1.98,9,.022,0,2,pan,{hold:4});

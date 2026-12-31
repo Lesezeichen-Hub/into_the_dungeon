@@ -69,7 +69,7 @@
   const maxHealth = () => rules().health + stats(state.player).health;
   const paused = () => Boolean(document.querySelector("dialog[open]"));
   const adventure=Expedition.create({current:()=>state,log,sound,damage,strike,healLimit:maxHealth,
-    advanceTurn,startFloor,snapCamera,door:Impacts.queue,show:tab=>book.open(tab)});
+    advanceTurn,startFloor,snapCamera,door:Impacts.queue,onLoot:collection.loot,show:tab=>book.open(tab)});
   const book=Codex.create({current:()=>state,adventure,update,log,sound,saveKey,advanceTurn,enemyName:enemy=>enemyName(enemy)});
   const worlds = {
     gallows: { relic: "Siegel", intro: "Messingstaub fällt wie Schnee. Noch schweigt die Glocke." },
@@ -78,7 +78,7 @@
   const world = () => state.profile==="wurzeldom"&&!state.meta.secret
     ? { relic:"Herzsamen",intro:"Sporen schweben zwischen den Pfeilern. Hoch über dir knarrt das Wurzelwerk." }
     : worlds[floor().theme] ?? { relic: "Krone", intro: "Dein Abstieg beginnt. Du hörst Holz knistern." };
-  const enemyName = enemy => DungeonCollection.name(state,enemy);
+  const enemyName = enemy => (enemy.gilded?"Gold · ":"")+(enemy.hunter?"Eisenjäger":enemy.march?"Beichtvater der Prozession":DungeonCollection.name(state,enemy));
   const lootName = () => ({ gallows: "Opferaltar", ink: "Knochenhort" })[floor().theme] ?? "Truhe";
   const bossAlive = () => state.level.enemies.some(enemy => boss(enemy.kind) && enemy.hp > 0);
   const enemyAt = (x, y) => state.level.enemies.find(enemy => enemy.hp > 0 && at(enemy, x, y));
@@ -120,6 +120,8 @@
     Object.assign(state.player, state.level.start, { dir: 0 });
     for(const g of guards(state))Object.assign(g,state.level.start);
     if(m.mode==="arena")adventure.wave();
+    Phenomena.prepare(state);
+    Milestones.markGold(state);
     snapCamera();
     if (floor().theme === "ink") {
       state.player.light = 30;
@@ -135,6 +137,7 @@
       state.player.health += recovery;
       log(`Bei einer kurzen Rast erholst du dich um ${recovery} Lebenspunkte.`);
     }
+    if(state.level.phenomenon)log(Phenomena.all[state.level.phenomenon.kind].join(" · "));
     reveal();
   }
 
@@ -147,7 +150,10 @@
         potions: profiles[profile].potions + Number(hero.role === "wanderer"), weapon: "sword" },
     };
     if(map)state.meta.mapStyle=map.style;
-    if(mode==="divine")Object.assign(state.player,{owned:Object.keys(weapons),gold:999,bombs:99,potions:99,hearts:99});
+    if(mode==="divine"){
+      state.meta.carried=hero.owned.filter(id=>id==="axe"||id==="spear");
+      Object.assign(state.player,{owned:Object.keys(weapons),gold:999,bombs:99,potions:99,hearts:99});
+    }
     startFloor();
   }
 
@@ -197,7 +203,7 @@
   function reveal() {
     const { level, player } = state;
     const [dx, dy] = directions[player.dir];
-    const sight = floor().theme === "ink" && !player.light ? 1 : 5;
+    const sight = floor().theme === "ink" && !player.light ? 1 : level.phenomenon?.kind==="night"?2:5;
     for (let distance = 0; distance <= sight; distance++) {
       const x = player.x + dx * distance;
       const y = player.y + dy * distance;
@@ -299,6 +305,7 @@
         if (state.status === "dead") break;
         continue;
       }
+      if(Phenomena.move(state,enemy,adventure.blocked))continue;
       const canMove=shade ? !player.light || state.turns % 4 === 0 : state.turns % 2 === 0;
       const rival=rivalAction(enemy,canMove&&!trail?.has(id));
       if(rival?.target){
@@ -361,7 +368,7 @@
     if(enemy.hp<=0)return;
     // Turn-end damage can be lethal while the triggering swing is still winding up.
     time??=Math.max(performance.now(),attackEffect?.hitTime??0);
-    const { gold } = bestiary[enemy.kind];
+    const gold = bestiary[enemy.kind].gold*(enemy.gilded?3:1);
     const name = enemyName(enemy);
     enemy.hp -= amount;
     if(enemy.iced){
@@ -403,13 +410,22 @@
     const impact=w==="hand"?.51:.42;
     const time=start+impact*weapons[w].duration;
     let slow=false;
+    const result={hits:0,kills:0,moved:0,frozen:false};
     const effect = window.Combat.attack(state, power(w), (e,n)=>{
+      result.hits++;
+      const mobile=!e.frozen;
       const critical=w!=="hand"&&adventure.rand(100)<8+values(state).luck*2;
       const amount=n+(adventure.skill(1)&&e.hp<bestiary[e.kind].hp?3:0);
       if(critical){slow=true;log("Kritischer Treffer!");}
       strike(e,critical?Math.ceil(amount*1.5):amount,w,time,critical);
+      if(e.hp<=0)result.kills++;
+      else if(mobile&&w==="eye")result.frozen=true;
     }, log,
-      ()=>state.meta.law==="Heilverbot"?state.player.health:maxHealth(),(e,from)=>Impacts.launch(e,from,time));
+      ()=>state.meta.law==="Heilverbot"?state.player.health:maxHealth(),(e,from)=>{
+        result.moved++;Impacts.launch(e,from,time);
+      });
+    result.heal=effect.heal??0;
+    collection.action(state,effect,result);
     if(w==="organ")for(let i=0;i<4;i++)Impacts.wall(state.level,state.player,"hole",weapons[w].range);
     adventure.environment(w);
     if(w==="hand"&&effect.targets.length>=5)collection.award("hand");
@@ -565,6 +581,7 @@
     if (target?.type === "chest") {
       const chest = target.object;
       chest.open = true;
+      Phenomena.wake(state,log,sound);
       if(chest.mimic){
         adventure.spawn("mimic",chest);log("Die Truhe beißt!");sound.play("bite");advanceTurn();return;
       }
@@ -592,6 +609,7 @@
         loot.push("1 Omen");
       }
       if (chest.potion) loot.push("1 Heiltrank");
+      if(chest.weapon)collection.loot(chest.weapon);
       if (chest.weapon && !weapons[chest.weapon].boss && !state.player.owned.includes(chest.weapon)) {
         state.player.owned.push(chest.weapon);
         loot.push(weapons[chest.weapon].name);
@@ -701,7 +719,13 @@
     const m=state.meta;
     if(adventure.divine())Object.assign(player,{bombs:99,potions:99,hearts:99});
     const leader=state.level.enemies.find(e=>e.hp>0&&boss(e.kind));
-    const theme = floor().theme;
+    let activeFloor=floor();
+    // Keep an older endless save's actual building when the tour gains new sites.
+    if(m.mode==="endless"&&m.descent&&!m.secret&&depth&&state.level.architecture!==activeFloor.architecture){
+      const site=Dungeon.sections.find(t=>t?.architecture&&t.architecture===state.level.architecture);
+      activeFloor={...activeFloor,architecture:site?.architecture,name:site?.name??"Irrgarten der Verlorenen"};
+    }
+    const theme = activeFloor.theme;
     if(leader&&Math.hypot(leader.x-player.x,leader.y-player.y)<6&&!leader.announced){
       leader.announced=true;Visions.intro(enemyName(leader),leader.bossMark);sound.play("doom");
     }
@@ -714,17 +738,17 @@
       document.body.dataset.theme = theme;
       drawEmblem($("sigil"), theme);
     }
-    if(!state.level.sections && m.mode!=="arena" && floor().variety!==false) {
+    if(!state.level.sections && m.mode!=="arena" && activeFloor.variety!==false) {
       const seed=m.mode==="editor"&&!m.secret ? JSON.stringify(m.map) : JSON.stringify([state.seed,depth]);
-      window.Dungeon.divideLevel(state.level,floor(),seed);
+      window.Dungeon.divideLevel(state.level,activeFloor,seed);
     }
     const region=state.level.sections?.[player.y][player.x];
-    const section=window.Dungeon.sections[region]??window.Dungeon.entrance(floor());
-    sound.scene(state,floor(),maxHealth());
+    const section=window.Dungeon.sections[region]??window.Dungeon.entrance(activeFloor);
+    sound.scene(state,activeFloor,maxHealth());
     $("subtitle").textContent = rules().name+" · "+modes[m.mode][0]+(region!==undefined?" · "+section.name:"")+(state.level.upper?" · Galerie":"");
     $("hero-name").textContent = player.name;
     $("hero-title").textContent = `${roles[player.role].name} · Stufe ${bonus.level}`;
-    drawPortrait($("portrait"), player.role, theme);
+    drawPortrait($("portrait"), player.role, theme,collection.mask);
     Visions.portrait($("portrait"),player.health/maxHealth());
     $("xp").max = bonus.next - bonus.previous;
     $("xp").value = player.xp === maxXP ? $("xp").max : player.xp - bonus.previous;
@@ -738,7 +762,14 @@
       $("resource").textContent = `Fluch ${player.doom}/7 · Omen ${player.omens} [F]`;
       $("resource").title = `Glocke in ${20 - state.turns % 20} Zügen. Ein Omen senkt den Fluch um bis zu zwei Stufen.`;
     }
-    $("region").textContent = floor().name;
+    $("region").textContent = activeFloor.name;
+    const phenomenon=Phenomena.all[state.level.phenomenon?.kind];
+    $("phenomenon").hidden=!phenomenon;
+    if(phenomenon){
+      $("phenomenon").textContent="✦ "+phenomenon[0]+" · U";
+      $("phenomenon").title=phenomenon[1];
+      $("phenomenon").disabled=Boolean(thrown);
+    }
     $("depth").textContent = m.mode==="arena"?"WELLE "+m.wave+"/7":m.secret?"GEHEIME EBENE":
       "EBENE "+(depth+1)+" / "+(m.mode==="endless"?"∞":m.mode==="editor"?1:rules().floors.length);
     $("health").textContent = `${player.health} / ${maxHealth()}`;
@@ -832,6 +863,8 @@
         ? "Z · Binden" : `Z · ${enemyName(zombie)} binden`;
       prompt.textContent += (prompt.textContent ? " · " : "") + label;
     }
+    const trial=Milestones.trial(state);
+    if(trial)$("objective").textContent=trial.name+" · "+trial.goal;
     if(state.level.upper)$("objective").textContent="Galerie · Goldene Treppe betreten und E drücken.";
     const next=Expedition.front(player);
     if(Dungeon.blade(state.level,next.x,next.y)&&!aim&&!enemy&&!target)
@@ -859,8 +892,15 @@
     $("ending-text").textContent = status === "won"
       ? `${rules().name} ist bezwungen. Du hast ${player.gold} Gold geborgen.`
       : `Du bist auf Ebene ${depth + 1} gefallen und hast ${player.gold} Gold gefunden.`;
+    const finale=Milestones.ending(state);
+    if(finale){
+      const [name,story]=Milestones.endings[finale];
+      $("ending-title").textContent=name;
+      $("ending-text").textContent=story+" · "+player.gold+" Gold"+
+        (trial?(trial.test(state)?" · Wochenmedaille errungen":" · Wochenziel verfehlt"):"");
+    }
     if (openingEnding) $("restart").focus({ preventScroll: true });
-    renderer.floor = floor();
+    renderer.floor = activeFloor;
     renderer.drawMap(state, aim, area);
     save();
   }
@@ -983,7 +1023,11 @@
     if (state.status === "playing") $("view").focus({ preventScroll: true });
   }
   const savedHeroes = archive({ key: saveKey, profiles, current: () => state, resume, setup: openSettings, update });
-  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"], ["wurzeldom",null],["nachtlande",null],["tiefen",null],["sagen",null]]) {
+  $("phenomenon").onclick=()=>{
+    $("view").focus({preventScroll:true});
+    book.open("field");
+  };
+  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"], ["wurzeldom",null],["nachtlande",null],["tiefen",null],["sagen",null],["abgruende",null]]) {
     const profile = profiles[id];
     if (!profile) continue;
     const button = document.createElement("button");
@@ -992,12 +1036,14 @@
     const icon = document.createElement("canvas");
     icon.width = icon.height = 48;
     icon.setAttribute("aria-hidden", "true");
-    if(id==="sagen")icon.getContext("2d").drawImage(DungeonRenderer.sprites.oracle,0,0,48,48);
+    if(id==="abgruende")icon.getContext("2d").drawImage(Architecture.sprites.astrolabe,0,0,48,48);
+    else if(id==="sagen")icon.getContext("2d").drawImage(DungeonRenderer.sprites.oracle,0,0,48,48);
     else drawEmblem(icon, button.dataset.theme);
     const label = document.createElement("span");
     label.textContent = profile.name;
     const caption = document.createElement("small");
     caption.textContent = inspiration ? "Inspiriert von " + inspiration : id==="sagen"?"Acht mythische Bosse":id==="tiefen"?"Sieben lebendige Gewölbe":id==="nachtlande"?"Zehn Bauwerke und Galerien":"Pilze, Wurzeln und hohe Hallen";
+    if(id==="abgruende")caption.textContent="Zehn Orte, zehn Flüche";
     label.append(caption);
     button.append(icon, label);
     button.addEventListener("click", () => {
@@ -1018,10 +1064,15 @@
     const hero = selected ? { name: selected.name, role: selected.role, xp: selected.xp, owned: selected.owned,build:selected.build }
       : newHero($("new-name").value.trim(), $("vocation").value);
     const mode=$("mode").value;
+    if(selected===state.player&&state.meta.mode==="divine"&&state.meta.carried){
+      // Only carry real finds when continuing with the active divine character.
+      hero.owned=hero.owned.filter(id=>(id!=="axe"&&id!=="spear")||state.meta.carried.includes(id));
+    }
     const map=mode==="editor"?book.map():null;
     if(mode==="editor"&&!map)return;
-    const seed=mode==="daily"?new Date().toISOString().slice(0,10):$("seed").value.trim()||randomSeed();
-    startGame($("profile").value,seed,hero,mode,$("clock").checked,map);
+    const week=mode==="weekly"?Milestones.week():null;
+    const seed=mode==="daily"?new Date().toISOString().slice(0,10):week?.seed??($("seed").value.trim()||randomSeed());
+    startGame(week?.profile??$("profile").value,seed,hero,mode,$("clock").checked,map);
     settings.close();
     update();
     sound.start();

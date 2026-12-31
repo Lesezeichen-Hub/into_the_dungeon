@@ -43,6 +43,7 @@ Unter **Spiel einrichten** wählst du den Modus. Optional löst die Weltuntergan
 | Permadeath | Du beginnst mit einer frischen Figur. Nur der automatische Spielstand ist verfügbar. Der Tod beendet diese Expedition. Der Friedhof im Inventar merkt sich die Gefallenen aller Modi lokal. |
 | Arena | Sieben Wellen auf einem offenen Feld. Die dritte, fünfte und siebte Welle bringen Bosse. Zwischen Wellen erhältst du Heilung und einen Trank. |
 | Tagesdungeon | Das UTC-Datum dient als Seed. Die Karte ist für alle mit derselben Konfiguration gleich. Das erste Profil wird automatisch gewählt. |
+| Wochenaufgabe | Ab Montag um 0 Uhr UTC gilt ein gemeinsamer Seed mit besonderer Regel und einem Ziel. Gewinne mit einer frischen Figur und erfülle das Ziel für eine Wochenmedaille. |
 | Gottmodus | Unverwundbarkeit, alle Waffen und Gegenstände, unbegrenzte Vorräte und eine eigene, vollständig freigeschaltete Sammlung. |
 | Eigene Karte | Eine selbst gebaute Etage im Stil des gewählten Profils. |
 
@@ -198,11 +199,47 @@ Besiegte Gegner, geöffnete Truhen, entschärfte Fallen und der Abschluss einer 
 
 Der Browser speichert nach jeder Aktion automatisch für diese Modul-URL. Das Starten oder Laden einer Expedition ersetzt diesen automatischen Stand. Alte Expeditionen aus Version 1.0 werden mit der Figur Runa auf Stufe 1 fortgesetzt.
 
+## Zufällige Besonderheiten
+
+Neben dem Ebenennamen steht die aktive Besonderheit. Klicke darauf oder öffne **U → Umgebung**, um die Regel nachzulesen. Ein Seed legt für das gewählte Profil die Reihenfolge fest. In jeder Gruppe von zehn regulären Ebenen kommt jede Besonderheit einmal vor. Eine Geheimkammer hat ihre eigene Regel. Auf einer Galerie läuft dagegen der Zähler des Erdgeschosses weiter.
+
+| Besonderheit | Wirkung |
+| --- | --- |
+| Blutmond | Alle sieben Züge kann eine freie Leiche als Skelett zurückkehren, höchstens sechsmal. Durchsuche Leichen rechtzeitig. |
+| Die große Jagd | Ein riesiger Eisenjäger verfolgt dich auch jenseits der üblichen Sichtweite. Geschlossene Türen und Barrikaden versperren ihm den Weg. |
+| Goldrausch | Truhen enthalten doppelt so viel Gold. Unter den bis zu sechs zusätzlichen Truhen lauern bis zu drei Truhenmäuler. |
+| Silberne Stille | Schritte, Kämpfe und Hintergrundgeräusche verstummen. Ab Zug sieben durchbricht ein Schrei alle 13 Züge die Stille. |
+| Knochenregen | Alle sechs Züge fällt ein durchsuchbarer Leichnam auf ein freies Feld in der Nähe. |
+| Die Prozession | Drei Beichtväter ziehen zwischen Eingang und Abstieg hin und her. Halte Abstand, um deine Erfahrung zu schützen. |
+| Ewige Nacht | Die Karte enthüllt nur zwei Felder voraus. Leuchtpilze und Fackeln zeigen den Weg. Im Dunkeln verraten Augen ferne Gegner. |
+| Der Hunger | Alle drei Züge können Monster schwächere Nachbarn verschlingen. Sie übernehmen deren verbleibende LP und wachsen. Bosse sind ausgenommen. |
+| Grabesruhe | Das Öffnen der ersten Truhe weckt die gewöhnlichen Bewohner. Bosse bewachen weiterhin den Ausgang. |
+| Fleischwerdung | Das Mauerwerk pulsiert. Augen öffnen sich zwischen den Steinen und verfolgen dich. |
+
+Die Regel, ihr Zugzähler und bereits ausgelöste Ereignisse gehören zum Spielstand. Eine vor diesem Update begonnene Ebene behält ihren bisherigen Zustand. Die nächste neue Ebene erhält eine Besonderheit. Arena und eigene Karten bleiben ausgenommen. In [config.js](config.js) bestimmt `phenomena` die Auswahl. Mit `["hunt"]` aktivierst du nur die Jagd, mit `[]` schaltest du alle Besonderheiten für neu erzeugte Ebenen aus.
+
 ## Wechselnde Räume und Gänge
 
 Auf derselben Zufallsebene wechseln sich niedrige Stein-, Sporen- und Rankengänge mit Steinhallen, Pilzgewölben, Wurzelhallen und Wildwuchsdomen ab. Die Raumhöhe ist bereits durch einen Durchgang erkennbar. Unter dem Spieltitel steht der aktuelle Bereich. Auf der Karte markieren Braun, Türkis, Grün und Violett die verschiedenen Wandarten.
 
 Der Seed bestimmt die Abfolge. Die Raumaufteilung bleibt beim Zurückgehen, nach Wanddurchbrüchen und im Spielstand erhalten. Arena und eigene Karten behalten zunächst ihren einheitlichen Stil. Für eigene Karten kannst du im Editor **Raumhöhen und Bewuchs abwechseln** einschalten. Die Einstellung wird mit der Karte exportiert.
+
+## Zehn Abgründe
+
+Unter **Spiel einrichten → Dungeon-Profil → Zehn Abgründe** durchquerst du alle zehn Bauwerke in der Reihenfolge der Tabelle. Ihr Grundriss und ihre Besonderheiten hängen vom Seed ab. Die neuen Räume erscheinen auch in gemischten Labyrinthen und als ganze Ebenen im endlosen Abstieg.
+
+| Ebene | Architektur in der Config | Erkennungsmerkmale |
+| --- | --- | --- |
+| Fleischkathedrale | `ichor` | Pulsierende Herzen und Adern zwischen hohen Bögen |
+| Endlose Bibliothek | `stacks` | Hohe Regale, Leitern, fliegende Bücher, Geheimgänge und eine begehbare Galerie |
+| Spinnenreich | `web` | Kokons und herabhängende Spinnen. Auf hellen, klebrigen Netzen setzen gewöhnliche Gegner jeden vierten Zug aus. |
+| Verlassene Mine | `mine` | Holzstützen, Schienen, Kristalle und beladene Loren |
+| Knochenpalast | `ossuary` | Wirbelsäulen und dicht mit Schädeln besetzte Pfeiler |
+| Wald der Leuchtpilze | `spores` | Riesige Pilze, leuchtende Kappen und schwebende Sporen |
+| Sternenobservatorium | `stars` | Astrolabien und eine offene Kuppel mit einem fremden Mond |
+| Höllenschmiede | `foundry` | Glühende Öfen, Hämmer, Ketten und Funken |
+| Umgekehrte Kathedrale | `inverted` | Kopfüber hängende Throne, umgedrehte Kreuze und eine Galerie |
+| Der Schlund | `gulletHall` | Enge, pulsierende Gänge und Zahnreihen im Gewebe |
 
 ## Sagenkrypten
 
@@ -263,12 +300,34 @@ Die beiden Weltenschaltflächen unter der Ausrüstung öffnen die Einrichtung f�
 
 Drücke **K** oder wähle **Sammlung** im Expeditionsprotokoll. Deine Figuren teilen sich die erspielte Sammlung im selben Browser an derselben Spieladresse. Sie überdauert Tod und Neustart und wird getrennt von Spielständen gespeichert. Beim Export einer Figur oder eines Spielstands wird sie nicht mitgenommen.
 
-Im **Gottmodus** sind alle Einträge, Köpfe, Erfolge, Optiken und Kampfsiegel sofort verfügbar. Der Modus speichert seine Auswahl und die Namen erlegter Bosse separat. Wechselst du zurück zur Expedition, Arena oder einem anderen Modus, gelten wieder deine erspielten Freischaltungen. Fortschritte aus früheren Versionen bleiben erhalten.
+Im **Gottmodus** sind alle Einträge, Köpfe, Erfolge, Optiken und Kampfsiegel sofort verfügbar. Der Modus speichert seine Auswahl und die Namen erlegter Bosse separat. Wechselst du zurück zur Expedition, Arena oder einem anderen Modus, gelten wieder deine erspielten Freischaltungen. Bei neuen Gottmodus-Läufen behält die aktive Figur beim Wechsel Axt und Speer nur, wenn sie diese vor dem Einstieg in den Gottmodus bereits besaß. Ältere Spielstände behalten ihr bisheriges Verhalten.
 
 - Das **Monsterbuch** zeichnet gesichtete oder besiegte Gegner mit Bild und Grundwerten auf. Regionale Formen und seltene Varianten haben eigene Einträge.
 - An der **Trophäenwand** hängt nach dem ersten Sieg über jede Bossart ihr Kopf. Die Plakette nennt den zuletzt besiegten Boss dieser Art. Jeder Boss erhält beim Erscheinen einen zufälligen Namen, den er nach dem Laden behält. Im Kampf siehst du seinen Namen, seine Art und seine verbleibenden Lebenspunkte.
-- Unter **Waffenoptiken** wählst du zuerst die Waffe und dann eine freigeschaltete Optik. Du siehst dort auch die Bedingungen für die vier besonderen Optiken. Die Auswahl ändert keine Kampfwerte.
+- Unter **Waffenoptiken** wählst du zuerst die Waffe und dann eine freigeschaltete Optik. Neben dem Original und vier allgemeinen Optiken gibt es vier animierte Meisterschaftsoptiken. Die Auswahl ändert keine Kampfwerte.
 - Die Namen und Bedingungen der 17 **geheimen Erfolge** erscheinen erst beim Freischalten. Die Sammlung zeigt außerdem deine tiefste erreichte Ebene im endlosen Abstieg.
+
+### Meisterschaften, Goldvarianten und Porträts
+
+Unter **K → Meisterschaften** siehst du die 20 Waffenaufgaben und deinen Fortschritt. Ein Angriff kann einen Punkt bringen. Beim Sternenbogen zählen Schüsse ab fünf Feldern, beim Gorgonenblick zählt das Zerschmettern einer Starre. Für jede gemeisterte Waffe erhältst du vier animierte Optiken mit Feuer, Seelen, Blitzen und Blut. Klicke auf eine Aufgabe, um die Optiken für diese Waffe zu öffnen.
+
+Gruftratte, Grabkriecher, Skelettwache und Eisenwache können in goldener Gestalt erscheinen. Für jede dieser Kreaturen ohne andere Variante liegt die Chance bei 4,5 Prozent auf neu erzeugten Expeditionsebenen. Die Sichtung füllt einen der vier Goldplätze im Monsterbuch. Ein Sieg bringt dreifaches Gold.
+
+**K → Porträts** bietet neben dem Berufsporträt sechs Masken. Du erhältst sie für den ersten Wachhund, die erste Schmiedearbeit, sechs Bossköpfe, zwei Goldvarianten, fünf Waffenmeisterschaften und den ersten Wochensieg. Die Auswahl gilt für alle Figuren der jeweiligen Sammlung.
+
+### Wochenaufgabe und Ruhmeshalle
+
+Unter **Spiel einrichten → Spielmodus → Wochenaufgabe** findest du die aktuelle Prüfung. Sie wechselt zwischen doppelten Fallen ohne Einsatz der Hand Gottes, einer größeren Monsterschar mit zehn benötigten Siegen, Goldsuche ohne Wandfackeln und einem Schmiedeauftrag mit begrenzten Truhen. Profil und Seed sind vorgegeben. Ein gespeicherter Lauf behält beim Wochenwechsel seine Aufgabe. Jede Woche bringt höchstens eine Medaille.
+
+**K → Ruhmeshalle** zeigt das aktuelle Ziel, die Zahl der Medaillen und deine zehn besten abgeschlossenen Läufe. Es zählen 100 Punkte je erreichter Ebene, 10 je besiegtem Gegner, ein Punkt je Gold und 500 für den Sieg. Bei Gleichstand gewinnt die kleinere Zugzahl. Pro Lauf zählt das beste Ergebnis. Im Gottmodus werden keine Medaillen oder Ranglistenplätze vergeben.
+
+### Verborgene Enden und begehbare Halle
+
+Beim Bergen des Relikts entscheidet deine Spielweise über eines von sechs Enden. Begleiter, Urteile der Hand Gottes, Umbauten und dein Goldvorrat können den Ausgang verändern. **K → Enden** verrät Hinweise und bewahrt bereits erlebte Geschichten auf.
+
+In **K → 3D-Halle** hängen deine Bossköpfe und Kampfsiegel, die Waffen sowie gefundene Relikte und geborgene Schätze. Die drei Säle sind auf halber Länge über Türen verbunden. Gehe mit **↑/↓**, drehe dich mit **←/→** oder nutze die Schaltflächen. Die Reiter springen direkt zum gewünschten Saal. Die Expedition ruht bis zum Schließen der Sammlung mit **Esc**. Im Gottmodus sind alle 60 Plätze belegt.
+
+Ältere Trophäen und Erfolge zählen für die neuen Porträts und die Halle. Waffenaufgaben, Goldsichtungen und Funde werden ab Version 2.11.0 aufgezeichnet. Gefundene Waffen oder Relikte bleiben als Ausstellungsstücke erhalten. Die Freischaltung der Bosswaffen richtet sich weiterhin nach der Trophäenwand.
 
 ### Kampfsiegel
 
@@ -293,7 +352,7 @@ In [config.js](config.js) kannst du unter `profiles` weitere Profile ergänzen. 
 | `floors` | 1 bis 20 Etagen in ihrer Spielreihenfolge |
 | `width`, `height` | Kartenmaße von 11 bis 51 Feldern, gerade Werte werden auf die nächste ungerade Zahl gesetzt |
 | `hall` | Bei `true` beginnt eine Zufallskarte in einem Mittelschiff mit massiven Pfeilern, Querbögen und Seitengängen. |
-| `architecture` | Ab 15 × 17 Feldern legt `feast`, `ice`, `woods`, `library`, `abyss`, `bones`, `flesh`, `glass`, `forest`, `lake`, `prison`, `city` oder `tentacles` das Bauwerk der Etage fest. `tentacles` erzeugt den Saal der tausend Augen. |
+| `architecture` | Ab 15 × 17 Feldern kannst du einen Wert aus [Zehn Abgründe](#zehn-abgründe) oder `feast`, `ice`, `woods`, `library`, `abyss`, `bones`, `flesh`, `glass`, `forest`, `lake`, `prison`, `city` oder `tentacles` wählen. `tentacles` erzeugt den Saal der tausend Augen. |
 | `variety` | Standardmäßig wechseln die Räume ihren Stil. Mit `false` gelten `ceiling` und `growth` auf der ganzen Etage, sonst nur im Eingangsbereich. |
 | `ceiling` | Raumhöhe von 1 bis 5. Ohne Angabe sind Hallen und Eisenetagen 3 Einheiten hoch, Moosetagen 2 und übrige Etagen 1. |
 | `growth` | `fungi` für Leuchtpilze, `roots` für Baumstämme und Ranken, `wild` für beides, `none` für kahle Wände. Moosetagen verwenden standardmäßig `wild`. |

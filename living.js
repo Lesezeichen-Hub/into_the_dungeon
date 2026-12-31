@@ -309,7 +309,7 @@
     for(const {x,y,n,kind} of motes){
       const sx=x+.5-camera.x,sy=y+.5-camera.y,d=sx*dx+sy*dy;
       if(d<.38||d>10)continue;
-      const t=now*.001+n, page=kind==="library", mist=kind==="woods", fall=kind==="ice";
+      const t=now*.001+n, page=kind==="library"||kind==="stacks", mist=kind==="woods"||kind==="spores", fall=kind==="ice";
       const size=Math.max(1,Math.round(scale*.034/d));
       for(let j=0;j<(mist||fall?2:1);j++){
         const phase=t+j*1.71;
@@ -329,7 +329,7 @@
           ctx.fillStyle="#ceff5633";ctx.fillRect(col-2,y0-2,5,5);
           ctx.fillStyle="#f1ff94";ctx.fillRect(col,y0,2,2);
         }else{
-          ctx.fillStyle=fall?"#d3ffffbd":"#ce83ffba";ctx.fillRect(col,y0,1,fall?1:3);
+          ctx.fillStyle=fall?"#d3ffffbd":kind==="foundry"?"#ff8b38":"#ce83ffba";ctx.fillRect(col,y0,1,fall?1:3);
         }
       }
     }

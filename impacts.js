@@ -142,7 +142,20 @@
       ctx.drawImage(img,u*img.width,v*img.height,a*img.width,b*img.height,-w*a*k/2,-h*b*k/2,w*a*k,h*b*k);
       ctx.restore();
     };
-    if(m==="strike"){
+    if(m==="fall"){
+      const u=Math.min(1,t/.66);
+      ctx.globalAlpha=1;
+      if(u<1){
+        ctx.translate(c,y+h-w*(1.9-1.6*u*u));
+        ctx.rotate(u*2.7);
+        ctx.drawImage(skull,-w*.22,-w*.42,w*.44,w*.84);
+      }else{
+        ctx.drawImage(img,x,y,w,h);
+        const v=(t-.66)/.34;
+        ctx.globalAlpha=1-v;
+        for(let i=0;i<18;i++)rect(i%3?"#c9234c":"#ffe6b4",c+w*v*Math.sin(i*4),y+h*(.5-v*(1-v)*(i%5)),3,2);
+      }
+    }else if(m==="strike"){
       BattleFX.contact(ctx,e,x,y,w,h);
     }else if(m==="clash"){
       const size=Math.max(9,Math.min(38,w*.6)),cy=y+h*.42;

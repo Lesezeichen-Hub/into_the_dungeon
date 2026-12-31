@@ -235,7 +235,7 @@
     const weapon = weapons[kind];
     const forged=Forge.active(state,kind);
     const {targets,area,line=[],splash=[]}=targeting(state);
-    const effect = { kind, forged, enemies: level.enemies.filter(e => e.hp > 0).map(e => ({ ...e })),
+    const effect = { kind, forged, direct:targets.length, enemies: level.enemies.filter(e => e.hp > 0).map(e => ({ ...e })),
       targets: [...new Set([...targets,...splash])].map(enemy => ({ ...enemy })) };
     if(forged&&kind==="hand")level.rain={cells:[...area],turns:3};
     if (!targets.length) {
@@ -263,11 +263,13 @@
       }
       if(kind==="fang"&&enemy.hp<=0){
         const heal=Math.max(0,Math.min(forged?8:4,maxHealth()-player.health));
+        effect.heal=heal;
         player.health+=heal;
         if(heal)log(`Fenrir stillt seinen Hunger. +${heal} LP.`);
       }
       if (kind === "chalice") {
         const recovery = Math.min(drained, maxHealth() - player.health);
+        effect.heal=recovery;
         player.health += recovery;
         if (recovery) log(`Der Kelch füllt sich. +${recovery} LP.`);
         if(forged&&state.meta.law!=="Heilverbot")for(const g of Chronicle.guards(state)){

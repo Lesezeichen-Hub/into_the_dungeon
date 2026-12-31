@@ -30,6 +30,7 @@
     const h=height*64, rng=Dungeon.randomFor(id);
     const rand=n=>Math.floor(rng()*n);
     const tile=canvas(64,h,(r,disk,skull)=>{
+      if(Vaults.palettes[kind])return Vaults.wall(kind,h,variant,rand,r,disk,skull);
       r(ink,0,0,64,h);
       const stone=kind==="flesh"?["#681a35","#8b2740","#b44051"]:
         kind==="lake"?["#1e404e","#245560","#355564"]:
@@ -188,8 +189,10 @@
     const props=[];
     for(let y=1;y<l.grid.length-1;y++)for(let x=1;x<l.grid[y].length-1;x++){
       const kind=rooms[y][x].architecture;
-      if(!kind||l.grid[y][x])continue;
+      if(l.grid[y][x])continue;
       const n=x*13+y*7;
+      Vaults.decorate(props,l,rooms,kind,x,y,n);
+      if(!kind)continue;
       if(Dungeon.blade(l,x,y))props.push({x,y,sprite:"pendulum"});
       if(kind==="lake"&&n%11===1&&x!==l.start.x)props.push({x,y,sprite:"leviathan"});
       if(kind==="forest"&&n%4===0)props.push({x:x+.36,y,sprite:"cap"});

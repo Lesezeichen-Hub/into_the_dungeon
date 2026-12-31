@@ -4,7 +4,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
   const toggle = document.getElementById("sound-toggle");
   const slider = document.getElementById("volume");
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
-  let context, master, mix, noise, soundscape, currentScene;
+  let context, master, mix, noise, soundscape, currentScene, silence=false;
   let muted = false;
   let volume = Number(slider.value);
   const recent = new Map();
@@ -140,18 +140,21 @@ window.createGameAudio = function createGameAudio(storageKey) {
   }
 
   function scene(state,floor,maxHealth) {
-    currentScene=state.status==="playing"?DungeonSoundscape.listen(state,floor,maxHealth):null;
+    silence=state.status==="playing"&&state.level.phenomenon?.kind==="silence";
+    currentScene=state.status==="playing"&&!silence?DungeonSoundscape.listen(state,floor,maxHealth):null;
     if(!soundscape)return;
     if(!currentScene||muted||document.hidden||toggle.disabled)soundscape.stop();
     else soundscape.update(currentScene);
   }
 
   function step(state,floor){
+    if(silence)return;
     if(!context||muted||toggle.disabled||document.hidden)return;
     DungeonSoundscape.step(voice,DungeonSoundscape.surface(state,floor));
   }
 
   function play(event, delay = 0) {
+    if(silence&&event!=="scream")return;
     if (!context || muted || toggle.disabled || document.hidden) return;
     // Crowds and key repeat can trigger many identical events within one frame.
     const time = context.currentTime;
@@ -163,6 +166,13 @@ window.createGameAudio = function createGameAudio(storageKey) {
       voice(type, hz, end, length, level, delay + offset);
     const notes = (pitches, spacing) => pitches.forEach((hz, i) => chime(hz, .105, .68, delay + i * spacing));
     switch (event) {
+      case "scream":
+        burst(840,3800,.69,.15,0,.13);
+        for(const hz of [448,471,911]){
+          tone(hz*.65,hz,.22,.038,0,"sawtooth");
+          tone(hz,hz*.34,.93,.041,.19,"triangle");
+        }
+        break;
       case "door":
         DungeonSoundscape.gesture(voice,currentScene?.kind==="flesh"?"growl":"creak",0);
         break;
@@ -347,12 +357,14 @@ window.createGameAudio = function createGameAudio(storageKey) {
     } else if (context) start();
   });
   function direction(p,e){
+    if(silence)return;
     if(!context||muted||toggle.disabled||document.hidden)return;
     const pan=DungeonSoundscape.bearing(p,e);
     voice("noise",630,95,.47,.25,0,.03,pan);
     voice("triangle",116,42,.49,.11,0,.02,pan);
   }
   function clash(p,target,delay){
+    if(silence)return;
     if(!context||muted||toggle.disabled||document.hidden)return;
     const pan=DungeonSoundscape.bearing(p,target);
     const distance=Math.hypot(target.x-p.x,target.y-p.y);

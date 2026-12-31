@@ -1,3 +1,38 @@
+// Animated mastery ornaments are shared by the hand and the collection preview.
+window.weaponAura=function(ctx,motion,x,y,size,now){
+  if(!motion)return;
+  ctx.save();ctx.translate(x,y);ctx.scale(size/48,size/48);
+  const dot=(color,x,y,w=1,h=1)=>{
+    ctx.fillStyle=color;ctx.fillRect(Math.floor(x),Math.floor(y),w,h);
+  };
+  if(motion==="bolt"){
+    const frame=Math.floor(now/85);
+    for(let i=0;i<2;i++){
+      let a=22;
+      for(let j=0;j<34;j++){
+        const b=Math.floor(23+(i?1:-1)*10*Math.sin(j/11)+4*Math.sin(frame+j*.77+i));
+        dot("#6153fa",Math.min(a,b)-1,4+j,Math.abs(b-a)+3,2);
+        dot("#aeffff",Math.min(a,b),4+j,Math.abs(b-a)+1);a=b;
+      }
+    }
+  }else for(let i=0;i<18;i++){
+    const t=(now/(motion==="fire"?840:1650)+i*.618)%1;
+    const a=24+(i%2?1:-1)*(6+(i*7%11))+2*Math.sin(i+t*7);
+    const b=31-(i*11%13)-18*t;
+    ctx.globalAlpha=Math.sin(t*Math.PI);
+    if(motion==="fire"){
+      dot("#ff3a14",a,b,3,7);dot("#ffab28",a+1,b+3,2,5);dot("#fff578",a+1,b+5,1,2);
+    }else if(motion==="blood"){
+      const v=6+i%9+t*t*33;
+      dot("#a00a37",a,v-5,1,6);dot("#f52043",a-1,v,3,3);dot("#ff9c6a",a-1,v);
+    }else if(i%3===0){
+      dot("#287c98",a,b,5,6);dot("#84fff1",a+1,b-1,4,5);dot("#153351",a+1,b+1);dot("#153351",a+3,b+1);
+      for(let j=0;j<6;j++)dot("#5adebe",a+2+Math.sin(j*.7+t*16),b+j+4);
+    }
+  }
+  ctx.restore();
+};
+
 // Original 40-pixel relics. The same artwork is used on the belt and in the player's hand.
 window.weaponArt = function weaponArt(art, noise, icons) {
   "use strict";
@@ -319,6 +354,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
     const offset = relic ? -size*.48 : -27;
     if ((kind !== "hook" || !t)&&!(forged&&kind==="axe"&&t)) {
       ctx.drawImage(icons[kind], offset, -size, size, size);
+      weaponAura(ctx,icons[kind].dataset.motion,offset,-size,size,now);
       if(forged){
         const tint=Forge.recipes[kind].color;
         for(let i=0;i<12;i++){
@@ -382,6 +418,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
     ctx.translate(240,y);
     ctx.rotate(Math.PI);
     ctx.drawImage(icons.hand,-82,-82,164,164);
+    weaponAura(ctx,icons.hand.dataset.motion,-82,-82,164,t*1500);
     ctx.restore();
     if(t>.34) {
       const power = pulse((t-.34)/.66);
@@ -416,6 +453,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
           ctx.translate(374+(x-374)*u+Math.sin(t*tau)*50,219+(y-219)*u-42*u);
           ctx.rotate(t*tau*3);
           ctx.drawImage(icons.axe,-size/2,-size/2,size,size);
+          weaponAura(ctx,icons.axe.dataset.motion,-size/2,-size/2,size,now);
           ctx.restore();
         }
         const arc = [];
@@ -465,6 +503,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
         }
         if(forged)for(const point of points)lightning(ctx,[367,235],point,t);
         ctx.drawImage(icons.hook,px-35,py-18,54,54);
+        weaponAura(ctx,icons.hook.dataset.motion,px-35,py-18,54,now);
         break;
       }
       case "maw":
@@ -532,6 +571,7 @@ window.weaponArt = function weaponArt(art, noise, icons) {
         ctx.translate(356+(x-356)*path+Math.sin(t*tau)*45,225+(y-225)*path-19*Math.sin(t*tau));
         ctx.rotate(t*tau*4);
         ctx.drawImage(icons.wheel,-size/2,-size/2,size,size);
+        weaponAura(ctx,icons.wheel.dataset.motion,-size/2,-size/2,size,now);
         break;
       }
       case "club": {

@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 global.window = global;
-for (const name of ["config", "dungeon", "myths", "forge", "chronicle", "collection", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
+for (const name of ["config", "dungeon", "myths", "forge", "chronicle", "phenomena", "milestones", "collection", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
 const profiles = Dungeon.normalizeProfiles(DUNGEON_CONFIG);
 test("Wurzeldom has connected aisles and a clear central nave at all heights",()=>{
   const floors=profiles.wurzeldom.floors;
@@ -127,7 +127,8 @@ test("Visitors appear in established profiles and every endless tour has a tenta
   }
   const s=stateFor("sagen","Void","endless");
   let visits=0;
-  for(s.depth=0;s.depth<=130;s.depth++){
+  const tour=Dungeon.sections.filter(t=>t?.architecture&&t.architecture!=="lake").length+1;
+  for(s.depth=0;s.depth<=10*tour;s.depth++){
     const floor=Chronicle.floorFor(profiles.sagen,s);
     assert.equal(Boolean(floor.boss),(s.depth+1)%5===0);
     if(floor.architecture==="tentacles"){assert.equal(floor.boss,"oracle");visits++;}
@@ -221,6 +222,116 @@ test("All divine weapons are available without leaking into an imported expediti
   assert(!rows.has("wall"));
 });
 
+function cabinet(){
+  const rows=new Map();
+  const storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v)};
+  return (divine=false)=>DungeonCollection.create("cabinet",undefined,storage,divine);
+}
+test("Each weapon has its own persistent mastery and only its owner gains the four animated skins",()=>{
+  const load=cabinet(),c=load(),s=stateFor();
+  assert.deepEqual(Object.keys(Milestones.tasks),Object.keys(Dungeon.weapons));
+  const skins=Object.keys(DungeonCollection.styles).filter(id=>DungeonCollection.styles[id].motion);
+  assert.equal(skins.length,4);
+  const hits={hits:2,kills:5,moved:2,heal:5,frozen:true};
+  const targets=Array.from({length:5},(_,i)=>({x:s.player.x,y:s.player.y-5-i,aimAt:{x:1,y:2},frozen:1}));
+  for(const [id,[,max]] of Object.entries(Milestones.tasks)){
+    if(Dungeon.weapons[id].boss)c.slay(s,{kind:Dungeon.weapons[id].boss});
+    assert(!c.equip(id,"souls"));
+    c.action(s,{kind:id,targets:[]},hits);
+    assert.equal(c.data.legacy.counts[id],0);
+    for(let i=1;i<=max;i++){
+      s.turns++;
+      const a={kind:id,targets};
+      const stats=id==="hook"?{...hits,kills:0}:hits;
+      c.action(s,a,stats);
+      c.action(s,a,stats);
+      assert.equal(c.data.legacy.counts[id],i);
+    }
+    for(const style of skins)assert(c.equip(id,style));
+    assert.equal(load().data.skins[id],"veins");
+  }
+  assert.equal(Milestones.mastered(load().data),20);
+  assert(c.selectMask("reaper"));
+  assert.equal(load().data.mask,"reaper");
+});
+test("Gold sightings persist, the roll is seeded and unrelated enemy types remain ordinary",()=>{
+  const load=cabinet(),c=load(),kinds=new Set();
+  for(let i=0;i<300&&kinds.size<Milestones.gilded.length;i++){
+    const s=stateFor("abgruende","Gold"+i);
+    const copy=structuredClone(s);
+    Milestones.markGold(s);Milestones.markGold(copy);
+    assert.deepEqual(copy.level.enemies,s.level.enemies);
+    for(const e of s.level.enemies)if(e.gilded){
+      kinds.add(e.kind);c.discover(s,e);
+      assert(!e.variant);
+    }
+    assert.deepEqual(Characters.validateRun(structuredClone(s),profiles),s);
+  }
+  assert.deepEqual(kinds,new Set(Milestones.gilded));
+  assert.deepEqual(new Set(load().data.legacy.gold),kinds);
+  assert(c.selectMask("oracle"));
+  const s=stateFor("sagen");
+  s.level.enemies[0].gilded=true;
+  assert.throws(()=>Characters.validateRun(s,profiles));
+});
+test("UTC Monday trials have stable profiles, distinct rules, saved goals and one medal per week",()=>{
+  const start=Date.parse("2026-12-28T00:00:00Z");
+  const load=cabinet(),c=load(),names=new Set();
+  assert(!c.selectMask("sun"));
+  for(let i=0;i<4;i++){
+    const d=start+i*604800000;
+    const week=Milestones.week(new Date(d));
+    names.add(week.name);
+    assert.equal(week.seed,Milestones.week(new Date(d+604799999)).seed);
+    assert.notEqual(week.seed,Milestones.week(new Date(d-1)).seed);
+    const s=stateFor(week.profile,week.seed,"weekly"),profile=profiles[s.profile];
+    assert.notDeepEqual(Chronicle.floorFor(profile,s),profile.floors[0]);
+    assert.equal(Milestones.trial(Characters.validateRun(structuredClone(s),profiles)).name,week.name);
+    s.status="won";s.meta.hands=1;c.check(s);
+    assert.equal(c.data.legacy.weeks.length,i);
+    s.meta.hands=0;s.meta.kills=12;s.meta.forge.made=["sword"];s.player.gold=101;
+    c.check(s);c.check(s);
+    assert.equal(load().data.legacy.weeks.length,i+1);
+    s.seed="bad";assert.throws(()=>Characters.validateRun(s,profiles));
+  }
+  assert.equal(names.size,4);
+  assert(c.selectMask("sun"));
+});
+test("Secret outcomes follow choices, ranking is bounded and replaying a result never duplicates it",()=>{
+  const load=cabinet(),c=load(),s=stateFor();
+  assert.equal(Milestones.ending(s),null);
+  s.status="won";
+  const finish=id=>{assert.equal(Milestones.ending(s),id);c.check(s);c.check(s);};
+  finish("dawn");s.player.guard={kind:"rat",hp:1};finish("pact");
+  s.player.gold=200;finish("debt");
+  s.meta.forge.made=["sword","organ","maw"];finish("smith");
+  s.meta.hands=5;finish("wrath");s.meta.extra=[{kind:"rat",hp:1}];finish("mercy");
+  assert.equal(load().data.legacy.ends.length,6);
+  assert.equal(load().data.legacy.records.length,1);
+  for(let i=0;i<14;i++){s.meta.id="run"+i;s.player.gold+=10;c.check(s);}
+  const l=load().data.legacy;
+  assert.equal(l.records.length,10);
+  assert.equal(l.records[0].id,"run13");
+  assert.deepEqual(l.treasures,["crown"]);
+  s.meta.mode="arena";assert.equal(Milestones.ending(s),null);
+  c.loot("axe");c.loot("mask");
+  assert(load().data.legacy.gear.includes("axe"));
+  assert(load().data.legacy.relics.includes("mask"));
+});
+test("Divine trophies, masteries, masks and endings never award real medals or scores",()=>{
+  const load=cabinet(),god=load(true),s=stateFor("gruft","God","divine");
+  assert.equal(Milestones.mastered(god.data),20);
+  for(const id of Object.keys(Milestones.masks))assert(god.selectMask(id));
+  assert.equal(god.data.legacy.gold.length,4);
+  assert.equal(god.data.legacy.ends.length,6);
+  assert.equal(god.data.legacy.relics.length,16);
+  s.status="won";god.check(s);
+  assert.equal(load(true).data.legacy.records.length,0);
+  const normal=load();
+  assert.equal(Milestones.mastered(normal.data),0);
+  assert.equal(normal.data.mask,"base");
+  for(const k of ["weeks","records","gold","ends","gear","treasures"])assert.deepEqual(normal.data.legacy[k],[]);
+});
 test("Divine trophies, seals, skins and kills never change the earned collection",()=>{
   const rows=new Map();
   const storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v)};
@@ -339,6 +450,156 @@ test("Rare variants respect regional forms and reject mismatched saves",()=>{
   const s=stateFor();
   s.level.enemies[0].variant="cinder";
   assert.throws(()=>Characters.validateRun(s,profiles));
+});
+function prepareEffect(s,id){
+  const pool=DUNGEON_CONFIG.phenomena;
+  try{
+    DUNGEON_CONFIG.phenomena=[id];
+    Phenomena.prepare(s);
+  }finally{DUNGEON_CONFIG.phenomena=pool;}
+}
+test("Seeded phenomena visit every rule once per tour and never duplicate across the boundary",()=>{
+  const keys=Object.keys(Phenomena.all);
+  assert.equal(keys.length,10);
+  const routes=new Set();
+  for(let n=0;n<10;n++){
+    const s=stateFor("abgruende","tour"+n,"endless");
+    let last;
+    for(let i=0;i<5;i++){
+      const route=[];
+      for(let j=0;j<10;j++){
+        s.depth=i*10+j;
+        const id=Phenomena.choose(s);
+        assert.equal(Phenomena.choose(s),id);
+        assert.notEqual(id,last);
+        route.push(id);
+        last=id;
+      }
+      routes.add(route.join());
+      assert.deepEqual(new Set(route),new Set(keys));
+    }
+  }
+  assert(routes.size>10);
+  for(const mode of ["arena","editor"]){
+    const s=stateFor();
+    s.meta.mode=mode;Phenomena.prepare(s);
+    assert(!s.level.phenomenon);
+  }
+  const old=stateFor();
+  assert(!Characters.validateRun(structuredClone(old),profiles).level.phenomenon);
+  old.level.phenomenon={kind:"missing",turns:3};
+  assert.throws(()=>Characters.validateRun(old,profiles));
+});
+test("All ten vaults mix into mazes and support every phenomenon, reachable exits and galleries",()=>{
+  const floors=profiles.abgruende.floors;
+  assert.equal(new Set(floors.map(f=>f.architecture)).size,10);
+  const mixed=new Set();
+  for(let i=0;i<80;i++){
+    const l=Dungeon.generate(profiles.aschengrund.floors[2],"mixed"+i,2);
+    for(const id of l.sections.flat())mixed.add(Dungeon.sections[id]?.architecture);
+  }
+  for(const [depth,f] of floors.entries()){
+    assert(mixed.has(f.architecture),f.architecture);
+    for(const kind of Object.keys(Phenomena.all)){
+      const s=stateFor("abgruende",f.architecture+kind);
+      s.depth=depth;
+      const l=s.level=Chronicle.decorate(s,Dungeon.generate(f,s.seed,depth));
+      Object.assign(s.player,l.start);
+      prepareEffect(s,kind);
+      const reachable=Dungeon.distances(l,l.start.x,l.start.y);
+      for(const t of [l.exit,...l.items,...l.enemies,...(l.stairs??[])])assert(reachable.has(Dungeon.key(t.x,t.y)));
+      assert.equal(l.phenomenon.kind,kind);
+      assert.equal(l.enemies.some(e=>Chronicle.boss(e.kind)),Boolean(f.boss));
+      if(l.stairs){
+        Object.assign(s.player,l.stairs[0]);
+        assert(Chronicle.changeStorey(s));
+        assert.deepEqual(Characters.validateRun(structuredClone(s),profiles),s);
+        assert(Chronicle.changeStorey(s));
+      }
+      const game=runtime(s);
+      for(let turn=1;turn<9;turn++){s.turns=turn;game.tick();}
+      assert.equal(l.phenomenon.turns,8);
+      assert.deepEqual(Characters.validateRun(structuredClone(s),profiles),s);
+    }
+  }
+});
+test("Gold rush protects guaranteed weapons, grave peace ends once and preserves the boss",()=>{
+  const gold=stateFor("abgruende");
+  const [chest]=gold.level.items,amount=chest.gold,count=gold.level.items.length;
+  prepareEffect(gold,"gold");
+  assert.equal(chest.gold,amount*2);
+  assert.equal(chest.weapon,"axe");assert(!chest.mimic);
+  assert.equal(gold.level.items.length,count+6);
+  assert.equal(gold.level.items.slice(count).filter(t=>t.mimic).length,3);
+  const grave=stateFor("sagen");
+  const n=grave.level.enemies.length;
+  prepareEffect(grave,"grave");
+  assert.equal(grave.level.enemies.length,1);
+  assert.equal(grave.level.enemies[0].kind,"troll");
+  const s=Characters.validateRun(structuredClone(grave),profiles);
+  for(let i=0;i<2;i++)Phenomena.wake(s,()=>{},{play(){}});
+  assert.equal(s.level.enemies.length,n);
+  assert.equal(new Set(s.level.enemies.map(t=>Dungeon.key(t.x,t.y))).size,n);
+  assert(!s.level.phenomenon.buried);
+  grave.level.phenomenon.buried[0].kind="god";
+  assert.throws(()=>Characters.validateRun(grave,profiles));
+});
+test("Blood moon, falling remains and screams advance on the saved local clock",()=>{
+  for(const [kind,delay,sound] of [["moon",7,"wither"],["rain",6,"rubble"],["silence",7,"scream"]]){
+    const s=stateFor("abgruende"),sounds=[];
+    prepareEffect(s,kind);
+    const l=s.level;
+    const corpse={type:"corpse",x:s.player.x,y:s.player.y-1};
+    l.props=[corpse];l.enemies=[];
+    const action={sound:{play:id=>sounds.push(id)},log(){},spawn:runtime(s).spawn};
+    for(let i=0;i<delay-1;i++)Phenomena.tick(s,action);
+    assert.equal(sounds.length,0);
+    Phenomena.tick(s,action);
+    assert.deepEqual(sounds,[sound]);
+    if(kind==="moon"){
+      assert.equal(l.enemies[0].kind,"skeleton");
+      assert(!l.props.includes(corpse));
+    }
+    if(kind==="rain")assert(l.props.some(t=>t.type==="corpse"&&t.ttl));
+  }
+  Impacts.clear();
+});
+test("Hunters and cultists navigate beyond normal sight, hunger strengthens surviving monsters",()=>{
+  for(const [id,flag] of [["hunt","hunter"],["parade","march"]]){
+    const s=stateFor("abgruende");
+    prepareEffect(s,id);
+    const group=s.level.enemies.filter(e=>e[flag]);
+    assert.equal(group.length,id==="hunt"?1:3);
+    const e=group[0],{x,y}=s.player;
+    Object.assign(e,{x,y:y-8});
+    s.level.enemies=[e];s.level.phenomenon.turns=2;
+    assert(Phenomena.move(s,e,()=>false));
+    assert.equal(e.y,id==="hunt"?y-7:y-9);
+  }
+  const s=stateFor("abgruende");
+  prepareEffect(s,"hunger");
+  const {x,y}=s.player;
+  const [predator,prey,boss]=s.level.enemies=[
+    {kind:"skeleton",x,y:y-2,hp:11},{kind:"rat",x,y:y-3,hp:5},{kind:"troll",x,y:y-1,hp:1}];
+  const a=runtime(s);
+  for(let i=0;i<3;i++)Phenomena.tick(s,{death:a.death,log(){},sound:{play(){}}});
+  assert.equal(predator.growth,1);assert.equal(predator.hp,16);
+  assert.equal(prey.hp,0);assert.equal(boss.hp,1);
+  assert.equal(s.meta.kills,0);
+});
+test("Only normal monsters lose a turn on a sticky web",()=>{
+  const s=stateFor("abgruende");
+  s.depth=2;
+  const f=profiles.abgruende.floors[s.depth];
+  s.level=Chronicle.decorate(s,Dungeon.generate(f,s.seed,s.depth));
+  Object.assign(s.player,s.level.start);
+  const t=Chronicle.free(s.level,s.player).find(t=>Dungeon.web(s.level,t.x,t.y));
+  assert(t);
+  const e={...t,kind:"skeleton",hp:11};
+  const game=runtime(s);
+  s.turns=3;assert(!game.special(e,new Map()));
+  s.turns=4;assert(game.special(e,new Map()));
+  e.kind="boss";assert(!game.special(e,new Map()));
 });
 test("All ten landmarks have reachable exits and both storeys survive a save round trip",()=>{
   const profile=profiles.nachtlande;

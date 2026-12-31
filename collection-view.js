@@ -41,12 +41,22 @@ window.createCollectionView=function(key,current,sound){
     parent.append(el);
     return el;
   }
-  function plate(parent,img){
+  function plate(parent,img,motion){
     const c=node(parent,"canvas");
     c.width=img.width;
     c.height=img.height;
     c.setAttribute("aria-hidden","true");
     c.getContext("2d").drawImage(img,0,0);
+    if(motion){
+      const ctx=c.getContext("2d");
+      function animate(now){
+        if(!dialog.open||!c.isConnected)return;
+        ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(img,0,0);
+        weaponAura(ctx,motion,0,0,c.width,now);
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+    }
   }
   function button(parent,label,active,action){
     const b=node(parent,"button","quiet");
@@ -73,6 +83,14 @@ window.createCollectionView=function(key,current,sound){
         node(detail,"p","","Sichte oder besiege ein Monster, um seinen Eintrag und sein Bild zu enthüllen.");
         return;
       }
+      if(id.startsWith("gold-")){
+        const kind=id.slice(5);
+        plate(detail,DungeonRenderer.collectionArt.gold[kind]);
+        node(detail,"strong","","Gold · "+bestiary[kind].name);
+        node(detail,"small","","Seltene Goldvariante");
+        node(detail,"p","","Ein goldener Gegner hinterlässt dreimal so viel Gold wie seine gewöhnlichen Artgenossen.");
+        return;
+      }
       const {kind,name,detail:description}=entries[id],b=bestiary[kind];
       plate(detail,beasts[id]);
       node(detail,"strong","",name);
@@ -91,6 +109,16 @@ window.createCollectionView=function(key,current,sound){
         describe(id);
       });
       plate(b,beasts[id]);
+    }
+    node(grid,"small","gold-heading","Goldvarianten · "+data.legacy.gold.length+" / "+Milestones.gilded.length);
+    for(const kind of Milestones.gilded){
+      if(!data.legacy.gold.includes(kind)){node(grid,"span","sealed","✧");continue;}
+      const id="gold-"+kind;
+      const b=button(grid,"Gold · "+bestiary[kind].name,id===selected,()=>{
+        grid.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+        b.setAttribute("aria-pressed","true");describe(id);
+      });
+      plate(b,DungeonRenderer.collectionArt.gold[kind]);
     }
   }
   function wall(){
@@ -145,6 +173,8 @@ window.createCollectionView=function(key,current,sound){
       }
     }
     node(body,"strong","",weapons[weapon].name+" · Optik wählen");
+    const [goal,max]=Milestones.tasks[weapon];
+    node(body,"p","",goal+" · "+data.legacy.counts[weapon]+" / "+max);
     const options=node(body,"div","skin-options");
     for(const [id,style] of Object.entries(styles)){
       const active=data.skins[weapon]===id;
@@ -157,10 +187,10 @@ window.createCollectionView=function(key,current,sound){
         body.querySelector('.skin-options [aria-pressed="true"]').focus({preventScroll:true});
         status();
       });
-      b.disabled=!collection.unlocked(id);
-      plate(b,looks[weapon][id]);
+      b.disabled=!collection.unlocked(id,weapon);
+      plate(b,looks[weapon][id],style.motion);
       node(b,"b","",style.name);
-      const hint=b.disabled?style.goal+" · "+collection.progress(id).join("/"):active?"Angelegt":"Anlegen";
+      const hint=b.disabled?(style.motion?"Meisterschaft":style.goal)+" · "+collection.progress(id,weapon).join("/"):active?"Angelegt":"Anlegen";
       node(b,"small","",hint);
       b.setAttribute("aria-label",style.name+" · "+hint);
     }
@@ -176,6 +206,82 @@ window.createCollectionView=function(key,current,sound){
       if(have)node(card,"p","",condition);
     }
   }
+  function masteries(){
+    node(body,"p","","Jede gemeisterte Waffe erhält vier animierte Optiken. Pro Angriff zählt höchstens ein Fortschritt.");
+    const grid=node(body,"div","mastery-grid");
+    for(const [id,[goal,max]] of Object.entries(Milestones.tasks)){
+      const w=weapons[id],n=data.legacy.counts[id],locked=w.boss&&!data.trophies.has(w.boss);
+      const b=button(grid,w.name+" · "+goal+" "+n+"/"+max,false,()=>{
+        weapon=id;nav.querySelector('[data-tab="Waffenoptiken"]').click();
+      });
+      b.disabled=Boolean(locked);
+      if(n===max)b.classList.add("complete");
+      plate(b,looks[id][data.skins[id]]);
+      const title=node(b,"b","",w.name);
+      node(title,"small","",n===max?"✦ Meister":n+" / "+max);
+      node(b,"span","",locked?"Besiege zuerst "+bestiary[w.boss].name+".":goal);
+      const meter=node(b,"progress");
+      meter.max=max;meter.value=n;meter.setAttribute("aria-label",w.name);
+    }
+  }
+  function portraits(){
+    node(body,"p","","Wähle ein Porträt für deine Figuren. Beruf und Werte bleiben erhalten.");
+    const grid=node(body,"div","mask-grid");
+    for(const [id,[name,goal]] of Object.entries(Milestones.masks)){
+      const b=button(grid,name+" · "+goal,id===data.mask,()=>{
+        if(!collection.selectMask(id))return;
+        sound.play("equip");
+        for(const t of grid.children)t.setAttribute("aria-pressed",t===b);
+        refreshPortrait();status();
+      });
+      b.disabled=!Milestones.canWear(data,id);
+      const c=node(b,"canvas");c.width=c.height=32;
+      DungeonRenderer.drawPortrait(c,current().player.role,current().level.theme,id);
+      node(b,"b","",name);node(b,"small","",goal);
+    }
+  }
+  function refreshPortrait(){
+    const s=current(),p=s.player;
+    DungeonRenderer.drawPortrait($("portrait"),p.role,s.level.theme,data.mask);
+    Visions.portrait($("portrait"),p.health/(Dungeon.normalizeProfiles(DUNGEON_CONFIG)[s.profile].health+Characters.stats(p).health));
+  }
+  function finales(){
+    const grid=node(body,"div","deeds");
+    for(const [id,[title,story,hint]] of Object.entries(Milestones.endings)){
+      const have=data.legacy.ends.includes(id);
+      const card=node(grid,"div",have?"":"sealed");
+      node(card,"b","",have?title:"Versiegeltes Ende");
+      node(card,"p","",have?story:hint);
+    }
+    node(body,"p","","Das erste passende Ende von oben entscheidet beim Bergen des Relikts.");
+  }
+  function fame(){
+    const w=Milestones.week(),l=data.legacy;
+    const week=node(body,"div","weekly-goal");
+    node(week,"small","","WOCHE AB "+w.day+" · "+l.weeks.length+" Medaillen");
+    node(week,"strong","",w.name+" · "+DUNGEON_CONFIG.profiles[w.profile].name);
+    node(week,"p","",w.goal);
+    node(week,"small","",l.weeks.includes(w.day)?"✦ Wochenmedaille errungen":"Spiel einrichten → Spielmodus → Wochenaufgabe");
+    node(body,"strong","","Ruhmeshalle · Beste zehn Abenteuer");
+    const list=node(body,"ol","rank-list");
+    for(const r of l.records){
+      const row=node(list,"li");
+      node(row,"b","",r.name+" · "+(r.won?"Sieg":"Gefallen"));
+      node(row,"span","",Chronicle.modes[r.mode][0]+" · E"+r.depth+" · "+r.kills+" besiegt · "+r.turns+" Züge");
+      node(row,"small","",r.score+" Punkte");
+    }
+    if(!l.records.length)node(body,"p","",data.divine?"Der Gottmodus führt keine Rangliste.":"Dein erster abgeschlossener Lauf erhält hier seinen Platz.");
+    else node(body,"p","","100 Punkte pro Ebene, 10 pro Sieg über einen Gegner, 1 pro Gold und 500 für den Abschluss.");
+  }
+  function hall(){
+    stopHall=window.TrophyHall(body,collection,current().player,sound);
+  }
+  let stopHall;
+  function leaveHall(){
+    stopHall?.();stopHall=null;
+    dialog.classList.remove("in-hall");
+  }
+  dialog.addEventListener("close",leaveHall);
   function open(){
     clear();
     selected=[...data.seen].at(-1);
@@ -184,21 +290,29 @@ window.createCollectionView=function(key,current,sound){
     status();
     nav.replaceChildren();
     const counts=[
-      ["Monsterbuch",book,data.seen.size,Object.keys(entries).length],
+      ["Monsterbuch",book,data.seen.size+data.legacy.gold.length,Object.keys(entries).length+Milestones.gilded.length],
       ["Trophäenwand",wall,data.trophies.size,heads.length],
-      ["Waffenoptiken",armory,Object.keys(styles).filter(collection.unlocked).length,Object.keys(styles).length],
+      ["Waffenoptiken",armory],
       ["Kampfsiegel",shrine,Object.keys(seals).filter(collection.available).length,Object.keys(seals).length],
-      ["Erfolge",deeds,data.earned.size,Object.keys(secrets).length]
+      ["Erfolge",deeds,data.earned.size,Object.keys(secrets).length],
+      ["Meisterschaften",masteries,Milestones.mastered(data),Object.keys(weapons).length],
+      ["Porträts",portraits,Object.keys(Milestones.masks).filter(id=>Milestones.canWear(data,id)).length,Object.keys(Milestones.masks).length],
+      ["Enden",finales,data.legacy.ends.length,Object.keys(Milestones.endings).length],
+      ["Ruhmeshalle",fame],
+      ["3D-Halle",hall]
     ];
     for(const [label,draw,count,total] of counts){
       const b=button(nav,label,draw===book,()=>{
+        leaveHall();
+        dialog.classList.toggle("in-hall",draw===hall);
         for(const t of nav.children)t.setAttribute("aria-pressed",t===b);
         body.replaceChildren();
         draw();
         body.scrollTop=0;
       });
+      b.dataset.tab=label;
       node(b,"span","",label);
-      node(b,"small","",count+"/"+total);
+      if(total)node(b,"small","",count+"/"+total);
     }
     body.replaceChildren();
     book();
@@ -208,5 +322,7 @@ window.createCollectionView=function(key,current,sound){
   $("collection-open").onclick=open;
   $("collection-close").onclick=()=>dialog.close();
   return {open,check,discover:(s,e)=>collection.discover(s,e),slay:(s,e)=>collection.slay(s,e),
+    loot:id=>collection.loot(id),action:(s,effect,stats)=>collection.action(s,effect,stats),
+    get mask(){return data.mask;},
     award:id=>collection.award(id),get seal(){return data.seal;}};
 };

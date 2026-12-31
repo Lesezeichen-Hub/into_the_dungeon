@@ -164,7 +164,12 @@
       ["library","Bibliothek der Verdammten",4,"#9f683d"],["abyss","Endloser Abgrund",4,"#493761"],
       ["feast","Verlassene Festhalle",3,"#a04a37"],["city","Verlassene Stadt",4,"#706480"],
       ["ice","Eishöhle",3,"#68c4ec"],["woods","Unterirdischer Wald",5,"#419e75"],
-      ["tentacles","Saal der tausend Augen",4,"#37bcac"]
+      ["tentacles","Saal der tausend Augen",4,"#37bcac"],
+      ["ichor","Fleischkathedrale",5,"#af3351"],["stacks","Endlose Bibliothek",5,"#9f6b49"],
+      ["web","Spinnenreich",3,"#9984b3"],["mine","Verlassene Mine",2,"#578aa5"],
+      ["ossuary","Knochenpalast",4,"#d4b481"],["spores","Wald der Leuchtpilze",4,"#7dccac"],
+      ["stars","Sternenobservatorium",2,"#5553b8"],["foundry","Höllenschmiede",3,"#e06227"],
+      ["inverted","Umgekehrte Kathedrale",4,"#826790"],["gulletHall","Der Schlund",2,"#983a50"]
     ].map(([architecture,name,height,color])=>({architecture,name,height,color,style:architecture==="forest"?"fungi":"none"}))
   ];
 
@@ -275,10 +280,21 @@
       if(kind==="forest"||kind==="flesh"||kind==="woods")wall=d>1&&d<5&&(x*7+y*13)%9<2;
       if(kind==="ice")wall=d>1&&d<5&&((x*5+y*7)%11<3||d===4&&band===2);
       if(kind==="tentacles")wall=d===2&&band===3||d===4&&band===1;
+      const step=end-y;
+      if(kind==="ichor")wall=d===2&&step%4===2||d===4&&step%4===0;
+      if(kind==="stacks")wall=d===2&&step%6!==0||d===4&&step%6!==3;
+      if(kind==="web")wall=d>=2&&d<=4&&(step+d)%6===4||d===1&&step%8===5;
+      if(kind==="mine")wall=d===1&&step%6>=4||d===2&&step%6<3||d===4&&step%6===3;
+      if(kind==="ossuary")wall=d%2===0&&d>0&&step%3===2;
+      if(kind==="spores")wall=d>=2&&d<=4&&(x*7+y*5+x*y)%13<4;
+      if(kind==="stars")wall=d>=2&&d<5&&Math.abs(step%8-4)+d===5&&step%4!==0;
+      if(kind==="foundry")wall=d===2&&step%5<3||d===4&&step%5===4;
+      if(kind==="inverted")wall=d===2&&step%6>=2&&step%6<=3||d===3&&step%6===5;
+      if(kind==="gulletHall")wall=d>0&&d<5&&d>=2+Math.round(1.45*Math.sin(step*1.17))&&step%5!==4;
       if(kind==="abyss")wall=d>0&&d<5&&y>2&&y<end-1&&y!==end-6;
       grid[y][x]=Number(wall);
     }
-    if(["glass","library","city"].includes(kind)){
+    if(["glass","library","city","stacks","inverted"].includes(kind)){
       l.stairs=[{x:c-1,y:end-2},{x:c+1,y:3}];
     }
   }
@@ -410,6 +426,10 @@
     return isFloor(l,x,y)&&!l.upper&&(x*13+y*7)%9===1&&
       (sections[l.sections?.[y][x]]?.architecture??l.architecture)==="prison";
   }
+  function web(l,x,y){
+    return (x+2*y)%4===0&&isFloor(l,x,y)&&!l.upper&&
+      (sections[l.sections?.[y][x]]?.architecture??l.architecture)==="web";
+  }
   window.Dungeon = { directions, weapons, relics, bossWeapons, bestiary, normalizeProfiles, isFloor, distances, generate, bombTarget, at, key, randomFor, blade,
-    sections, entrance, divideLevel, gap };
+    sections, entrance, divideLevel, gap, web };
 })();

@@ -222,7 +222,7 @@
     ink: ["#f2eee0", "#a9c1cd", "#465569", "#0c101a"],
     ember: ["#ffd890", "#ce7742", "#613934", "#1a1519"],
   };
-  function drawPortrait(canvas, role, theme) {
+  function drawPortrait(canvas, role, theme,mask="base") {
     const [light, accent, mid, dark] = pigments[theme] ?? pigments.ember;
     const portrait = art(32, 32, (r, p) => {
       r(dark, 0, 0, 32, 32);
@@ -246,6 +246,7 @@
       }
       p(accent, [[3, 32], [5, 26], [10, 24], [18, 28], [24, 24], [27, 25], [21, 32]]);
       r(light, 13, 27, 4, 3); r(dark, 14, 28, 2, 1);
+      if(mask!=="base")collectionArt.face(r,p,mask);
     });
     canvas.getContext("2d").drawImage(portrait, 0, 0);
   }
@@ -429,7 +430,7 @@
       this.motes=[];
       this.grove.rooms.forEach((row,y)=>row.forEach(({architecture:kind},x)=>{
         const n=x*13+y*7;
-        if(["woods","ice","library","abyss","tentacles"].includes(kind)&&(isFloor(level,x,y)||Dungeon.gap(level,x,y))
+        if(["woods","ice","library","abyss","tentacles","stacks","foundry","spores"].includes(kind)&&(isFloor(level,x,y)||Dungeon.gap(level,x,y))
           &&(kind!=="library"||n%4===0))this.motes.push({x,y,n,kind});
       }));
       this.level = level;
@@ -454,6 +455,8 @@
       const realm = realms[level.theme];
       const ink = level.theme === "ink";
       const cursed = level.theme === "gallows";
+      const event=level.phenomenon?.kind;
+      const night=event==="night";
       const darkness = ink && player.light === 0;
       const cathedral=level.enemies.find(e=>e.hp>0&&e.kind==="cathedral"&&Math.hypot(e.x-player.x,e.y-player.y)<9);
       const flesh=cathedral&&Combat.roomArea(level,cathedral).has(Dungeon.key(player.x,player.y));
@@ -515,7 +518,9 @@
         const projected = scale / wall.distance;
         const top = horizon - projected * (ceiling-eye);
         const bottom = horizon + projected * eye;
-        const kind=wall.room.architecture;
+        const overgrown=event==="skin"&&(wall.mx+wall.my)%3===0;
+        const kind=overgrown?"flesh":wall.room.architecture;
+        const alive=kind==="flesh"||kind==="ichor"||kind==="gulletHall"||kind==="tentacles";
         const phase=now*.004+wall.mx+wall.my*3;
         const gaze=kind==="flesh"?Math.round(9*Math.tanh((wall.side?camera.x-wall.mx-.5:camera.y-wall.my-.5)/wall.distance)):0;
         const blink=kind==="flesh"?Math.min(1,Math.abs(phase%18-9)*2):1;
@@ -533,6 +538,10 @@
           const index = (row * width + col) * 4;
           while(spanIndex<spans.length&&row>=spans[spanIndex].end)spanIndex++;
           const span=spans[spanIndex];
+          if(kind==="stars"&&row<top&&!span){
+            paint(index,Vaults.sky,(Math.min(159,row)*512+skyX)*4,.95+.05*Math.sin(now*.001+skyX));
+            continue;
+          }
           if(level.architecture==="city"&&row<top&&!span){
             paint(index,Architecture.night,(Math.min(159,row)*512+skyX)*4,1);
             continue;
@@ -556,11 +565,12 @@
             const v=fullV%textureSize;
             const edge = ((col - halfWidth) / halfWidth) ** 2;
             if(custom){
-              const u=kind==="flesh"||kind==="tentacles"?(wall.u+Math.round(2*Math.sin(phase+v*.12)))&63:wall.u;
+              const u=alive?(wall.u+Math.round(2*Math.sin(phase+v*.12)))&63:wall.u;
               const k=(fullV*64+u)*4;
               const lit=custom[k]+custom[k+1]+custom[k+2]>430;
               const light=.31+.76/(1+wall.distance*.24)+wallWarmth*flicker*.32;
-              paint(index,custom,k,(lit&&kind!=="bones"?1.15:light*(wall.side?1:.8))*(darkness?.22:kind==="flesh"?1+.17*Math.sin(phase):1));
+              const shimmer=alive?1+.17*Math.sin(phase):kind==="foundry"&&custom[k]>200?1+.21*Math.sin(now*.012+u*.14):1;
+              paint(index,custom,k,(lit&&kind!=="bones"?1.15:light*(wall.side?1:.8))*(darkness?.22:shimmer));
               if(kind==="tentacles"&&(u-32)**2+2*(v-24)**2<108){
                 const gaze=Math.round(4*Math.sin(phase*.42));
                 const rgb=Math.abs(u-32-gaze)<3?[13,7,30]:[102,255,194];
@@ -589,6 +599,15 @@
               const light = (.28 + 1 / (1 + wall.distance * .22) + wallWarmth * flicker * .32) * glow;
               paint(index, relief, (v * 64 + wall.u) * 4, light * (wall.side ? 1 : .79) * (1 - edge * .3));
             }else write(index, palette.stone, wallTexture[v * textureSize + wall.u] * (1 - edge * .26), wallLight, wallWarmth, wallFog);
+            if(event==="skin"&&!overgrown){
+              const beat=.5+.5*Math.sin(phase);
+              data[index]=data[index]*(1+.22*beat)+18*beat;
+              data[index+1]*=.82;
+            }
+            if(night){
+              const tint=Math.min(.91,.18+.5/wall.distance+wallWarmth*flicker);
+              data[index]*=tint*.75;data[index+1]*=tint;data[index+2]*=tint*1.14;
+            }
             if(scars&&fullV>=(ceiling-1)*64)markPixel(index,scars[v*64+wall.u]);
             continue;
           }
@@ -611,6 +630,7 @@
             write(index, palette.floor, surface[v * textureSize + u], light, warmth, 1 - 1 / (1 + distance * .22));
           }
           const room=rooms[ty]?.[tx]?.architecture;
+          if(!below&&Vaults.roofs[room])paint(index,Vaults.roofs[room],(v*64+u)*4,darkness?.12:.35+light);
           if(!below&&(room==="ice"||room==="woods"||room==="flesh"||room==="tentacles")){
             paint(index,Living.floors[room],(v*64+u)*4,darkness?.1:.12+light*.64);
           }
@@ -620,6 +640,9 @@
               const shine=room==="ice"?.16*Math.sin(wx*3+wy*2+now*.001):room==="flesh"?.1*Math.sin(now*.004):
                 room==="tentacles"?.24*Math.sin(distance*2-now*.003):0;
               paint(index,tile,(v*64+u)*4,darkness?.16:.24+light+shine);
+              if(room==="web"&&Dungeon.web(level,tx,ty)&&!darkness){
+                data[index]+=32;data[index+1]+=56;data[index+2]+=52;
+              }
               if(room==="woods"&&!darkness){
                 const fog=Math.min(.76,distance*.086)*(.78+.18*Math.sin(wx*3+wy*4+now*.0008));
                 data[index]+=87*fog;data[index+1]+=180*fog;data[index+2]+=187*fog;
@@ -656,6 +679,10 @@
               data[index+1]+=15;
             }
           }
+          if(night){
+            const tint=Math.min(1,.18+.48/(distance+.1)+warmth);
+            data[index]*=tint*.73;data[index+1]*=tint;data[index+2]*=tint*1.18;
+          }
           if (below && motion.aim&&!level.upper) {
             const hit = motion.aim.area.get(tx + "," + ty);
             if (hit !== undefined) {
@@ -672,6 +699,9 @@
         if(upper)Architecture.deck(upper,camera,rx,ry,wall.distance,horizon,eye,scale,data,width,height,col,level.upper?motion.aim:null,level.upper?marks:null,markPixel);
       }
       const ctx = this.ctx;
+      if(event==="moon")for(let i=0;i<data.length;i+=4){
+        data[i]=data[i]*1.18+13;data[i+1]*=.62;data[i+2]*=.74;
+      }
       if(flesh){
         // The chamber breathes in sync with its heart.
         for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -711,6 +741,7 @@
         ...level.torches.filter(t=>!Dungeon.gap(level,t.x,t.y)&&!level.stairs?.some(st=>Dungeon.at(st,t.x,t.y))).map(torch => ({ ...torch, sprite: "torch" })),
         ...level.props.filter(t=>!(["blood","corpse"].includes(t.type)
           &&(impacts.pending.some(e=>Dungeon.at(t,e.x,e.y))||
+            impacts.visible.some(e=>e.mode==="fall"&&Dungeon.at(t,e.x,e.y))||
             windingUp&&attack.targets.some(e=>Dungeon.at(t,e.x,e.y))))).map(t=>({...t,sprite:t.type})),
         ...state.meta.extra.map(g=>({...g,sprite:g.kind,ally:true})),
         ...enemies.filter(enemy => enemy.hp > 0).concat(windingUp?[]:impacts.pending)
@@ -731,8 +762,25 @@
       let visibleBoss=null;
       for (const object of objects) {
         const xray=(object.hp>0||object.debris==="enemy")&&!object.ally&&state.meta.gear.includes("eye");
-        if (!xray&&darkness && object.distance > 1.7 && object.sprite !== "torch") continue;
-        if((object.sprite==="door"||object.sprite==="gate")&&rooms[object.y][object.x].architecture==="flesh"){
+        const luminous=["torch","glowcap","greatCap","cap","fire","forge"].includes(object.sprite);
+        if(!xray&&night&&!luminous&&object.distance>2.2&&!object.ally&&
+            (this.lightGrid[Math.round(object.y)]?.[Math.round(object.x)]??0)<.24){
+          if(object.hp>0&&!object.lower){
+            const cx=Math.round(halfWidth+object.lateral/(object.distance*fov)*halfWidth);
+            const size=Math.max(1,Math.floor(scale*.04/object.distance));
+            const cy=Math.round(horizon-scale*.13/object.distance);
+            for(const sign of [-1,1]){
+              const col=cx+sign*size*2;
+              if(this.depth[col]>object.distance){
+                ctx.fillStyle="#ff495d";ctx.fillRect(col,cy,size*2,size);
+                ctx.fillStyle="#ffec8c";ctx.fillRect(col,cy,size,1);
+              }
+            }
+          }
+          continue;
+        }
+        if (!xray&&darkness && object.distance > 1.7 && !luminous) continue;
+        if((object.sprite==="door"||object.sprite==="gate")&&["flesh","ichor","gulletHall"].includes(rooms[object.y][object.x].architecture)){
           object.sprite=object.sprite==="door"?"gullet":"jawsGate";
         }
         let [wide, tall] = sizes[object.sprite]??Architecture.sizes[object.sprite];
@@ -749,6 +797,7 @@
           if (object.sprite === "torch") { wide = .6; tall = 1.2; }
           if (object.sprite === "slime") { wide = .98; tall = .86; }
         }
+        if(object.gilded&&collectionArt.gold[object.sprite])sprite=collectionArt.gold[object.sprite];
         if(object.headless)sprite=Impacts.headless(sprite);
         if (object.ally) {
           sprite = undead(sprite);
@@ -769,7 +818,10 @@
         const spriteWidth = scale * wide / object.distance;
         const spriteHeight = scale * tall / object.distance;
         const left = screenX - spriteWidth / 2;
-        const bob=object.sprite==="leviathan"?.11*Math.sin(now*.003+object.y):-(object.lift??0);
+        let bob=object.sprite==="leviathan"?.11*Math.sin(now*.003+object.y):-(object.lift??0);
+        if(object.sprite==="weaver")bob-=.42+.54*Math.sin(now*.0018+object.y);
+        else if(object.sprite==="hammer")bob+=.45*Math.sin(now*.005+object.y);
+        else if(object.sprite==="hangingBook"||object.sprite==="cocoon")bob+=.19*Math.sin(now*.002+object.y);
         const top = Math.floor(horizon + scale * ((object.lower?eye:eye-elevation)+bob) / object.distance - spriteHeight);
         if(object.sprite==="pendulum"){
           if(this.depth[Math.round(screenX)]>=object.distance-.02){
@@ -836,7 +888,7 @@
           this.onSpot?.(state,object);
           if(Chronicle.boss(object.kind))visibleBoss=object;
         }
-        const glow=object.sprite==="forge"?"#ff902d":object.burning?"#c866ff":object.poisoned?"#c1ff62":object.bleeding?"#ff1a48":null;
+        const glow=object.gilded?"#ffdb54":object.sprite==="forge"?"#ff902d":object.burning?"#c866ff":object.poisoned?"#c1ff62":object.bleeding?"#ff1a48":null;
         if(glow&&object.distance<=this.depth[Math.round(screenX)]+.02){
           const anvil=object.sprite==="forge";
           ctx.fillStyle=glow;
@@ -884,7 +936,7 @@
         ctx.restore();
       }
       if(!darkness)Living.drift(ctx,this.motes,camera,dx,dy,this.depth,fov,horizon,scale,now);
-      if(style==="fungi"||style==="wild")grove.spores(ctx,camera.angle,now,darkness);
+      if(style==="fungi"||style==="wild"||rooms[player.y][player.x].architecture==="spores")grove.spores(ctx,camera.angle,now,darkness);
       if (ink) {
         const flame = torchFrames[Math.floor(now / 95) % torchFrames.length];
         const y = Math.floor(height - 128 + camera.bob);

@@ -31,6 +31,7 @@
     iron: ["Permadeath", "Frischer Held, ein Leben. Nur die automatische Fortsetzung ist möglich. Beim Tod bleibt ein Grab."],
     arena: ["Arena", "Überlebe sieben Wellen. Besiege in Welle 3, 5 und 7 einen Boss."],
     daily: ["Tagesdungeon", "Gleicher UTC-Tag, gleiches Profil, gleicher Seed für alle."],
+    weekly: ["Wochenaufgabe", "Jeden Montag ein neues Ziel mit einem frischen Charakter."],
     divine: ["Gottmodus", "Unverwundbar. Alle Waffen, Vorräte, Trophäen, Kampfsiegel und Optiken. Die Sammlung im Gottmodus ist vom erspielten Fortschritt getrennt."],
     editor: ["Eigene Karte", "Spiele eine gespeicherte oder importierte Karte im Stil des Profils."],
   };
@@ -156,7 +157,8 @@
     if(!tour&&order[0].architecture===first.architecture)[order[0],order[1]]=[order[1],order[0]];
     const site=order[slot];
     const ruler={tentacles:"oracle",bones:"troll",woods:"centaur",ice:"krampus",prison:"minotaur",
-      glass:"medusa",abyss:"fenrir",flesh:"baphomet"}[site?.architecture];
+      glass:"medusa",abyss:"fenrir",flesh:"baphomet",mine:"troll",spores:"centaur",
+      inverted:"baphomet",foundry:"minotaur",ossuary:"medusa"}[site?.architecture];
     const size=17+Math.min(12,2*Math.floor(depth/5));
     return {...floor,name:site?.name??"Irrgarten der Verlorenen",architecture:site?.architecture,
       hall:false,variety:true,width:Math.max(size,floor.width),height:Math.max(size,floor.height),
@@ -173,8 +175,8 @@
       return {...floor,architecture:undefined,hall:false,ceiling:style.ceiling??floor.ceiling,growth:style.growth??floor.growth,variety:style.variety===true};
     }
     const visitor=window.DUNGEON_CONFIG.encounters?.[s.profile]?.[s.depth+1];
-    if(!floor.boss&&m?.mode!=="arena"&&m?.mode!=="endless"&&Myths.isMyth(visitor))return {...floor,boss:visitor};
-    return floor;
+    const site=!floor.boss&&m?.mode!=="arena"&&m?.mode!=="endless"&&Myths.isMyth(visitor)?{...floor,boss:visitor}:floor;
+    return m?.mode==="weekly"?Milestones.trial(s)?.modify(site)??site:site;
   }
   function gallery(l,hpBonus) {
     const [south,north]=l.stairs;
@@ -237,7 +239,7 @@
     for(let y=1;y<l.grid.length-1;y++) for(let x=1;x<l.grid[y].length-1;x++){
       if(!isFloor(l,x,y)&&!Dungeon.gap(l,x,y)&&((isFloor(l,x-1,y)&&isFloor(l,x+1,y))||(isFloor(l,x,y-1)&&isFloor(l,x,y+1)))) walls.push({x,y});
     }
-    const shelves=walls.filter(t=>Dungeon.sections[l.sections?.[t.y][t.x]]?.architecture==="library");
+    const shelves=walls.filter(t=>["library","stacks"].includes(Dungeon.sections[l.sections?.[t.y][t.x]]?.architecture));
     const hidden=shelves.length?shelves:walls;
     add("secret",hidden[Math.floor(rng()*hidden.length)]);
     if(legacy){
@@ -287,7 +289,7 @@
       &&(g.name===undefined||typeof g.name==="string"&&g.name.length<=24));
     return g;
   }
-  function validLevel(l,nested=false){
+  function validLevel(l,nested=false,parentKind){
     check(l && ["ember","moss","iron","gallows","ink"].includes(l.theme)
       &&list(l.grid,51,row=>list(row,51,v=>int(v,1))&&row.length===l.grid[0].length)&&l.grid.length>=3&&l.grid[0].length>=3);
     l.grid.forEach((row,y)=>row.forEach((v,x)=>check(v||inside(l,x,y))));
@@ -303,7 +305,7 @@
     check(l.architecture===undefined||Dungeon.sections.some(t=>t?.architecture===l.architecture));
     if(l.other!==undefined){
       check(!nested&&typeof l.upper==="boolean"&&l.other.theme===l.theme);
-      validLevel(l.other,true);
+      validLevel(l.other,true,l.phenomenon?.kind);
       check(l.other.grid.length===l.grid.length&&l.other.grid[0].length===l.grid[0].length
         &&list(l.stairs,2,t=>tile(t)&&isFloor(l.other,t.x,t.y))&&l.stairs.length===2);
     }else check(!l.stairs&&!l.upper);
@@ -314,8 +316,18 @@
       if(typeof id!=="string"||!/^\d{1,2},\d{1,2}$/.test(id))return false;
       return inside(l,...id.split(",").map(Number));
     }));
+    if(l.phenomenon!==undefined){
+      const f=l.phenomenon;
+      check(f&&known(Phenomena.all,f.kind)&&int(f.turns)&&int(f.raised??0,6));
+      if(f.buried!==undefined)check(f.kind==="grave"&&list(f.buried,301,e=>e&&known(bestiary,e.kind)&&!boss(e.kind)
+        &&int(e.hp,Number.MAX_SAFE_INTEGER,1)&&(e.variant===undefined||known(variants,e.variant)&&variants[e.variant].kind===e.kind)));
+    }
     check(tile(l.start)&&tile(l.exit)&&list(l.enemies,3000,e=>tile(e)&&known(bestiary,e.kind)&&int(e.hp,Number.MAX_SAFE_INTEGER,-100000)
+      &&(e.hunter===undefined||e.hunter===true&&(parentKind??l.phenomenon?.kind)==="hunt")
+      &&(e.march===undefined||e.march===true&&(parentKind??l.phenomenon?.kind)==="parade")
+      &&(e.returning===undefined||typeof e.returning==="boolean")
       &&(e.variant===undefined||known(variants,e.variant)&&variants[e.variant].kind===e.kind)
+      &&(e.gilded===undefined||e.gilded===true&&Milestones.gilded.includes(e.kind))
       &&(e.bossMark===undefined||boss(e.kind)&&int(e.bossMark,0xffffffff))
       &&(e.aimAt===undefined||Myths.isMyth(e.kind)&&point(e.aimAt))
       &&int(e.cooldown??0,2)&&(e.recover===undefined||typeof e.recover==="boolean")
@@ -359,6 +371,8 @@
       }
     }
     check(m.descent===undefined||m.mode==="endless"&&m.descent===true);
+    if(m.mode==="weekly")check(Milestones.trial(data));
+    if(m.carried!==undefined)check(m.mode==="divine"&&list(m.carried,2,id=>id==="axe"||id==="spear"));
     check(m.law===undefined||["Bluttribut","Heilverbot"].includes(m.law));
     if(m.secret) {
       const ret=validLevel(m.returnLevel);

@@ -1,12 +1,29 @@
 // Profile stehen im Spielmenü. Die Etagen dürfen je Profil unterschiedlich lang sein.
 window.DUNGEON_CONFIG = {
   defaultProfile: "aschengrund",
+  // Shuffle once per ten floors. Use a subset, one fixed effect or [] for none.
+  phenomena:["moon","hunt","gold","silence","rain","parade","night","hunger","grave","skin"],
   // Extra encounters by profile and one-based floor, outside legacy save signatures.
   encounters:{
     aschengrund:{3:"troll"},finsternis:{2:"krampus"},wurzeldom:{2:"centaur"},
     tiefen:{2:"krampus",5:"fenrir"},nachtlande:{2:"medusa",5:"minotaur",9:"baphomet"}
   },
   profiles: {
+    abgruende:{
+      name:"Zehn Abgründe",
+      description:"Durch Fleischkathedrale, Kristallmine und Sternenwarte bis in den Schlund. Auf jeder Ebene wartet ein anderes Unheil.",
+      health:42,potions:4,heal:16,rest:13,
+      floors:[
+        ["Kathedrale des roten Herzens","ichor"],["Endlose Bibliothek","stacks"],
+        ["Spinnenreich","web"],["Verlassene Mine","mine","troll"],
+        ["Knochenpalast","ossuary"],["Wald der Leuchtpilze","spores"],
+        ["Sternenobservatorium","stars","oracle"],["Höllenschmiede","foundry"],
+        ["Umgekehrte Kathedrale","inverted","baphomet"],["Der Schlund","gulletHall",true]
+      ].map(([name,architecture,boss],i)=>({
+        name,architecture,boss,theme:"iron",width:21,height:21,rooms:7,loops:9,monsters:6+i,treasures:6,
+        traps:3+Math.floor(i/3),torches:i===6?3:7,enemies:["rat","skeleton","slime","sentinel"],weapon:["axe","spear"][i]
+      }))
+    },
     sagen:{
       name:"Sagenkrypten",
       description:"Acht Jagdgründe, acht Bosse. Weiche ihren angekündigten Angriffen aus. Im siebten Gewölbe träumt das Tiefenorakel.",
