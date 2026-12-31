@@ -396,17 +396,19 @@
       this.canvas = canvas;
       this.map = map;
       this.ctx = canvas.getContext("2d", { alpha: false });
-      this.resize(canvas.clientWidth,canvas.clientHeight);
+      this.viewportRatio=canvas.clientWidth/canvas.clientHeight;
       new ResizeObserver(([entry])=>{
-        this.resize(entry.contentRect.width,entry.contentRect.height);
+        const {width,height}=entry.contentRect;
+        if(height>0)this.viewportRatio=width/height;
       }).observe(canvas);
     }
 
-    resize(w,h){
+    resize(){
       // Keep the 270-line pixel art and cast additional rays on wide screens.
       // An even width leaves the crosshair on a whole pixel.
       const {canvas}=this;
-      const width=h>0?Math.max(432,Math.min(720,2*Math.round(canvas.height*w/h/2))):480;
+      const ratio=this.viewportRatio || 16/9;
+      const width=Math.max(432,Math.min(720,2*Math.round(canvas.height*ratio/2)));
       if(this.frame&&width===canvas.width)return;
       canvas.width=width;
       this.ctx.imageSmoothingEnabled=false;
@@ -432,6 +434,8 @@
     }
 
     draw(state, camera, now, motion) {
+      // Changing canvas.width clears the image. Only do it when repainting.
+      this.resize();
       const { level, player } = state;
       this.prepare(level);
       const { width, height } = this.canvas;

@@ -16,12 +16,12 @@ button { cursor: pointer; touch-action: manipulation; }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .masthead, .brand, .header-actions, .panel-head, .viewport-bar, .gear-head, .vitals, footer { display: flex; align-items: center; }
 .masthead, .panel-head, .viewport-bar, .gear-head, footer { justify-content: space-between; gap: 12px; }
-.brand { gap: 14px; }
-.crest { width: 49px; height: 49px; display: grid; place-items: center; color: var(--gold); border: 1px solid #69513a; background: #30241b; font-size: 30px; box-shadow: inset 0 0 0 4px #211d18; flex: none; }
+.brand { gap: 11px; }
+.crest { width: 42px; height: 42px; border: 1px solid #69513a; background: #30241b; flex: none; }
 h1, h2, p { margin: 0; }
 h1, .ending h2 { font: bold clamp(25px, 4vw, 42px)/1.07 Georgia, serif; letter-spacing: -.035em; }
-.brand p { color: var(--gold); font: 10px/1.6 var(--mono); letter-spacing: .16em; text-transform: uppercase; margin-top: 6px; }
-.header-actions { gap: 9px; }
+.brand p { color: var(--gold); font: 10px/1.3 var(--mono); letter-spacing: .11em; text-transform: uppercase; margin-top: 3px; }
+.header-actions { gap: 7px; }
 .sound-controls { display: flex; align-items: center; gap: 8px; }
 #sound-toggle { min-width: 80px; }
 #sound-toggle[aria-pressed=true] { color: var(--gold); }
@@ -131,22 +131,17 @@ dialog:is([data-theme=ink], [data-theme=gallows]), :is([data-theme=ink], [data-t
   padding: 0 clamp(10px, 1.25vw, 32px) 12px;
 }
 .masthead { padding: 10px 0; min-height: 66px; }
-.brand { gap: 11px; }
-.crest { width: 42px; height: 42px; }
 h1 { font-size: clamp(24px, 2vw, 32px); }
-.brand p { font-size: 10px; letter-spacing: .11em; line-height: 1.3; margin-top: 3px; }
-.header-actions { gap: 7px; }
 .header-actions .quiet { padding: 7px 11px; font-size: 13px; }
 .layout, .adventure, .sidebar, .overview { display: grid; min-width: 0; gap: var(--gap); align-content: start; }
 .layout { grid-template-columns: minmax(0, 1fr) var(--rail); align-items: start; }
-.overview { grid-template-columns: minmax(185px, 1fr) minmax(0, 2fr) minmax(220px, .9fr); }
+.overview { grid-template-columns: minmax(185px, 1fr) minmax(0, 2fr) minmax(220px, .9fr); grid-template-areas: "hero journal controls"; align-items: start; }
 .panel, .gear { padding: 12px; min-width: 0; }
 .hero-card { grid-area: hero; }
 .map-panel { grid-area: map; }
 .journal { grid-area: journal; }
 .controls { grid-area: controls; }
 .gear { grid-area: gear; }
-.overview { grid-template-areas: "hero journal controls"; }
 .sidebar { grid-template-areas: "gear" "map"; }
 .hero-card strong { line-height: 1.2; }
 #chronicle { padding: 4px 6px; white-space: normal; font-size: 12px; margin-top: 6px; }
@@ -236,15 +231,29 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
 #weapon-detail { color: #c9c1b1; border-top: 1px solid var(--border); padding-top: 8px; font-size: 12px; line-height: 1.4; min-height: 4.95em; }
 
 @media (min-width: 981px) {
-  .scene { aspect-ratio: auto; height: clamp(37.5cqw, calc(100dvh - 222px), 56.25cqw); }
+  .scene { aspect-ratio: auto; height: clamp(37.5cqw, calc(100dvh - 238px), 62.5cqw); }
   .overview .panel { padding: 10px; }
   .overview .journal ol { margin-top: 5px; padding-top: 5px; }
   .overview .objective { margin-top: 4px; }
   .overview .journal li { margin-bottom: 1px; }
   .hero-card { gap: 8px; }
   .hero-card canvas { width: 46px; height: 46px; }
+  .controls h2 { display: none; }
+  .control-row:first-of-type { margin-top: 0; }
+  .map-panel { padding: 9px; }
+  #map { max-height: clamp(120px, calc(60dvh - 302px), 270px); }
 }
-@media (min-width: 1450px) and (min-aspect-ratio: 19/10), (min-width: 1780px) {
+@media (min-width: 1540px) {
+  .weapon { grid-template-columns: 21px 34px 1fr; gap: 5px; }
+  .weapon canvas { width: 34px; height: 34px; }
+  .weapon b { font-size: 13px; }
+  .weapon small { font-size: 11px; }
+  #weapon-detail, .action-strip button { font-size: 13px; }
+}
+@media (min-width: 981px) and (max-height: 675px) {
+  .scene { height: clamp(37.5cqw, calc(100dvh - 134px), 62.5cqw); }
+}
+@media (min-width: 1650px) and (min-aspect-ratio: 19/10), (min-width: 2100px) {
   .layout {
     --rail: clamp(360px, 20vw, 428px);
     grid-template-columns: clamp(222px, 14vw, 320px) minmax(0,1fr) var(--rail);
@@ -260,11 +269,13 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
   .hero-card canvas { width: 56px; height: 56px; }
   .overview .panel { padding: 12px; }
   .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .controls h2 { display: none; }
+  #map { max-height: 24dvh; }
   .control-row { margin: 0; }
   .control-row:first-of-type { grid-column: span 2; }
   .controls button { min-height: 28px; min-width: 28px; }
-  .journal li { padding: 5px 0; }
+  .journal { display: flex; flex-direction: column; contain: size; min-height: 160px; }
+  .overview .journal ol { min-height: 0; overflow-y: auto; }
+  .journal li { padding: 3px 0; }
 }
 
 @media (min-width: 981px) and (max-width: 1200px) {
@@ -284,6 +295,7 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
   .layout { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "view view" "gear gear" "hero map" "journal map"; }
   .adventure, .sidebar, .overview { display: contents; }
   .viewport { grid-area: view; }
+  .scene { aspect-ratio: auto; height: clamp(37.5cqw, calc(100dvh - 425px), 56.25cqw); }
   .controls { display: none; }
   .touch-controls { display: grid; grid-template-columns: repeat(4, minmax(0,.68fr)) repeat(2,minmax(0,1.15fr)); gap: 4px; padding: 0 6px 6px; }
   .touch-controls button { min-width: 0; min-height: 38px; padding: 3px; font-size: 11px; }
@@ -298,6 +310,7 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
   .world-links canvas, .hero-card canvas { width: 36px; height: 36px; }
 }
 @media (max-width: 700px) {
+  .scene { height: auto; aspect-ratio: 16/9; }
   .shell { padding-inline: 6px; }
   .masthead { display: grid; grid-template-columns: 1fr; position: relative; }
   .header-actions { justify-content: space-between; gap: 3px; }
@@ -330,10 +343,77 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
   .gear-head > span { font-size: 10px; }
   #weapon-detail { font-size: 11px; }
   .hero-card strong { font-size: 14px; }
+  .map-panel .panel-head { gap: 4px; flex-wrap: wrap; }
+  .map-panel h2 { font-size: 14px; }
+  #map-toggle { padding: 4px; }
   .world-links canvas { width: 26px; height: 26px; }
 }
 @media (max-width: 365px) {
   .weapon b, .action-strip button, .header-actions .quiet { font-size: 10px; }
   .supplies canvas { width: 15px; height: 15px; }
   .hero-card canvas { width: 26px; height: 26px; }
+}
+@media (max-width: 567px) and (max-height: 725px) {
+  .masthead { padding-block: 4px; gap: 4px; }
+  .touch-controls button, .action-strip button { min-height: 30px; }
+  .gear { padding: 5px; gap: 4px; }
+  .weapon { min-height: 40px; padding-block: 1px; }
+  .weapons { gap: 3px; }
+  .scene { aspect-ratio: auto; height: clamp(37.5cqw, calc(100dvh - 456px), 56.25cqw); }
+}
+@media (max-width: 475px) and (max-height: 620px) {
+  .weapon { min-height: 36px; grid-template-rows: 18px 14px; gap: 1px; }
+  .weapon canvas { width: 20px; height: 20px; }
+}
+
+/* Landscape tablets and phones need the slots beside the scene as well. */
+@media (min-width: 568px) and (max-width: 980px) and (min-aspect-ratio: 11/10) {
+  .layout {
+    grid-template-columns: minmax(0,1fr) clamp(242px,32vw,310px);
+    grid-template-areas: "view gear" "hero map" "journal map";
+    align-items: start;
+  }
+  .scene { aspect-ratio: auto; height: clamp(37.5cqw, calc(100dvh - 216px), 62.5cqw); }
+  .weapons { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; }
+  .weapon { grid-template-columns: 16px 22px 1fr; gap: 2px; padding: 3px; min-height: clamp(36px,7dvh,52px); }
+  .weapon canvas { width: 22px; height: 22px; margin: 0; }
+  .weapon b { font-size: clamp(9.5px,1.22vw,11.5px); }
+  .weapon small { font-size: 10px; }
+  .gear-head > span { font-size: 10px; }
+  .gear { padding: 6px; }
+  .header-actions .quiet { padding-inline: 5px; }
+  #sound-toggle { min-width: 50px; }
+  #volume { width: 55px; }
+  .supplies kbd { display: none; }
+  .touch-controls button { font-size: 10px; }
+}
+@media (min-width: 568px) and (max-width: 790px) and (min-aspect-ratio: 11/10) {
+  .gear { padding: 4px; }
+  .weapon { grid-template-columns: 15px 19px 1fr; padding: 2px; }
+  .weapon canvas { width: 19px; height: 19px; }
+}
+@media (min-width: 568px) and (max-width: 980px) and (max-height: 500px) {
+  .masthead { min-height: 0; display: flex; padding: 5px 0; flex-wrap: nowrap; }
+  .brand { min-width: 0; }
+  .brand h1 { font-size: 17px; }
+  .brand p { margin: 0; font-size: 8px; }
+  .crest { width: 28px; height: 28px; }
+  .sound-controls { position: static; }
+  .header-actions { flex-wrap: nowrap; }
+  .header-actions .quiet { font-size: 10px; min-height: 28px; }
+  .scene { height: clamp(37.5cqw, calc(100dvh - 178px), 62.5cqw); }
+  .action-strip { padding: 3px; gap: 3px; }
+  .action-strip button, .touch-controls button { min-height: 30px; }
+  .touch-controls { padding: 0 3px 3px; }
+  .weapon { min-height: clamp(33px,10dvh,45px); }
+  .weapon small { display: none; }
+  .weapons { gap: 3px; }
+  .gear { gap: 4px; padding: 4px; }
+  #weapon-detail { font-size: 11px; }
+}
+@media (min-width: 568px) and (max-width: 770px) and (max-height: 500px) {
+  .brand p, .crest { display: none; }
+  .header-actions { gap: 2px; }
+  .header-actions .quiet { padding-inline: 3px; }
+  .weapon b { font-size: 9.5px; }
 }

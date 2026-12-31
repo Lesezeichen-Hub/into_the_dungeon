@@ -726,6 +726,7 @@
         li.textContent = entry;
         return li;
       }));
+      journal.scrollTop=journal.scrollHeight;
     }
     for (const [kind, { button, description }] of weaponButtons) {
       const owned = player.owned.includes(kind);
