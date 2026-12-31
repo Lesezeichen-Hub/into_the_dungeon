@@ -21,7 +21,7 @@ Im Hub **Hinzufügen → Lokales Modul** wählen, eine Gruppe auswählen und den
 | S | Schmiede öffnen, Rezepte prüfen und Waffenmodifikationen umschalten |
 | G | Gefolge benennen, füttern und befehligen |
 | U | Umgebung untersuchen, handeln, opfern oder warten |
-| K | Sammlung mit Monsterbuch, Trophäen, Waffenoptiken und Erfolgen |
+| K | Sammlung mit Monsterbuch, Trophäen, Waffenoptiken, Kampfsiegeln und Erfolgen |
 | L | Gegner mit Lärm an deine aktuelle Position locken |
 | M | Die Karte ein- oder ausblenden |
 | F | In Gelbe Vesper ein Omen einsetzen, im Lichtschacht eine Fackel entzünden |
@@ -42,7 +42,7 @@ Unter **Spiel einrichten** wählst du den Modus. Optional löst die Weltuntergan
 | Permadeath | Du beginnst mit einer frischen Figur. Nur der automatische Spielstand ist verfügbar. Der Tod beendet diese Expedition. Der Friedhof im Inventar merkt sich die Gefallenen aller Modi lokal. |
 | Arena | Sieben Wellen auf einem offenen Feld. Die dritte, fünfte und siebte Welle bringen Bosse. Zwischen Wellen erhältst du Heilung und einen Trank. |
 | Tagesdungeon | Das UTC-Datum dient als Seed. Die Karte ist für alle mit derselben Konfiguration gleich. Das erste Profil wird automatisch gewählt. |
-| Gottmodus | Alle Waffen, beliebig viele Vorräte und alle Gegenstände zum Ausprobieren. Du bist unverwundbar. |
+| Gottmodus | Unverwundbarkeit, alle Waffen und Gegenstände, unbegrenzte Vorräte und eine eigene, vollständig freigeschaltete Sammlung. |
 | Eigene Karte | Eine selbst gebaute Etage im Stil des gewählten Profils. |
 
 Im **Dungeon-Editor** wählst du ein Werkzeug und klickst auf ein Feld des 15 × 15 großen Rasters. Mit Boden entfernst du den Inhalt. Der Rand bleibt geschlossen. Es muss genau einen Start und einen erreichbaren Abstieg geben. Auch die Bosse müssen erreichbar sein. **Speichern & auswählen** übernimmt die Karte in die lokale Bibliothek. Mit **Exportieren** und **Importieren** teilst du einzelne Karten als JSON. Komplette Spielstände enthalten die gespielte Karte.
@@ -226,12 +226,27 @@ Die beiden Weltenschaltflächen unter der Ausrüstung öffnen die Einrichtung f�
 
 ## Sammlung
 
-Drücke **K** oder wähle **Sammlung** im Expeditionsprotokoll. Die Sammlung gilt für alle Figuren und Spielmodi im selben Browser an derselben Spieladresse. Sie überdauert Tod und Neustart und wird getrennt von Spielständen gespeichert. Beim Export einer Figur oder eines Spielstands wird sie nicht mitgenommen.
+Drücke **K** oder wähle **Sammlung** im Expeditionsprotokoll. Deine Figuren teilen sich die erspielte Sammlung im selben Browser an derselben Spieladresse. Sie überdauert Tod und Neustart und wird getrennt von Spielständen gespeichert. Beim Export einer Figur oder eines Spielstands wird sie nicht mitgenommen.
+
+Im **Gottmodus** sind alle Einträge, Köpfe, Erfolge, Optiken und Kampfsiegel sofort verfügbar. Der Modus speichert seine Auswahl und die Namen erlegter Bosse separat. Wechselst du zurück zur Expedition, Arena oder einem anderen Modus, gelten wieder deine erspielten Freischaltungen. Fortschritte aus früheren Versionen bleiben erhalten.
 
 - Das **Monsterbuch** zeichnet gesichtete oder besiegte Gegner mit Bild und Grundwerten auf. Regionale Formen und seltene Varianten haben eigene Einträge.
-- An der **Trophäenwand** hängt nach dem ersten Sieg über jeden Boss sein Kopf. Weitere Siege über denselben Boss belegen keinen neuen Platz.
+- An der **Trophäenwand** hängt nach dem ersten Sieg über jede Bossart ihr Kopf. Die Plakette nennt den zuletzt besiegten Boss dieser Art. Jeder Boss erhält beim Erscheinen einen zufälligen Namen, den er nach dem Laden behält. Im Kampf siehst du seinen Namen, seine Art und seine verbleibenden Lebenspunkte.
 - Unter **Waffenoptiken** wählst du zuerst die Waffe und dann eine freigeschaltete Optik. Du siehst dort auch die Bedingungen für die vier besonderen Optiken. Die Auswahl ändert keine Kampfwerte.
 - Die Namen und Bedingungen der 16 **geheimen Erfolge** erscheinen erst beim Freischalten. Die Sammlung zeigt außerdem deine tiefste erreichte Ebene im endlosen Abstieg.
+
+### Kampfsiegel
+
+Sechs besondere Trophäen verändern die Treffer und Todesstöße deiner Waffen. Wähle unter **K → Kampfsiegel** ein freigeschaltetes Siegel. Noch einmal anklicken legt es ab. Die Effekte verändern keine Kampfwerte. Bereits erreichte Erfolge zählen für die neuen Siegel.
+
+| Trophäe | Freischaltung | Effekt |
+| --- | --- | --- |
+| Krone der Henker | Einen Boss besiegen | Goldene Klingen |
+| Seelenkäfig | Einen Gegner mit dem Zombieherz binden | Fliehende Seelen |
+| Stern aus Asche | Mindestens drei Gegner mit einer Bombe töten | Glühende Splitter |
+| Runenamboss | Eine Waffe umbauen | Blitzschläge |
+| Kelch der Witwe | Das Relikt einer Expedition bergen | Blutfontäne |
+| Auge der Leere | Ebene zehn im endlosen Abstieg erreichen | Sog der Leere |
 
 ## Eigene Dungeon-Profile
 

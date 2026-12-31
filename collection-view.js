@@ -2,8 +2,8 @@ window.createCollectionView=function(key,current,sound){
   "use strict";
   const $=id=>document.getElementById(id);
   const dialog=$("collection"),body=$("collection-body"),nav=$("collection-nav"),toast=$("discovery");
-  const {entries,styles,heads,secrets}=DungeonCollection;
-  const {beasts,mounts,looks,wear}=DungeonRenderer.collectionArt;
+  const {entries,styles,heads,secrets,seals,bossName}=DungeonCollection;
+  const {beasts,mounts,sigils,looks,wear}=DungeonRenderer.collectionArt;
   const {weapons,bestiary}=Dungeon;
   let timer,selected,weapon;
   const notices=[];
@@ -19,9 +19,19 @@ window.createCollectionView=function(key,current,sound){
     toast.hidden=false;
     timer=setTimeout(clear,3200);
   }
-  const collection=DungeonCollection.create(key,notify);
-  const {data}=collection;
-  for(const [kind,id] of Object.entries(data.skins))wear(kind,id);
+  const earned=DungeonCollection.create(key,notify);
+  const divine=DungeonCollection.create(key,notify,undefined,true);
+  let collection,data;
+  function check(s){
+    const active=s.meta.mode==="divine"?divine:earned;
+    if(active!==collection){
+      clear();
+      collection=active;
+      data=active.data;
+      for(const [kind,id] of Object.entries(data.skins))wear(kind,id);
+    }
+    collection.check(s);
+  }
 
   function node(parent,tag,cls="",text=""){
     const el=document.createElement(tag);
@@ -47,7 +57,8 @@ window.createCollectionView=function(key,current,sound){
     return b;
   }
   function status(){
-    $("collection-status").textContent=data.saved?"Für alle Figuren in diesem Browser · Separat vom Spielstand":"Speichern fehlgeschlagen · Änderungen gelten nur bis zum Neuladen.";
+    $("collection-status").textContent=!data.saved?"Speichern fehlgeschlagen · Änderungen gelten nur bis zum Neuladen.":
+      data.divine?"Gottmodus · Freie Auswahl, getrennt von deinen erspielten Trophäen.":"Für alle Figuren in diesem Browser · Separat vom Spielstand";
   }
   function book(){
     const spread=node(body,"div","monster-spread");
@@ -86,8 +97,32 @@ window.createCollectionView=function(key,current,sound){
       const hook=node(wall,"div",have?"":"vacant");
       plate(hook,mounts[have?id:"empty"]);
       node(hook,"b","",have||data.seen.has(id)?entries[id].name:"Unbekannt");
+      if(data.marks[id]!==undefined)node(hook,"small","",bossName(id,data.marks[id]));
     }
-    node(body,"p","","Besiege einen Boss, um seinen Kopf an die Wand zu hängen.");
+    node(body,"p","","Auf jeder Plakette steht der Name des zuletzt besiegten Bosses dieser Art.");
+  }
+  function shrine(){
+    node(body,"p","","Lege eine Trophäe an. Ihr Siegel verändert Treffer und Todesstöße, der Schaden bleibt gleich.");
+    const grid=node(body,"div","seal-grid");
+    for(const [id,seal] of Object.entries(seals)){
+      const active=data.seal===id;
+      const b=button(grid,seal.name,active,()=>{
+        if(!collection.attune(active?null:id))return;
+        sound.play("equip");
+        body.replaceChildren();
+        shrine();
+        body.querySelector(".seal-grid").children[Object.keys(seals).indexOf(id)].focus({preventScroll:true});
+        status();
+      });
+      b.disabled=!collection.available(id);
+      b.style.setProperty("--glow",seal.color);
+      plate(b,sigils[id]);
+      node(b,"b","",seal.name);
+      node(b,"small","",seal.effect);
+      const action=b.disabled?seal.goal:active?"Angelegt · Ablegen":"Anlegen";
+      node(b,"span","",action);
+      b.setAttribute("aria-label",seal.name+" · "+seal.effect+" · "+action);
+    }
   }
   function armory(){
     const rack=node(body,"div","skin-rack");
@@ -120,7 +155,7 @@ window.createCollectionView=function(key,current,sound){
       node(b,"small","",hint);
       b.setAttribute("aria-label",style.name+" · "+hint);
     }
-    node(body,"p","","Die Optik gilt für diese Waffe in allen Expeditionen. Ihre Werte bleiben gleich.");
+    node(body,"p","",data.divine?"Diese Auswahl gilt nur im Gottmodus.":"Die Optik gilt in allen Expeditionen. Die Werte der Waffe bleiben gleich.");
   }
   function deeds(){
     const grid=node(body,"div","deeds");
@@ -136,13 +171,14 @@ window.createCollectionView=function(key,current,sound){
     clear();
     selected=[...data.seen].at(-1);
     weapon=current().player.weapon;
-    $("collection-depth").textContent="Endloser Abstieg · Rekord "+(data.best?"Ebene "+data.best:"–");
+    $("collection-depth").textContent=data.divine?"Gottmodus · Alles freigeschaltet":"Endloser Abstieg · Rekord "+(data.best?"Ebene "+data.best:"–");
     status();
     nav.replaceChildren();
     const counts=[
       ["Monsterbuch",book,data.seen.size,Object.keys(entries).length],
       ["Trophäenwand",wall,data.trophies.size,heads.length],
       ["Waffenoptiken",armory,Object.keys(styles).filter(collection.unlocked).length,Object.keys(styles).length],
+      ["Kampfsiegel",shrine,Object.keys(seals).filter(collection.available).length,Object.keys(seals).length],
       ["Erfolge",deeds,data.earned.size,Object.keys(secrets).length]
     ];
     for(const [label,draw,count,total] of counts){
@@ -162,5 +198,6 @@ window.createCollectionView=function(key,current,sound){
   }
   $("collection-open").onclick=open;
   $("collection-close").onclick=()=>dialog.close();
-  return {...collection,open};
+  return {open,check,discover:(s,e)=>collection.discover(s,e),slay:(s,e)=>collection.slay(s,e),
+    award:id=>collection.award(id),get seal(){return data.seal;}};
 };

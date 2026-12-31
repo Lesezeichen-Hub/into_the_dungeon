@@ -32,6 +32,31 @@
     if(theme==="ink"&&e.kind==="slime")return "lurker";
     return e.kind;
   }
+  const syllables=["Ar","Vra","Mor","Krag","Oth","Bel","Ska","Rha","Nyr","Esh","Gor","Thul","Mau","Ul","Zar","Dra"];
+  const endings=["veth","goth","morn","grax","rath","nox","drek","mir","kesh","dorn","zul","karn","loth","gon","skar","vyr"];
+  const epithets={
+    boss:["Aschenfaust","der Kronenbrecher","vom Rostthron","Grabklinge","der Eidlose","Knochenzoll"],
+    worm:["der letzte Schlag","Glockenfraß","der Büßer","Schwefelhals","vom Gelben Turm","Vespermaul"],
+    deep:["aus der Tiefe","Lichtschlucker","der Blinde","Dochtfresser","Schattenschlund","der Nachtbote"],
+    bark:["Dornenhaupt","der Verwachsene","Harzblut","vom Faulen Hain","Wurzelzahn","Moosbart"],
+    cathedral:["der Fleischdom","die offene Wunde","aus tausend Mündern","Blutchor","Rippenaltar","der Hunger"],
+    god:["der Entthronte","ohne Antlitz","der falsche Prophet","Sternenfluch","der Gnadenlose","Himmelsbruch"]
+  };
+  function bossName(id,mark){
+    const titles=epithets[id];
+    return syllables[mark%16]+endings[(mark>>>4)%16]+" "+titles[(mark>>>8)%titles.length];
+  }
+  function name(s,e){
+    const id=identify(s,e);
+    if(!boss(e.kind)||e.x===undefined)return entries[id].name;
+    // Keep the personal name stable when a boss moves, or the game is reloaded.
+    if(e.bossMark===undefined){
+      const {wave,seal,secret}=s.meta;
+      const seed=JSON.stringify(["boss",s.seed,s.profile,s.depth,wave,seal,secret,s.turns,id,e.x,e.y,s.level.enemies.indexOf(e)]);
+      e.bossMark=Math.floor(Dungeon.randomFor(seed)()*0x100000000);
+    }
+    return bossName(id,e.bossMark);
+  }
   const secrets={
     witness:["Augen im Einmachglas","Acht verschiedene Kreaturen entdeckt."],
     butcher:["Das Fleisch zählt mit","Zehn Gegner in einer Expedition besiegt."],
@@ -57,7 +82,17 @@
     crown:{name:"Totengold",goal:"Zwei verschiedene Bossköpfe",palette:["#211329","#632c39","#b36533","#ffbd42","#fff8bd"]},
     void:{name:"Abgrund",goal:"Ebene zehn im endlosen Abstieg",palette:["#140c2c","#382263","#7439b8","#d778ff","#fff0ff"]}
   };
-  function create(key,notify=()=>{},storage){
+  // Each trophy is also an equippable combat effect. Old achievements count.
+  const seals={
+    collector:{name:"Krone der Henker",goal:"Besiege deinen ersten Boss.",effect:"Goldene Klingen",color:"#ffbb44",light:"#ffffac"},
+    hound:{name:"Seelenkäfig",goal:"Binde einen Gegner mit dem Zombieherz.",effect:"Fliehende Seelen",color:"#43ddb0",light:"#bcfff3"},
+    bomb:{name:"Stern aus Asche",goal:"Töte drei Gegner mit einer Bombe.",effect:"Glühende Splitter",color:"#ff542b",light:"#ffdf65"},
+    forge:{name:"Runenamboss",goal:"Baue eine Waffe in der Schmiede um.",effect:"Blitzschläge",color:"#489dff",light:"#dbfeff"},
+    finish:{name:"Kelch der Witwe",goal:"Berge das Relikt einer Expedition.",effect:"Blutfontäne",color:"#f22b58",light:"#ffb2ac"},
+    abyss:{name:"Auge der Leere",goal:"Erreiche Ebene zehn im endlosen Abstieg.",effect:"Sog der Leere",color:"#ab5eff",light:"#ffbeff"}
+  };
+  function create(key,notify=()=>{},storage,divine=false){
+    if(divine)key+=":divine";
     let raw={};
     try{
       storage??=window.localStorage;
@@ -66,16 +101,28 @@
     const known=(ids,table)=>new Set(Array.isArray(ids)?ids.filter(id=>typeof id==="string"&&Object.hasOwn(table,id)):[]);
     const seen=known(raw.seen,entries),earned=known(raw.earned,secrets);
     const trophies=new Set([...known(raw.trophies,entries)].filter(id=>heads.includes(id)));
+    if(divine){
+      for(const id of Object.keys(entries))seen.add(id);
+      for(const id of Object.keys(secrets))earned.add(id);
+      for(const id of heads)trophies.add(id);
+    }
     for(const id of trophies)seen.add(id);
     const best=Number.isSafeInteger(raw.best)&&raw.best>0?raw.best:0;
-    const data={seen,earned,trophies,best,skins:{},saved:true};
+    const marks={};
+    for(const id of trophies){
+      const mark=raw.marks?.[id];
+      if(Number.isInteger(mark)&&mark>=0&&mark<=0xffffffff)marks[id]=mark;
+    }
+    const available=id=>typeof id==="string"&&Object.hasOwn(seals,id)&&earned.has(id);
+    const seal=available(raw.seal)?raw.seal:null;
+    const data={seen,earned,trophies,best,skins:{},marks,seal,divine,saved:true};
     const progress=id=>({
       base:[1,1],blood:[earned.size,3],ghost:[seen.size,8],crown:[trophies.size,2],void:[data.best,10]
     })[id];
     function unlocked(id){
       if(!Object.hasOwn(styles,id))return false;
       const [n,total]=progress(id);
-      return n>=total;
+      return divine||n>=total;
     }
     for(const kind of Object.keys(weapons)){
       const style=raw.skins?.[kind];
@@ -83,7 +130,8 @@
     }
     function save(){
       try{
-        storage.setItem(key,JSON.stringify({seen:[...seen],earned:[...earned],trophies:[...trophies],best:data.best,skins:data.skins}));
+        const progress=divine?{}:{seen:[...seen],earned:[...earned],trophies:[...trophies],best:data.best};
+        storage.setItem(key,JSON.stringify({...progress,skins:data.skins,seal:data.seal,marks}));
         data.saved=true;
       }catch{data.saved=false;}
     }
@@ -93,12 +141,19 @@
       save();
       return true;
     }
+    function attune(id){
+      if(id!==null&&!available(id))return false;
+      data.seal=id;
+      save();
+      return true;
+    }
     function award(id){
       if(earned.has(id)||!Object.hasOwn(secrets,id))return;
       earned.add(id);
       save();
       notify("Erfolg · "+secrets[id][0]);
       if(earned.size===3)notify("Waffenoptik · "+styles.blood.name);
+      if(seals[id])notify("Kampfsiegel · "+seals[id].name);
     }
     function discover(s,e){
       const id=identify(s,e);
@@ -112,6 +167,11 @@
       discover(s,e);
       if(!boss(e.kind))return;
       const id=identify(s,e);
+      name(s,e);
+      if(e.bossMark!==undefined){
+        marks[id]=e.bossMark;
+        if(trophies.has(id))save();
+      }
       if(!trophies.has(id)){
         trophies.add(id);
         save();
@@ -124,6 +184,7 @@
     }
     function check(s){
       const {meta:m}=s;
+      for(const e of s.level.enemies)if(e.hp>0&&boss(e.kind))name(s,e);
       // These two creatures can be summoned directly into the party.
       for(const g of Chronicle.guards(s))if(g.kind==="swarm"||g.kind==="twin")discover(s,g);
       if(m.mode==="endless"&&!m.secret&&s.depth+1>data.best){
@@ -139,7 +200,7 @@
       if(s.status==="dead")award("dead");
       if(s.status==="won")award(m.mode==="arena"?"arena":"finish");
     }
-    return {data,unlocked,progress,equip,award,discover,slay,check};
+    return {data,unlocked,progress,equip,available,attune,award,discover,slay,check};
   }
-  window.DungeonCollection={entries,identify,heads,styles,secrets,create};
+  window.DungeonCollection={entries,identify,heads,styles,secrets,seals,name,bossName,create};
 })();

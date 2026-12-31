@@ -263,6 +263,17 @@ window.createGameAudio = function createGameAudio(storageKey) {
         burst(3200, 900, .1, .14);
         chime(event === "equip" ? 640 : 1050, .043, .22, delay + .05);
         break;
+      case "critical":
+        burst(4800,550,.17,.22);
+        tone(215,39,.32,.19,0,"triangle");
+        chime(825,.055,.39,delay+.025);
+        break;
+      case "execution":
+        burst(1950,92,.88,.36);
+        tone(170,32,1.14,.33,0,"triangle");
+        chime(73.42,.19,2.2,delay+.12);
+        chime(110,.12,1.65,delay+.36);
+        break;
       case "hit":
       case "hurt":
         burst(1450, 154, .22, .48);

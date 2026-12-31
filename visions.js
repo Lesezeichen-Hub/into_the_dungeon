@@ -131,18 +131,18 @@
       else {d(tint,16,19,8);r(5,13,5,6,9);r(9,12,5,8,3);r(5,11,16,2,5);}
     });
   }
-  function effect(t,type,time=performance.now()){events.push({x:t.x,y:t.y,type,time});if(events.length>40)events.shift();}
-  function intro(name){title={name,time:performance.now()};}
+  function effect(t,type,time=performance.now()){events.push({x:t.x,y:t.y,kind:t.kind,type,time});if(events.length>40)events.shift();}
+  function intro(name,mark){title={name,mark,time:performance.now()};}
   function clear(){events.length=0;title=null;}
   function lunge(t,now){
     const hit=events.find(e=>e.x===t.x&&e.y===t.y&&e.type==="attack");
-    return hit?Math.sin(Math.PI*Math.min(1,(now-hit.time)/360)):0;
+    return hit&&now>hit.time?Math.sin(Math.PI*Math.min(1,(now-hit.time)/360)):0;
   }
   function portrait(canvas,hp){
     const ctx=canvas.getContext("2d");
     if(hp<.65){ctx.fillStyle="#be293a";ctx.fillRect(10,17,2,6);ctx.fillRect(12,21,2,hp<.3?7:2);}
   }
-  function paintEffects(ctx,s,camera,now,depth,fov){
+  function paintEffects(ctx,s,camera,now,depth,fov,leader,impacts){
     ctx.save();
     const width=ctx.canvas.width,center=width/2;
     if(s.level.theme==="gallows"){
@@ -159,6 +159,10 @@
       if(d<.15||x<0||x>=width||depth[x]<d-.1)continue;
       ctx.globalAlpha=1-t;
       if(e.type==="attack"){
+        if(Chronicle.boss(e.kind)){
+          BattleFX.counter(ctx,x,e.kind,t);
+          continue;
+        }
         ctx.fillStyle="#ffccb4";
         for(let j=0;j<3;j++)for(let k=0;k<30;k++)ctx.fillRect(x+j*12-k,90+80*t+k*2,3,3);
       }else if(e.type==="thaw"){
@@ -178,10 +182,17 @@
       }
     }
     ctx.globalAlpha=1;
-    if(title){
+    const finish=impacts.find(e=>e.execution);
+    if(finish){
+      if(title?.mark===finish.bossMark)title=null;
+      BattleFX.victory(ctx,s,finish);
+    }else if(leader){
+      BattleFX.health(ctx,s,leader,impacts,now);
+    }
+    if(title&&!finish){
       const t=(now-title.time)/2300;
       if(t>=1)title=null;
-      else{
+      else if(!leader||title.mark!==leader.bossMark){
         ctx.globalAlpha=Math.min(1,t*5,(1-t)*4);
         const w=Math.min(300,1200*t);
         ctx.fillStyle="#120913eb";ctx.fillRect(center-w/2,50,w,38);

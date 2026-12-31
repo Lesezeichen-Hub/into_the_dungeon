@@ -64,7 +64,7 @@
   const world = () => state.profile==="wurzeldom"&&!state.meta.secret
     ? { relic:"Herzsamen",intro:"Sporen schweben zwischen den Pfeilern. Hoch über dir knarrt das Wurzelwerk." }
     : worlds[floor().theme] ?? { relic: "Krone", intro: "Dein Abstieg beginnt. Du hörst Holz knistern." };
-  const enemyName = enemy => DungeonCollection.entries[DungeonCollection.identify(state,enemy)].name;
+  const enemyName = enemy => DungeonCollection.name(state,enemy);
   const lootName = () => ({ gallows: "Opferaltar", ink: "Knochenhort" })[floor().theme] ?? "Truhe";
   const bossAlive = () => state.level.enemies.some(enemy => boss(enemy.kind) && enemy.hp > 0);
   const enemyAt = (x, y) => state.level.enemies.find(enemy => enemy.hp > 0 && at(enemy, x, y));
@@ -261,7 +261,7 @@
         const power=bestiary[enemy.kind].damage+curse+Number(level.theme==="ink"&&!player.light)
           +(enemy.growth||0)+(state.meta.mode==="endless"?Math.floor(state.depth/2):0);
         const attack=Math.max(1,power-(guard?Number(guard.kind==="sentinel")*2:values(state).armor));
-        Visions.effect(enemy,"attack");
+        Visions.effect(enemy,"attack",Math.max(performance.now(),attackEffect?.hitTime??0));
         sound.direction(player,enemy);
         if (penitent && player.doom > 0) {
           enemy.hp = Math.min(bestiary.skeleton.hp+(state.meta.mode==="endless"?state.depth*2:0), enemy.hp + 1);
@@ -354,6 +354,9 @@
       Visions.effect(enemy,"thaw",time);
       delete enemy.iced;
     }
+    const execution=boss(enemy.kind)&&enemy.hp<=0;
+    Impacts.strike(enemy,amount,weapon,time,critical,collection.seal);
+    if(execution||critical)sound.play(execution?"execution":"critical",Math.max(0,(time-performance.now())/1000));
     if(weapon!=="bomb"||boss(enemy.kind))Impacts.hit(state,enemy,weapon,time,critical);
     if (enemy.hp <= 0) {
       collection.slay(state,enemy);
@@ -676,7 +679,7 @@
     const leader=state.level.enemies.find(e=>e.hp>0&&boss(e.kind));
     const theme = floor().theme;
     if(leader&&Math.hypot(leader.x-player.x,leader.y-player.y)<6&&!leader.announced){
-      leader.announced=true;Visions.intro(enemyName(leader));sound.play("doom");
+      leader.announced=true;Visions.intro(enemyName(leader),leader.bossMark);sound.play("doom");
     }
     const events=[m.clock&&"Plagen "+m.curses.length+"/7",m.law,m.egg&&"Schlupf in "+m.egg].filter(Boolean);
     $("chronicle").hidden=!events.length;

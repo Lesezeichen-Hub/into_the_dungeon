@@ -102,6 +102,44 @@ window.createCollectionArt=function(source){
   }
   const mounts={empty:mount()};
   for(const id of heads)mounts[id]=mount(id);
+  // Half of each relief, mirrored down its central axis. Metal, enamel and light.
+  const reliefs={
+    collector:[
+      "         *","        *+","         +","  *     +#","  ++  * ++","  +#+++#+#","   +##+#+#","   +++++++",
+      "   ########","    ++++++","   +##**##","    +#  ##","    #+###+","     #+#+#","      +###","       +#+"],
+    hound:[
+      "         *","        +#","         +","      ++++","    ++#++#","   +##+# #","   +  +  +","   +  + *+",
+      "   +  +*+*","   +  +***","   +  +#*+","   + #+  +","   +##+# +","  ++++++++","   #######","        ++"],
+    bomb:[
+      "         *","         *","   *    *+","   **   *+","    *+  ++","  *  ++++#","   +++##+*","     +#+**",
+      " *********","   +++#+**","     #+#+*","    *+#++#","   ++  ++#","   *    ++","         +","         *"],
+    forge:[
+      "      **","      *+","     *+","    *+++++","       ++","      *+","     *+","  ********",
+      "  ++++++++","   +##++++","    +#####","      ##++","       ++#","       +#+","      +##+","    *+++++"],
+    finish:[
+      "         *","    *    +","    + *  #","    +++*++","    *+++++","    +##+#*","    +##+**","     +##+*",
+      "      +##+","       +++","        *+","         +","        ++","        +#","       ++#","     +++++"],
+    abyss:[
+      "         *","         +","      *  +","    *  + #","     +####","    +++***","   +##*+++","  + #*+**#",
+      " **##*+###","  + #*++##","   +##*+++","    +++***","     +####","    *  + #","      *  +","         +","         *"]
+  };
+  const sigils={};
+  for(const [id,rows] of Object.entries(reliefs)){
+    const c=sigils[id]=blank(52,52),r=pen(c);
+    const {color,light}=DungeonCollection.seals[id];
+    for(let y=0;y<52;y++)for(let x=0;x<52;x++){
+      const d=Math.hypot(x-25.5,y-25.5);
+      if(d<24)r(d>23?"#0b0810":d>22?"#cd9856":d>20?"#593639":d>19?"#996337":"#18111f",x,y);
+    }
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,x=25+Math.cos(a)*21,y=25+Math.sin(a)*21;
+      r("#311627",x-1,y-1,4,4);r(light,x,y,2,2);
+    }
+    for(const [y,row] of rows.entries())for(let x=0;x<10;x++){
+      const paint={"*":light,"+":color,"#":"#673847"}[row[x]];
+      if(paint)for(const side of [-1,1])r(paint,25+side*(9-x)*2,9+y*2,2,2);
+    }
+  }
   const looks={};
   for(const [kind,img] of Object.entries(iconArt)){
     const variants=looks[kind]={base:copy(img)};
@@ -127,5 +165,5 @@ window.createCollectionArt=function(source){
     ctx.clearRect(0,0,c.width,c.height);
     ctx.drawImage(looks[kind][id],0,0);
   }
-  return {beasts,mounts,looks,wear};
+  return {beasts,mounts,sigils,looks,wear};
 };

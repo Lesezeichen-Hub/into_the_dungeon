@@ -720,6 +720,7 @@
         return { ...object, distance: sx * dx + sy * dy, lateral: -sx * dy + sy * dx };
       }).filter(object => object.distance > (object.scenery?.65:.19) && object.distance < 19)
         .sort((a, b) => b.distance - a.distance);
+      let visibleBoss=null;
       for (const object of objects) {
         const xray=(object.hp>0||object.debris==="enemy")&&!object.ally&&state.meta.gear.includes("eye");
         if (!xray&&darkness && object.distance > 1.7 && object.sprite !== "torch") continue;
@@ -822,7 +823,10 @@
             ctx.fillRect(col, top + Math.ceil(spriteHeight) - frost, 1, frost);
           }
         }
-        if(spotted&&object.hp>0&&!object.ally&&object.kind)this.onSpot?.(state,object);
+        if(spotted&&object.hp>0&&!object.ally&&object.kind){
+          this.onSpot?.(state,object);
+          if(Chronicle.boss(object.kind))visibleBoss=object;
+        }
         const glow=object.sprite==="forge"?"#ff902d":object.burning?"#c866ff":object.poisoned?"#c1ff62":object.bleeding?"#ff1a48":null;
         if(glow&&object.distance<=this.depth[Math.round(screenX)]+.02){
           const anvil=object.sprite==="forge";
@@ -904,7 +908,7 @@
         drawWeapon(ctx,player.weapon,camera.bob,now,attack,points.map(([x,y])=>[x-offset,y]),Forge.active(state,player.weapon));
         ctx.restore();
       }
-      Visions.paintEffects(ctx,state,camera,now,this.depth,fov);
+      Visions.paintEffects(ctx,state,camera,now,this.depth,fov,visibleBoss,impacts.visible);
       if (motion.hurt > 0) {
         ctx.fillStyle = `rgba(182,46,34,${motion.hurt * .32})`;
         ctx.fillRect(0, 0, width, height);

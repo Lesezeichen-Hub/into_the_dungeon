@@ -31,7 +31,7 @@
     iron: ["Permadeath", "Frischer Held, ein Leben. Nur die automatische Fortsetzung ist möglich. Beim Tod bleibt ein Grab."],
     arena: ["Arena", "Überlebe sieben Wellen. Besiege in Welle 3, 5 und 7 einen Boss."],
     daily: ["Tagesdungeon", "Gleicher UTC-Tag, gleiches Profil, gleicher Seed für alle."],
-    divine: ["Gottmodus", "Unverwundbar. Alle Waffen, Gegenstände und unbegrenzte Vorräte."],
+    divine: ["Gottmodus", "Unverwundbar. Alle Waffen, Vorräte, Trophäen, Kampfsiegel und Optiken. Die Sammlung im Gottmodus ist vom erspielten Fortschritt getrennt."],
     editor: ["Eigene Karte", "Spiele eine gespeicherte oder importierte Karte im Stil des Profils."],
   };
   const features = {
@@ -308,6 +308,7 @@
     }));
     check(tile(l.start)&&tile(l.exit)&&list(l.enemies,3000,e=>tile(e)&&known(bestiary,e.kind)&&int(e.hp,Number.MAX_SAFE_INTEGER,-100000)
       &&(e.variant===undefined||known(variants,e.variant)&&variants[e.variant].kind===e.kind)
+      &&(e.bossMark===undefined||boss(e.kind)&&int(e.bossMark,0xffffffff))
       &&int(e.frozen??0,5)&&int(e.iced??0,4)&&int(e.growth??0,100000)&&int(e.stolenGold??0)&&(!e.stolen||known(items,e.stolen))
       &&Object.values(Forge.ailments).every(a=>int(e[a.status]??0,a.turns))
       &&(e.headless===undefined||typeof e.headless==="boolean"))

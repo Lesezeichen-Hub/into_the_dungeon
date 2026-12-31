@@ -35,9 +35,14 @@
         continue;
       }
       if(e.mode==="critical"||e.mode==="king"||e.mode==="cathedral")shake=Math.max(shake,1-t);
+      if(e.mode==="strike")shake=Math.max(shake,(e.execution?1.35:e.hp<=0?.55:.28)*Math.max(0,1-t*3));
       visible.push({...e,t});
     }
     return {visible,pending,shake};
+  }
+  function strike(e,amount,weapon,time,critical,seal){
+    const execution=Chronicle.boss(e.kind)&&e.hp<=0;
+    queue({...e,amount,weapon,critical,seal,execution},"strike",time,execution?1450:e.hp<=0?810:490);
   }
   function clash(s,attacker,victim,amount,start){
     // Let the first blow land before the opponent lunges back.
@@ -134,7 +139,9 @@
       ctx.drawImage(img,u*img.width,v*img.height,a*img.width,b*img.height,-w*a*k/2,-h*b*k/2,w*a*k,h*b*k);
       ctx.restore();
     };
-    if(m==="clash"){
+    if(m==="strike"){
+      BattleFX.contact(ctx,e,x,y,w,h);
+    }else if(m==="clash"){
       const size=Math.max(9,Math.min(38,w*.6)),cy=y+h*.42;
       for(let j=0;j<12;j++){
         const a=j*Math.PI/6,r=size*(.18+t*(1+j%3)*.65);
@@ -209,5 +216,5 @@
     }
     ctx.restore();
   }
-  window.Impacts={frame,draw,hit,clash,queue,wall,mark,decals,headless,launch,pose,clear:()=>{events.length=0;},active:()=>events.length>0};
+  window.Impacts={frame,draw,hit,strike,clash,queue,wall,mark,decals,headless,launch,pose,clear:()=>{events.length=0;},active:()=>events.length>0};
 })();

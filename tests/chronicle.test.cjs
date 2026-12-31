@@ -85,6 +85,74 @@ test("Monster sightings, boss heads and per-weapon rewards persist across runs",
   assert.equal(load().data.best,10);
   assert(load().data.earned.has("abyss"));
 });
+test("Divine trophies, seals, skins and kills never change the earned collection",()=>{
+  const rows=new Map();
+  const storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v)};
+  const load=divine=>DungeonCollection.create("cabinet",undefined,storage,divine);
+  const earned=load(false);
+  assert(!earned.attune("abyss")&&!earned.equip("axe","void"));
+  earned.award("hound");
+  assert(earned.attune("hound"));
+  const snapshot=rows.get("cabinet");
+  const divine=load(true);
+  assert.deepEqual(divine.data.trophies,new Set(DungeonCollection.heads));
+  assert.deepEqual(divine.data.seen,new Set(Object.keys(DungeonCollection.entries)));
+  assert.deepEqual(divine.data.earned,new Set(Object.keys(DungeonCollection.secrets)));
+  for(const id of Object.keys(DungeonCollection.seals))assert(divine.attune(id));
+  for(const id of Object.keys(DungeonCollection.styles))assert(divine.equip("axe",id));
+  assert(!divine.attune("constructor"));
+  const s=stateFor("gruft","Hades","divine");
+  s.level.enemies.push({kind:"god",x:2,y:3,hp:3});
+  divine.check(s);
+  divine.slay(s,s.level.enemies.at(-1));
+  assert.deepEqual(load(true).data,divine.data);
+  assert.equal(rows.get("cabinet"),snapshot);
+  assert.deepEqual(load(false).data,earned.data);
+  assert(earned.attune(null));
+  assert.equal(load(false).data.seal,null);
+  rows.set("cabinet",JSON.stringify({seal:"abyss",marks:{boss:10},skins:{axe:"void"}}));
+  const invalid=load(false);
+  assert.equal(invalid.data.seal,null);
+  assert.equal(invalid.data.skins.axe,"base");
+  assert.deepEqual(invalid.data.marks,{});
+});
+test("Boss names follow their owner through movement, reload and the trophy wall",()=>{
+  const s=stateFor("gruft","Grave"),c=DungeonCollection.create("test",undefined,{getItem:()=>null,setItem:()=>{}});
+  const a={...s.level.start,kind:"boss",hp:29},b={...a,y:a.y-1};
+  s.level.enemies=[a,b];
+  const before=structuredClone(s);
+  c.check(s);
+  const first=DungeonCollection.name(s,a),second=DungeonCollection.name(s,b);
+  assert.notEqual(first,second);
+  assert.equal(first,DungeonCollection.name(before,before.level.enemies[0]));
+  assert.equal(s.meta.rolls,before.meta.rolls);
+  s.turns++;a.y-=2;
+  const save=JSON.parse(JSON.stringify(s));
+  const restored=Characters.validateRun(structuredClone(save),profiles);
+  assert.equal(DungeonCollection.name(restored,restored.level.enemies[0]),first);
+  c.slay(s,a);
+  assert.equal(DungeonCollection.bossName("boss",c.data.marks.boss),first);
+  c.slay(s,b);
+  assert.equal(DungeonCollection.bossName("boss",c.data.marks.boss),second);
+  assert.equal(c.data.trophies.size,1);
+  assert(c.attune("collector"));
+  save.level.enemies[0].bossMark="edited";
+  assert.throws(()=>Characters.validateRun(save,profiles));
+});
+test("Seal contact and boss victory start at impact and end without altering combat state",()=>{
+  Impacts.clear();
+  const e={kind:"god",bossMark:51,x:3,y:7,hp:0};
+  const before=structuredClone(e);
+  Impacts.strike(e,22,"axe",400,true,"forge");
+  assert.equal(Impacts.frame(399).visible.length,0);
+  const frame=Impacts.frame(400);
+  assert.equal(frame.visible[0].execution,true);
+  assert.equal(frame.visible[0].seal,"forge");
+  assert.equal(frame.visible[0].amount,22);
+  assert(frame.shake>0);
+  assert.equal(Impacts.frame(1850).visible.length,0);
+  assert.deepEqual(e,before);
+});
 test("Damaged or unavailable collection storage never blocks play or equips locked looks",()=>{
   const invalid=DungeonCollection.create("x",undefined,{getItem:()=>JSON.stringify({
     best:-1,seen:["constructor","no"],trophies:["rat"],earned:["unknown"],skins:{sword:"void"}
