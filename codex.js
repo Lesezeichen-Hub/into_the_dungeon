@@ -32,7 +32,7 @@
       return {...(ceiling?{ceiling}:{}),...(growth?{growth}:{}),...($("map-variety").checked?{variety:true}:{})};
     }
     const board=$("board"),note=$("editor-note"),actions=$("editor-actions");
-    const icons={"#":"▓",".":"",S:"↑",X:"⇩",T:"✳",F:"♨",C:"◆",door:"▥",water:"≈",blood:"·",altar:"✝",rift:"◉",key:"⚿"};
+    const icons={"#":"▓",".":"",S:"↑",X:"⇩",T:"✳",F:"♨",C:"◆",door:"▥",water:"≈",blood:"·",altar:"⸸",rift:"◉",key:"⚿"};
     for(const [id,title] of Object.entries(tiles))$("brush").add(new Option(title,id));
     $("brush").value="#";
     function choose(name){

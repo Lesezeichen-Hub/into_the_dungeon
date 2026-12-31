@@ -73,7 +73,9 @@ window.createCollectionArt=function(source){
   ember("#fff5a8",19,16,18,2);
 
   const crops={boss:[13,0,29,25],bark:[1,0,54,25],deep:[12,5,40,45],worm:[12,5,40,45],
-    god:[3,0,27,19],cathedral:[0,0,32,28]};
+    god:[3,0,27,19],cathedral:[0,0,32,28],
+    troll:[21,9,42,34],centaur:[12,2,27,25],medusa:[6,0,68,39],fenrir:[12,3,56,55],
+    minotaur:[17,3,53,40],krampus:[19,2,43,43],baphomet:[19,0,43,44],oracle:[17,2,46,54]};
   function mount(id){
     const c=blank(96,84),r=pen(c),ctx=c.getContext("2d");
     ctx.imageSmoothingEnabled=false;
@@ -93,9 +95,9 @@ window.createCollectionArt=function(source){
       const [x,y,w,h]=crops[id];
       const width=Math.min(82,Math.floor(53*w/h)),height=Math.floor(width*h/w);
       ctx.drawImage(beasts[id],x,y,w,h,48-(width>>1),36-(height>>1),width,height);
-      r("#fac565",44,65,8,2);r("#fac565",47,62,2,8);
+      r("#fac565",44,67,8,2);r("#fac565",47,60,2,11);
     }else{
-      r("#c38e55",46,15,4,12);r("#c38e55",41,19,14,3);
+      r("#c38e55",46,13,4,16);r("#c38e55",41,23,14,3);
       for(let i=0;i<13;i++){r("#7c5743",36+i,35+i,2,2);r("#7c5743",58-i,35+i,2,2);}
     }
     return c;
@@ -153,7 +155,7 @@ window.createCollectionArt=function(source){
       for(let i=0;i<size;i++){
         if(id==="blood"&&i%7===1)r("#ff3d61",i,(i*7)%size,1,6);
         if(id==="void")r("#aa58ff",i,(i*2)%size,1,2);
-        if(id==="crown"&&i%6===0){r("#ffe383",i,size-i-2,1,5);r("#fff0b0",i-1,size-i,3);}
+        if(id==="crown"&&i%6===0){r("#ffe383",i,size-i-3,1,5);r("#fff0b0",i-1,size-i,3);}
         if(id==="ghost")r("#b5ffff",i,size-i-6);
       }
       ctx.globalCompositeOperation="source-over";

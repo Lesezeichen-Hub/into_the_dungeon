@@ -40,6 +40,23 @@
         r("#0f092433",x+2,y+5,11,2);
       }
       switch(kind){
+        case "tentacles":{
+          r("#151329",0,0,64,h);
+          for(let y=0;y<h;y+=64){
+            for(let i=0;i<80;i++)r("#453157",rand(64),y+rand(64),2,2);
+            for(const sign of [-1,1])for(let i=0;i<64;i++){
+              const x=32+sign*(19+Math.sin(i*.11+variant*1.7)*10);
+              r(ink,x-8,y+i,17);
+              r("#1e525e",x-6,y+i,13);r("#338683",x-4,y+i,6);
+              r("#6de3c3",x-5,y+i,1);
+              if(i%9===4){disk("#893c73",x+4,y+i,3);disk("#ff9aaf",x+4,y+i,1);}
+            }
+            disk(ink,32,y+24,18,14);disk("#884477",32,y+24,15,12);
+            disk("#eb857d",32,y+24,13,9);disk(ink,32,y+24,11,8);
+            for(let i=0;i<6;i++)r("#fdb58e",20+i*5,y+31-Math.abs(3-i),2,4+rand(6));
+          }
+          break;
+        }
         case "glass":{
           const glass=["#53dafa","#7057e6","#ff427d","#ffbf67","#5f8bff"];
           for(let x=0;x<64;x++){
@@ -176,6 +193,10 @@
       if(Dungeon.blade(l,x,y))props.push({x,y,sprite:"pendulum"});
       if(kind==="lake"&&n%11===1&&x!==l.start.x)props.push({x,y,sprite:"leviathan"});
       if(kind==="forest"&&n%4===0)props.push({x:x+.36,y,sprite:"cap"});
+      if(kind==="tentacles"&&x!==l.start.x&&n%3===0){
+        const edge=Dungeon.directions.find(([a,b])=>l.grid[y+b][x+a]);
+        if(edge)props.push({x:x+edge[0]*.39,y:y+edge[1]*.39,sprite:"tentacle",scenery:true});
+      }
       Living.decorate(props,l,rooms,kind,x,y,n);
     }
     return props;

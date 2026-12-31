@@ -85,7 +85,8 @@
       }
       return;
     }
-    const finish=boss ? ({god:"halo",cathedral:"cathedral",boss:"king"})[e.kind]
+    const finish=boss ? ({god:"halo",cathedral:"cathedral",boss:"king",troll:"burst",centaur:"pierce",
+      krampus:"ice",medusa:"shock",minotaur:"cleave",fenrir:"ice",oracle:"drain",baphomet:"ash"})[e.kind]
       : cold ? "ice" : ({storm:"shock",maw:"ash",hand:"judgment",chalice:"drain",
         wheel:"saw",hook:"tear",bell:"pulse",organ:"burst",spear:"pierce"})[weapon]??"cleave";
     queue(e,finish,time,boss?1450:critical?1050:740);

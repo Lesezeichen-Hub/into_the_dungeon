@@ -816,6 +816,12 @@
         : state.level.upper||Dungeon.gap(state.level,next.x,next.y)?"Kein Boden · Wurfrichtung ändern":"Mauer im Weg · B sprengt Innenwände";
     }
     if (thrown) $("prompt").textContent = "";
+    const threat=state.level.enemies.find(e=>e.hp>0&&e.aimAt&&at(e.aimAt,player.x,player.y));
+    if(threat&&!thrown){
+      const warning=threat.kind==="medusa"?(Expedition.facing(state.level,player,threat)?"Wegdrehen oder ausweichen!":"Blick abgewandt"):"Feld verlassen!";
+      $("prompt").textContent=Myths.all[threat.kind].move+" · "+warning;
+    }
+    $("prompt").classList.toggle("threat",Boolean(threat&&!thrown));
     const showEnding = status !== "playing" && !thrown;
     const openingEnding = showEnding && $("ending").hidden;
     $("ending").hidden = !showEnding;
@@ -948,7 +954,7 @@
     if (state.status === "playing") $("view").focus({ preventScroll: true });
   }
   const savedHeroes = archive({ key: saveKey, profiles, current: () => state, resume, setup: openSettings, update });
-  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"], ["wurzeldom",null],["nachtlande",null],["tiefen",null]]) {
+  for (const [id, inspiration] of [["vesper","MÖRK BORG"], ["schacht","Shadowdark"], ["wurzeldom",null],["nachtlande",null],["tiefen",null],["sagen",null]]) {
     const profile = profiles[id];
     if (!profile) continue;
     const button = document.createElement("button");
@@ -957,11 +963,12 @@
     const icon = document.createElement("canvas");
     icon.width = icon.height = 48;
     icon.setAttribute("aria-hidden", "true");
-    drawEmblem(icon, button.dataset.theme);
+    if(id==="sagen")icon.getContext("2d").drawImage(DungeonRenderer.sprites.oracle,0,0,48,48);
+    else drawEmblem(icon, button.dataset.theme);
     const label = document.createElement("span");
     label.textContent = profile.name;
     const caption = document.createElement("small");
-    caption.textContent = inspiration ? "Inspiriert von " + inspiration : id==="tiefen"?"Sieben lebendige Gewölbe":id==="nachtlande"?"Zehn Bauwerke und Galerien":"Pilze, Wurzeln und hohe Hallen";
+    caption.textContent = inspiration ? "Inspiriert von " + inspiration : id==="sagen"?"Acht mythische Bosse":id==="tiefen"?"Sieben lebendige Gewölbe":id==="nachtlande"?"Zehn Bauwerke und Galerien":"Pilze, Wurzeln und hohe Hallen";
     label.append(caption);
     button.append(icon, label);
     button.addEventListener("click", () => {

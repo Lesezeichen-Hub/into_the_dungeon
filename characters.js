@@ -94,7 +94,7 @@
       gold: player.gold, potions: player.potions, weapon: player.weapon };
     if (player.guard !== undefined) {
       const guard = player.guard;
-      check(validTile(guard) && typeof guard.kind === "string" && guard.kind !== "boss"
+      check(validTile(guard) && typeof guard.kind === "string" && !Chronicle.boss(guard.kind)
         && Object.hasOwn(bestiary, guard.kind) && integer(guard.hp, 1, bestiary[guard.kind].hp)
         && !original.enemies.some(e => e.hp > 0 && e.x === guard.x && e.y === guard.y));
       const { x, y, kind, hp } = guard;

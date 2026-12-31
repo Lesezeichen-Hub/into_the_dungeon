@@ -214,6 +214,8 @@
   for (const kind of ["skeleton", "sentinel", "boss"]) sprites[kind] = humanoid(kind);
   Object.assign(sizes,Visions.sizes);
   Object.assign(sprites,Visions.sprites);
+  Object.assign(sizes,MythArt.sizes);
+  Object.assign(sprites,MythArt.sprites);
 
   const pigments = {
     gallows: ["#ffe023", "#ff4894", "#281028", "#0f0913"],
@@ -233,7 +235,7 @@
       r(dark, 16, 20, 4, 1);
       if (role === "guard") {
         p(accent, [[7, 14], [9, 7], [15, 3], [21, 4], [25, 9], [26, 14]]);
-        r(light, 9, 11, 16, 2); r(light, 16, 5, 2, 14);
+        r(light, 9, 11, 16, 2); r(light, 16, 3, 2, 14);
         r(dark, 10, 18, 14, 5);
         for (let i = 13; i < 23; i += 3) r(light, i, 19, 1, 3);
       } else {
@@ -427,7 +429,7 @@
       this.motes=[];
       this.grove.rooms.forEach((row,y)=>row.forEach(({architecture:kind},x)=>{
         const n=x*13+y*7;
-        if(["woods","ice","library","abyss"].includes(kind)&&(isFloor(level,x,y)||Dungeon.gap(level,x,y))
+        if(["woods","ice","library","abyss","tentacles"].includes(kind)&&(isFloor(level,x,y)||Dungeon.gap(level,x,y))
           &&(kind!=="library"||n%4===0))this.motes.push({x,y,n,kind});
       }));
       this.level = level;
@@ -554,11 +556,16 @@
             const v=fullV%textureSize;
             const edge = ((col - halfWidth) / halfWidth) ** 2;
             if(custom){
-              const u=kind==="flesh"?(wall.u+Math.round(2*Math.sin(phase+v*.12)))&63:wall.u;
+              const u=kind==="flesh"||kind==="tentacles"?(wall.u+Math.round(2*Math.sin(phase+v*.12)))&63:wall.u;
               const k=(fullV*64+u)*4;
               const lit=custom[k]+custom[k+1]+custom[k+2]>430;
               const light=.31+.76/(1+wall.distance*.24)+wallWarmth*flicker*.32;
               paint(index,custom,k,(lit&&kind!=="bones"?1.15:light*(wall.side?1:.8))*(darkness?.22:kind==="flesh"?1+.17*Math.sin(phase):1));
+              if(kind==="tentacles"&&(u-32)**2+2*(v-24)**2<108){
+                const gaze=Math.round(4*Math.sin(phase*.42));
+                const rgb=Math.abs(u-32-gaze)<3?[13,7,30]:[102,255,194];
+                write(index,rgb,Math.min(1,Math.abs(phase%12-6)*4),darkness?.18:1,0,0);
+              }
               if(kind==="flesh"&&(u-32)**2*.28+(v-27)**2<=84){
                 const x=u-32-gaze,y=v-27;
                 if(Math.abs(y)>9*blink)write(index,[146,31,59],1,light,0,0);
@@ -604,13 +611,14 @@
             write(index, palette.floor, surface[v * textureSize + u], light, warmth, 1 - 1 / (1 + distance * .22));
           }
           const room=rooms[ty]?.[tx]?.architecture;
-          if(!below&&(room==="ice"||room==="woods"||room==="flesh")){
+          if(!below&&(room==="ice"||room==="woods"||room==="flesh"||room==="tentacles")){
             paint(index,Living.floors[room],(v*64+u)*4,darkness?.1:.12+light*.64);
           }
           if(below){
             const tile=Living.floors[room];
             if(tile){
-              const shine=room==="ice"?.16*Math.sin(wx*3+wy*2+now*.001):room==="flesh"?.1*Math.sin(now*.004):0;
+              const shine=room==="ice"?.16*Math.sin(wx*3+wy*2+now*.001):room==="flesh"?.1*Math.sin(now*.004):
+                room==="tentacles"?.24*Math.sin(distance*2-now*.003):0;
               paint(index,tile,(v*64+u)*4,darkness?.16:.24+light+shine);
               if(room==="woods"&&!darkness){
                 const fog=Math.min(.76,distance*.086)*(.78+.18*Math.sin(wx*3+wy*4+now*.0008));
@@ -748,6 +756,7 @@
           tall *= .78;
         }
         const lunge=object.hp&&!object.ally?Visions.lunge(object,now):0;
+        if(MythArt.sprites[object.sprite])sprite=MythArt.frame(object.sprite,now+object.x*55,lunge);
         const grow=1+.22*lunge+Math.min(.6,(object.growth||0)*.14)+(object.kind==="cathedral"?.1*pulseLight:0);
         if(object.sprite==="fire"||object.sprite==="gas") tall*=1+.17*Math.sin(now/120+object.x);
         if(object.sprite==="gullet"||object.sprite==="jawsGate"){

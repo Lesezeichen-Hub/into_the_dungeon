@@ -75,7 +75,7 @@ window.createCollectionView=function(key,current,sound){
       const {kind,name,detail:description}=entries[id],b=bestiary[kind];
       plate(detail,beasts[id]);
       node(detail,"strong","",name);
-      node(detail,"small","",id!==kind?"Variante · "+b.name:heads.includes(id)?"Boss":"Grundform");
+      node(detail,"small","",Myths.isMyth(id)?"Sagenboss · "+b.move:id!==kind?"Variante · "+b.name:heads.includes(id)?"Boss":"Grundform");
       node(detail,"p","",description);
       node(detail,"small","","Basis · "+(b.hp+(Chronicle.variants[id]?2:0))+" LP · "+b.damage+" Schaden · "+b.gold+" Gold");
     }

@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 global.window = global;
-for (const name of ["config", "dungeon", "forge", "chronicle", "collection", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
+for (const name of ["config", "dungeon", "myths", "forge", "chronicle", "collection", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
 const profiles = Dungeon.normalizeProfiles(DUNGEON_CONFIG);
 test("Wurzeldom has connected aisles and a clear central nave at all heights",()=>{
   const floors=profiles.wurzeldom.floors;
@@ -44,7 +44,7 @@ test("Monster sightings, boss heads and per-weapon rewards persist across runs",
     getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)
   });
   const c=load(),s=stateFor();
-  assert.equal(Object.keys(DungeonCollection.entries).length,25);
+  assert.equal(Object.keys(DungeonCollection.entries).length,33);
   assert(!c.equip("axe","ghost"));
   c.discover(s,{kind:"rat"});
   c.discover(s,{kind:"rat",variant:"plague"});
@@ -68,6 +68,8 @@ test("Monster sightings, boss heads and per-weapon rewards persist across runs",
   }
   c.slay(s,{kind:"god"});
   c.slay(s,{kind:"cathedral"});
+  for(const kind of Object.keys(Myths.all))c.slay(s,{kind});
+  assert(c.data.earned.has("myths"));
   assert.deepEqual(c.data.trophies,new Set(DungeonCollection.heads));
   assert(c.data.earned.has("crown")&&c.data.earned.has("witness"));
   assert(c.data.seen.has("lurker")&&c.data.seen.has("penitent"));
@@ -84,6 +86,84 @@ test("Monster sightings, boss heads and per-weapon rewards persist across runs",
   assert(fresh.equip("organ","void"));
   assert.equal(load().data.best,10);
   assert(load().data.earned.has("abyss"));
+});
+test("All eight saga floors place an accessible named boss, including the oracle's chamber",()=>{
+  const found=new Set();
+  for(const [depth,floor] of profiles.sagen.floors.entries()){
+    for(let i=0;i<12;i++){
+      const s=stateFor("sagen","Myth"+i,i%2?"normal":"divine");
+      s.depth=depth;
+      s.level=Chronicle.decorate(s,Dungeon.generate(Chronicle.floorFor(profiles.sagen,s),s.seed,depth));
+      const l=s.level;
+      Object.assign(s.player,l.start);
+      const leaders=l.enemies.filter(e=>Chronicle.boss(e.kind));
+      assert.equal(leaders.length,1);
+      const [e]=leaders;
+      assert.equal(e.kind,floor.boss);
+      assert.equal(e.hp,Myths.all[e.kind].hp);
+      found.add(e.kind);
+      assert.equal(DungeonCollection.identify(s,e),e.kind);
+      assert(DungeonCollection.name(s,e).length>4);
+      if(e.kind==="oracle")assert.equal(l.architecture,"tentacles");
+      const reach=Dungeon.distances(l,l.start.x,l.start.y);
+      for(const t of [e,l.exit,...(l.stairs??[])])assert(reach.has(Dungeon.key(t.x,t.y)));
+      const loaded=Characters.validateRun(JSON.parse(JSON.stringify(s)),profiles);
+      assert.equal(loaded.level.enemies[0].bossMark,e.bossMark);
+    }
+  }
+  assert.deepEqual(found,new Set(Object.keys(Myths.all)));
+});
+test("Visitors appear in established profiles and every endless tour has a tentacle boss floor",()=>{
+  for(const [id,floors] of Object.entries(DUNGEON_CONFIG.encounters)){
+    const s=stateFor(id);
+    for(const [number,kind] of Object.entries(floors)){
+      s.depth=Number(number)-1;
+      const f=Chronicle.floorFor(profiles[id],s);
+      assert.equal(f.boss,kind);
+      const l=Chronicle.decorate(s,Dungeon.generate(f,s.seed,s.depth));
+      assert(l.enemies.some(e=>e.kind===kind));
+      assert(!profiles[id].floors[s.depth].boss);
+    }
+  }
+  const s=stateFor("sagen","Void","endless");
+  let visits=0;
+  for(s.depth=0;s.depth<=130;s.depth++){
+    const floor=Chronicle.floorFor(profiles.sagen,s);
+    assert.equal(Boolean(floor.boss),(s.depth+1)%5===0);
+    if(floor.architecture==="tentacles"){assert.equal(floor.boss,"oracle");visits++;}
+  }
+  assert.equal(visits,10);
+});
+test("Aimed moves give one turn to dodge, respect doors, and resume after loading",()=>{
+  for(const kind of Object.keys(Myths.all)){
+    const s=stateFor("sagen","Windup");
+    const {x,y}=s.player;
+    const e={kind,x,y:y-2,hp:Myths.all[kind].hp};
+    s.level.enemies=[e];s.level.props=[{type:"door",x,y:y-1}];
+    const game=runtime(s),paths=new Map();
+    assert.equal(game.special(e,paths),false);
+    s.level.props=[];
+    assert(game.special(e,paths));
+    assert.deepEqual(e.aimAt,{x,y});
+    assert.equal(s.player.health,25);
+    const restored=Characters.validateRun(JSON.parse(JSON.stringify(s)),profiles);
+    const enemy=restored.level.enemies[0];
+    restored.player.gold=7;
+    assert(runtime(restored).special(enemy,paths));
+    assert(restored.player.health<25);
+    assert.equal(restored.player.gold,kind==="krampus"?2:7);
+    assert.equal(enemy.aimAt,undefined);
+    if(Myths.all[kind].charge){
+      assert.equal(enemy.y,y-1);
+      assert(enemy.recover);
+    }
+    if(kind==="medusa")s.player.dir=2;
+    else s.player.x++;
+    assert(game.special(e,paths));
+    assert.equal(s.player.health,25);
+    e.aimAt={x:999,y};
+    assert.throws(()=>Characters.validateRun(s,profiles));
+  }
 });
 test("Divine trophies, seals, skins and kills never change the earned collection",()=>{
   const rows=new Map();

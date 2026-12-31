@@ -17,7 +17,7 @@
   for (const [id, [name,hp,damage,gold,detail]] of Object.entries(beasts)) {
     bestiary[id] = { name, hp, damage, gold, detail };
   }
-  const boss = kind => ["boss","cathedral","god"].includes(kind);
+  const boss = kind => ["boss","cathedral","god"].includes(kind)||Myths.isMyth(kind);
   const variants={
     plague:{kind:"rat",name:"Pestratte",detail:"Gelbgrüne Beulen leuchten unter dem Fell."},
     thorn:{kind:"skeleton",name:"Dornengerippe",detail:"Ein Geweih aus Dornen durchbohrt die Schädeldecke."},
@@ -140,7 +140,7 @@
   const landmarks=Dungeon.sections.filter(t=>t?.architecture&&t.architecture!=="lake");
   function endlessFloor(floor,s,first){
     const depth=s.depth;
-    if(!depth)return floor;
+    if(!depth)return floor.boss?{...floor,boss:false}:floor;
     // Each seeded tour visits every landmark once, followed by a mixed maze.
     const slot=(depth-1)%(landmarks.length+1),tour=Math.floor((depth-1)/(landmarks.length+1));
     const random=randomFor("descent|"+s.seed+"|"+tour);
@@ -149,13 +149,19 @@
       const j=Math.floor(random()*(i+1));
       [order[i],order[j]]=[order[j],order[i]];
     }
-    if(!tour&&order[0].architecture===first.architecture)order.push(order.shift());
+    // Reserve one boss floor per tour for the oracle and its own hall.
+    const shrine=order.findIndex(t=>t.architecture==="tentacles");
+    const fight=order.findIndex((_,i)=>i>0&&(tour*(landmarks.length+1)+i+2)%5===0);
+    [order[shrine],order[fight]]=[order[fight],order[shrine]];
+    if(!tour&&order[0].architecture===first.architecture)[order[0],order[1]]=[order[1],order[0]];
     const site=order[slot];
+    const ruler={tentacles:"oracle",bones:"troll",woods:"centaur",ice:"krampus",prison:"minotaur",
+      glass:"medusa",abyss:"fenrir",flesh:"baphomet"}[site?.architecture];
     const size=17+Math.min(12,2*Math.floor(depth/5));
     return {...floor,name:site?.name??"Irrgarten der Verlorenen",architecture:site?.architecture,
       hall:false,variety:true,width:Math.max(size,floor.width),height:Math.max(size,floor.height),
       monsters:Math.max(floor.monsters,7+Math.min(depth,25)),traps:Math.max(floor.traps,3+Math.min(12,Math.floor(depth/2))),
-      boss:(depth+1)%5===0};
+      boss:(depth+1)%5===0?(ruler??true):false};
   }
   function floorFor(profile,s) {
     const m=s.meta;
@@ -166,6 +172,8 @@
       const style=m.mapStyle??{};
       return {...floor,architecture:undefined,hall:false,ceiling:style.ceiling??floor.ceiling,growth:style.growth??floor.growth,variety:style.variety===true};
     }
+    const visitor=window.DUNGEON_CONFIG.encounters?.[s.profile]?.[s.depth+1];
+    if(!floor.boss&&m?.mode!=="arena"&&m?.mode!=="endless"&&Myths.isMyth(visitor))return {...floor,boss:visitor};
     return floor;
   }
   function gallery(l,hpBonus) {
@@ -309,6 +317,8 @@
     check(tile(l.start)&&tile(l.exit)&&list(l.enemies,3000,e=>tile(e)&&known(bestiary,e.kind)&&int(e.hp,Number.MAX_SAFE_INTEGER,-100000)
       &&(e.variant===undefined||known(variants,e.variant)&&variants[e.variant].kind===e.kind)
       &&(e.bossMark===undefined||boss(e.kind)&&int(e.bossMark,0xffffffff))
+      &&(e.aimAt===undefined||Myths.isMyth(e.kind)&&point(e.aimAt))
+      &&int(e.cooldown??0,2)&&(e.recover===undefined||typeof e.recover==="boolean")
       &&int(e.frozen??0,5)&&int(e.iced??0,4)&&int(e.growth??0,100000)&&int(e.stolenGold??0)&&(!e.stolen||known(items,e.stolen))
       &&Object.values(Forge.ailments).every(a=>int(e[a.status]??0,a.turns))
       &&(e.headless===undefined||typeof e.headless==="boolean"))

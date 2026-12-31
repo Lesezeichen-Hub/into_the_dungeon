@@ -98,12 +98,80 @@
     }
     ctx.restore();
   }
+  function mythAttack(ctx,x,kind,t){
+    const {width:w,height:h}=ctx.canvas;
+    const p=Math.sin(Math.PI*t),cx=w/2,cy=h*.49;
+    const dot=(color,u,v,a,b=a)=>{
+      ctx.fillStyle=color;
+      ctx.fillRect(Math.round(u),Math.round(v),Math.ceil(a),Math.ceil(b));
+    };
+    if(kind==="oracle"){
+      for(const sign of [-1,1]){
+        // The large foreground arms curl inward from below the camera.
+        const path=Array.from({length:96},(_,i)=>{
+          const n=i/95;
+          const u=cx+sign*(w*(.38-.2*n)+p*42*Math.sin(n*7+t*6))+(x-cx)*n;
+          return [u,h+14-p*h*.8*n,Math.round(22-20*n)];
+        });
+        for(const [color,shrink] of [["#0b172a",0],["#174458",2],["#288c81",5],["#59c7a6",8]]){
+          for(const [u,v,r] of path)if(r>shrink){
+            const size=r-shrink;
+            dot(color,u-size-sign*shrink*.55,v-size,size*2,size*2);
+          }
+        }
+        for(let i=2;i<90;i+=6){
+          const [u,v,r]=path[i],a=u+sign*r*.56,b=Math.ceil(r*.4);
+          dot("#592950",a-b-1,v-b-1,2*b+2);dot("#ff93b9",a-b,v-b,2*b);
+          dot("#984571",a-b/2,v-b/2,b);
+        }
+      }
+    }else if(kind==="baphomet"){
+      for(let i=0;i<90;i++){
+        const v=(i*.618+t)%1;
+        const u=cx+Math.sin(i*17)*w*.48+Math.sin(v*9+i)*13;
+        const top=h-v*h*.84*p;
+        dot("#fb3064",u-2,top-5,10,26);dot("#1d0d28",u,top,9,24);
+      }
+    }else if(kind==="medusa"){
+      for(let i=0;i<24;i++){
+        const a=i*tau/24;
+        for(let j=0;j<52*p;j++){
+          const r=28+j*3,k=a+Math.sin(j*.7)*.04;
+          dot(j%5?"#94e79a":"#efffb9",cx+Math.cos(k)*r,cy+Math.sin(k)*r,2);
+        }
+      }
+    }else if(kind==="troll"){
+      for(let i=0;i<60;i++){
+        const speed=80+i%7*32;
+        const u=x+Math.sin(i*12)*speed*t,v=h-42-speed*t+245*t*t;
+        const size=2+i%8;
+        dot("#533c39",u,v,size,size+3);dot("#cf9b64",u,v,size,2);
+      }
+    }else if(kind==="centaur"||kind==="krampus"){
+      const arrow=kind==="centaur",n=1+t*(arrow?10:17);
+      for(let i=0;i<14;i++){
+        const u=x+(cx-x)*t+n*Math.sin(i*.42+t*6)*(arrow?0:1.6),v=cy+n*(i-4);
+        dot("#222036",u-n*.5,v,n,n*1.4);
+        dot(arrow?"#bc8149":"#d4cdd8",u-n*.5,v,n*.8,n*.8);
+        if(!arrow)dot("#272237",u-n*.3,v+n*.2,n*.4);
+        if(!i&&arrow)for(let k=0;k<14;k++)dot("#ffdea2",u-k*2*t,v+k*2,1+k*4*t,2);
+      }
+    }else{
+      for(const side of [-1,1])for(let j=0;j<(kind==="fenrir"?3:1);j++)for(let i=0;i<60;i++){
+        const v=(t*2-i/80)*h;
+        const u=cx+side*(42+j*17+Math.abs(v-cy)*.38);
+        dot(kind==="fenrir"?"#80faff":"#ffbd67",u,v,kind==="fenrir"?4:10,5);
+      }
+    }
+  }
   function counter(ctx,x,kind,t){
     const {width:w,height:h}=ctx.canvas;
     const rise=Math.sin(t*Math.PI);
     ctx.save();
     ctx.globalAlpha=rise;
-    if(kind==="cathedral"){
+    if(Myths.isMyth(kind)){
+      mythAttack(ctx,x,kind,t);
+    }else if(kind==="cathedral"){
       // Two jaws converge on the viewer, with gaps between the teeth.
       for(const side of [-1,1])for(let i=0;i<w;i+=24){
         const length=(26+30*Math.abs(Math.sin(i*13)))*rise;
@@ -152,9 +220,13 @@
     ctx.fillStyle="#ffe285";ctx.fillRect(x,45,Math.round(w*Math.min(1,(e.hp+loss)/max)),4);
     ctx.fillStyle="#b91b43";ctx.fillRect(x,45,Math.round(w*e.hp/max),4);
     ctx.fillStyle="#ff6574";ctx.fillRect(x,45,Math.round(w*e.hp/max),1);
+    if(e.aimAt){
+      const width=Math.round(w*(.55+.45*Math.sin(now*.013)));
+      ctx.fillStyle="#ffb445";ctx.fillRect(c-Math.floor(width/2),50,width,2);
+    }
     for(const side of [-1,1]){
       const dx=c+side*(w/2+6);
-      ctx.fillStyle="#ffd06a";ctx.fillRect(dx-1,34,2,17);ctx.fillRect(dx-4,38,8,2);
+      ctx.fillStyle="#ffd06a";ctx.fillRect(dx-1,34,2,17);ctx.fillRect(dx-4,45,8,2);
       for(let i=0;i<3;i++){
         const f=(now/940+i*.33)%1;
         ctx.globalAlpha=1-f;ctx.fillRect(dx+Math.round(4*Math.sin(f*9)),35-f*15,2,3);

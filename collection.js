@@ -43,7 +43,7 @@
     god:["der Entthronte","ohne Antlitz","der falsche Prophet","Sternenfluch","der Gnadenlose","Himmelsbruch"]
   };
   function bossName(id,mark){
-    const titles=epithets[id];
+    const titles=Myths.all[id]?.titles??epithets[id];
     return syllables[mark%16]+endings[(mark>>>4)%16]+" "+titles[(mark>>>8)%titles.length];
   }
   function name(s,e){
@@ -61,7 +61,8 @@
     witness:["Augen im Einmachglas","Acht verschiedene Kreaturen entdeckt."],
     butcher:["Das Fleisch zählt mit","Zehn Gegner in einer Expedition besiegt."],
     collector:["Ein Nagel für die Krone","Deinen ersten Bosskopf aufgehängt."],
-    crown:["Sechs Hälse, kein König","Alle sechs Bossköpfe gesammelt."],
+    crown:["Sechs Hälse, kein König","Sechs verschiedene Bossköpfe gesammelt."],
+    myths:["Götterdämmerung","Alle acht Sagengestalten besiegt."],
     forge:["Zähne für den Amboss","Eine Waffe in der dämonischen Schmiede umgebaut."],
     master:["Die zwölf Werkzeuge des Henkers","Alle zwölf Waffen in einer Expedition umgebaut."],
     hound:["Bei Fuß, mein Leichnam","Einen Gegner mit dem Zombieherz gebunden."],
@@ -178,7 +179,8 @@
         notify("Trophäe · "+entries[id].name);
         award("collector");
         if(trophies.size===2)notify("Waffenoptik · "+styles.crown.name);
-        if(trophies.size===heads.length)award("crown");
+        if(trophies.size>=6)award("crown");
+        if(Object.keys(Myths.all).every(kind=>trophies.has(kind)))award("myths");
       }
       if(s.player.health===1)award("brink");
     }

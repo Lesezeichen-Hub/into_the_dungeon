@@ -43,7 +43,7 @@
         rest: clampInt(source.rest, 0, 0, 100),
         floors: source.floors.slice(0, 20).map((value, index) => {
           const floor = value ?? {};
-          const enemies = Array.isArray(floor.enemies) ? floor.enemies.filter(kind => kind !== "boss" && Object.hasOwn(bestiary, kind)) : [];
+          const enemies = Array.isArray(floor.enemies) ? floor.enemies.filter(kind => kind !== "boss" && Object.hasOwn(bestiary, kind)&&!window.Myths?.isMyth(kind)) : [];
           return {
             name: pickName(floor.name, `Ebene ${index + 1}`),
             width: clampInt(floor.width, 19, 11, 51) | 1,
@@ -57,7 +57,7 @@
             theme: themes.includes(floor.theme) ? floor.theme : themes[0],
             enemies: enemies.length ? enemies : ["rat", "skeleton"],
             weapon: Object.hasOwn(weapons, floor.weapon) ? floor.weapon : null,
-            boss: floor.boss === true,
+            boss: window.Myths?.isMyth(floor.boss)?floor.boss:floor.boss===true,
             ...(sections.some(s=>s?.architecture && s.architecture===floor.architecture)
               && floor.width>=15 && floor.height>=17 ? {architecture:floor.architecture} : {}),
             ...(floor.hall === true ? { hall:true } : {}),
@@ -154,7 +154,8 @@
       ["bones","Knochenkathedrale",4,"#a18c65"],["flesh","Lebendes Gewölbe",2,"#95294e"],
       ["library","Bibliothek der Verdammten",4,"#9f683d"],["abyss","Endloser Abgrund",4,"#493761"],
       ["feast","Verlassene Festhalle",3,"#a04a37"],["city","Verlassene Stadt",4,"#706480"],
-      ["ice","Eishöhle",3,"#68c4ec"],["woods","Unterirdischer Wald",5,"#419e75"]
+      ["ice","Eishöhle",3,"#68c4ec"],["woods","Unterirdischer Wald",5,"#419e75"],
+      ["tentacles","Saal der tausend Augen",4,"#37bcac"]
     ].map(([architecture,name,height,color])=>({architecture,name,height,color,style:architecture==="forest"?"fungi":"none"}))
   ];
 
@@ -264,6 +265,7 @@
       if(kind==="feast")wall=d===3&&band>0;
       if(kind==="forest"||kind==="flesh"||kind==="woods")wall=d>1&&d<5&&(x*7+y*13)%9<2;
       if(kind==="ice")wall=d>1&&d<5&&((x*5+y*7)%11<3||d===4&&band===2);
+      if(kind==="tentacles")wall=d===2&&band===3||d===4&&band===1;
       if(kind==="abyss")wall=d>0&&d<5&&y>2&&y<end-1&&y!==end-6;
       grid[y][x]=Number(wall);
     }
@@ -357,7 +359,9 @@
     };
     if (floor.boss) {
       const nearExit = distant.filter(tile => Math.abs(tile.x - exit.x) + Math.abs(tile.y - exit.y) === 1);
-      addEnemy("boss", take(nearExit) ?? take(distant) ?? take());
+      const myth=window.Myths?.isMyth(floor.boss);
+      const dais=myth&&floor.architecture?distant.filter(t=>t.x===start.x&&t.y===start.y-6):[];
+      addEnemy(myth?floor.boss:"boss", take(dais) ?? take(nearExit) ?? take(distant) ?? take());
     }
     if (floor.weapon || floor.treasures > 0) {
       level.items.push({ ...chest, gold: 8 + depth * 3, potion: true, weapon: floor.weapon, open: false });

@@ -37,10 +37,11 @@ window.createRealms = function createRealms(art, noise) {
     for (let x = 0; x < 512; x += 8) {
       const y = Math.floor(74 + noise(x, 7) * 32 + Math.sin(x / 20) * 10);
       r(black, x, y, 10, 80);
-      p(black, [[x-2,y],[x+4,y-8-noise(x, 4)*24],[x+10,y]]);
+      const tip=Math.floor(y-8-noise(x,4)*24);
+      p(black, [[x-2,y],[x+4,tip],[x+10,y]]);
       if (x % 32 === 0) {
-        r(black, x + 3, y - 41, 2, 36);
-        r(black, x - 1, y - 35, 10, 2);
+        r(black, x + 3, tip - 17, 2, 19);
+        r(black, x - 1, tip - 6, 10, 2);
       }
       r(pink, x + 3, y + 1, 2, 6);
     }
@@ -135,7 +136,7 @@ window.createRealms = function createRealms(art, noise) {
         p(black, [[6,17],[58,17],[32,59]]);
         p(pink, [[10,19],[54,19],[32,55]]);
         p(black, [[15,21],[49,21],[32,50]]);
-        r(gold,31,14,2,27); r(gold,24,28,16,2);
+        r(gold,31,14,2,27); r(gold,25,32,14,2);
       } else if (!cursed) {
         for (let i = 0; i < 35; i++) {
           const x = Math.floor(noise(i, 11)*64), y = Math.floor(noise(i, 13)*64);
@@ -150,7 +151,7 @@ window.createRealms = function createRealms(art, noise) {
       r(black,5,60,54,4); r(ash,10,55,44,5); r(black,14,43,36,13);
       r("#876243",16,45,4,10); r("#876243",44,45,4,10);
       r(pink,24,42,16,15); p(pink,[[24,55],[40,55],[32,61]]);
-      r(black,31,46,2,10); r(black,28,51,8,2);
+      r(black,31,46,2,10); r(black,28,52,8,2);
       r(black,7,39,50,6); r(gold,9,40,46,1);
       for (let x of [9,15,46,52]) {
         r(ivory,x,30+x%4,3,10); r(pink,x,27+x%4,3,5); r(gold,x+1,26+x%4,1,5);
@@ -162,7 +163,7 @@ window.createRealms = function createRealms(art, noise) {
         p(gold, [[32+side*9,19],[tip-side*3,20],[tip-side*2,8],[32+side*19,17]]);
       }
       skull(r,p,32,21,ivory,pink);
-      r(pink,31,0,2,12); r(pink,27,6,10,2);
+      r(pink,31,0,2,12); r(pink,27,8,10,2);
     });
   }
 
@@ -182,20 +183,21 @@ window.createRealms = function createRealms(art, noise) {
       p(bone,[[23,33],[27,16],[32,6],[32,41]]);
       p(deep,[[25,24],[33,17],[42,24],[33,29]]);
       r("#ffffff",31,20,4,7);
-      r(bone, 6, 20, 1, 9); r(bone, 2,24,9,1);
-      r(bone,55,10,1,13); r(bone,51,16,9,1);
+      r(bone,6,18,1,13); r(bone,2,26,9,1);
+      r(bone,55,10,1,13); r(bone,51,18,9,1);
     });
   }
 
   function totem(cursed) {
     return art(40,80,(r,p) => {
       if (cursed) {
-        r(black,9,75,25,5); r(black,18,0,5,78); r(black,1,8,36,4);
-        r(gold,19,12,1,60); r(pink,22,10,13,38);
-        p(pink, [[22,46],[35,46],[31,63],[28,50],[24,57]]);
-        r(black,28,17,2,25); r(black,24,33,10,2);
-        for (let y=12;y<31;y+=4) r(black,6,y,2,4);
-        skull(r,p,10,34,ivory,pink);
+        r(black,9,75,25,5); r(black,18,0,5,78); r(black,1,46,38,4);
+        r(gold,19,2,1,70); r(gold,3,47,34,1);
+        r(pink,23,50,13,19);
+        p(pink, [[23,68],[36,68],[32,76],[29,70],[25,74]]);
+        r(black,28,52,2,15); r(black,24,62,10,2);
+        r(black,8,50,2,10);
+        skull(r,p,9,63,ivory,pink);
       } else {
         for (let i = 0; i < 6; i++) {
           const x = 4 + i*6, top = Math.floor(noise(i,16)*32)+21;
@@ -218,8 +220,8 @@ window.createRealms = function createRealms(art, noise) {
     p(pink,[[11,67],[22,31],[31,34],[44,65],[32,59],[29,69],[22,57]]);
     for (let y=31;y<55;y+=4) r(black,20,y,15,2);
     skull(r,p,28,24,ivory,pink);
-    r(gold,27,0,2,16);r(gold,22,7,12,2);
-    r(black,6,4,3,62);r(black,0,10,16,3);r(gold,7,6,1,54);
+    r(gold,27,0,2,16);r(gold,22,10,12,2);
+    r(black,6,4,3,62);r(black,0,45,16,3);r(gold,7,6,1,54);r(gold,1,46,14,1);
     r(ivory,4,40,7,4);r(ivory,39,41,6,4);
   });
   const lurker = art(64,56,(r,p) => {

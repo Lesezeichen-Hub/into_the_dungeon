@@ -90,11 +90,12 @@ window.DungeonSoundscape = (() => {
     forest:["rustle","drop","gurgle"], woods:["rustle","creak","wind"], roots:["creak","rustle"],
     fungi:["drop","gurgle"],wild:["rustle","creak","drop"], library:["paper","whisper","creak"],
     prison:["chains","moan","rattle"],city:["creak","bell","wind"],lake:["drop","wind","gurgle"],
-    stone:["chains","drop","creak","whisper","moan","rubble"]
+    tentacles:["gurgle","whisper","choir","breath"],stone:["chains","drop","creak","whisper","moan","rubble"]
   };
   const creatures={
     rat:"squeak",slime:"gurgle",skeleton:"rattle",sentinel:"chains",digger:"chains",swarm:"rustle",
-    confessor:"whisper",faceless:"breath",twin:"whisper",thief:"rattle",god:"choir",cathedral:"moan"
+    confessor:"whisper",faceless:"breath",twin:"whisper",thief:"rattle",god:"choir",cathedral:"moan",
+    troll:"growl",centaur:"creak",krampus:"chains",medusa:"rustle",minotaur:"breath",fenrir:"growl",oracle:"gurgle",baphomet:"choir"
   };
   const pitch={gallows:73.42,ink:55,iron:61.74,moss:82.41,ember:65.41};
   const pick=list=>list[Math.floor(Math.random()*list.length)];

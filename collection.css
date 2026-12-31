@@ -34,7 +34,8 @@
 }
 .monster-detail canvas { height: clamp(95px,22vh,185px); filter: drop-shadow(0 6px 3px #0008); }
 .monster-grid, .skin-rack, .skin-options, .deeds, .trophy-wall { display: grid; gap: 6px; }
-.monster-grid, .skin-options { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.monster-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.skin-options { grid-template-columns: repeat(5,minmax(0,1fr)); }
 .monster-grid > * { display: grid; place-items: center; min-width: 0; }
 .monster-grid > .sealed { font: 24px Georgia,serif; }
 .monster-grid > *, .skin-rack button { height: clamp(52px,9vh,76px); }
@@ -42,11 +43,11 @@
 #collection .sealed { color: #786651; border: 1px solid #393229; background: #161514; }
 #collection .sealed small { color: #8e7c68; }
 .trophy-wall {
-  grid-template-columns: repeat(3,1fr); padding: 14px 0; row-gap: 25px;
+  grid-template-columns: repeat(4,minmax(0,1fr)); padding: 14px 0; row-gap: 18px;
   background: repeating-linear-gradient(90deg,#140f0f 0 2px,#ffffff03 2px 6px,#0002 6px 39px,#0004 40px 42px),
     radial-gradient(ellipse at top,#643d27,#211617 85%); box-shadow: inset 0 0 25px #0009;
 }
-.trophy-wall canvas { height: clamp(85px,20vh,170px); filter: drop-shadow(0 6px 2px #0e0505aa); }
+.trophy-wall canvas { height: clamp(85px,13vh,126px); filter: drop-shadow(0 6px 2px #0e0505aa); }
 .trophy-wall b { font: bold 15px Georgia,serif; background: #211715; border: 1px solid #896036; padding: 4px 8px; }
 .trophy-wall .vacant { opacity: .53; }
 #collection .trophy-wall small { color: #ffce82; text-shadow: 1px 2px #110c13; }

@@ -334,6 +334,7 @@
         }
         return true;
       }
+      if(Myths.isMyth(e.kind))return Myths.special(s,e,{blocked,log,sound,damage});
       if(e.kind==="faceless"&&facing(l,p,e)&&(l.theme!=="ink"||p.light||path===1))return true;
       if(e.kind==="cathedral"){
         if(turns%3===0&&Combat.roomArea(l,e).has(key(p.x,p.y))){

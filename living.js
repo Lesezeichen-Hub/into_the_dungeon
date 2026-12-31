@@ -31,7 +31,7 @@
           }
           r(gold,31+sign*7,y+24,2,12);
         }
-        skull(32,y+30);r(gold,31,y+38,2,10);r(gold,28,y+41,8);
+        skull(32,y+30);r(gold,31,y+38,2,10);r(gold,28,y+44,8);
         r("#411d2a",4,y-5,56,6);r("#c48c4e",4,y-4,56,2);
       }
       for(const x of [0,56]){
@@ -44,9 +44,9 @@
       for(let y=6;y<h;y+=12)for(let x=y%24===6?6:0;x<70;x+=12)skull(x,y);
       for(let y=h-38;y>0;y-=96){
         if(variant===1||variant===3&&y<h-45){
-          r(ink,24,y-37,16,75);r(ink,6,y-16,52,15);
-          r("#9d704b",28,y-34,8,66);r("#9d704b",10,y-12,44,7);
-          r(ivory,30,y-32,3,61);r(ivory,12,y-10,40,2);skull(32,y-9);
+          r(ink,24,y-37,16,75);r(ink,6,y+4,52,15);
+          r("#9d704b",28,y-34,8,66);r("#9d704b",10,y+8,44,7);
+          r(ivory,30,y-32,3,61);r(ivory,12,y+10,40,2);skull(32,y+11);
           continue;
         }
         disk(ink,32,y,31,34);disk("#76584b",32,y,29,32);
@@ -189,10 +189,21 @@
   }
 
   const floors={};
-  for(const kind of ["feast","ice","woods","bones","library","flesh"]){
+  for(const kind of ["feast","ice","woods","bones","library","flesh","tentacles"]){
     const rnd=Dungeon.randomFor("floor:"+kind),rand=n=>Math.floor(rnd()*n);
     const tile=canvas(64,64,(r,disk)=>{
-      if(kind==="feast"){
+      if(kind==="tentacles"){
+        r("#17152f",0,0,64,64);
+        for(let j=0;j<64;j++){
+          const x=32+Math.round(Math.sin(j*Math.PI/32)*16);
+          r("#43305e",x-9,j,18);r("#654476",x-6,j,7);r("#d76997",x-5,j,1);
+          if(j%8===4)disk("#48d9c0",x+5,j,2);
+        }
+        for(const n of [24,19,8])for(let j=0;j<160;j++){
+          const a=j*Math.PI/80;
+          r(j%6===0?"#81ffce":"#227e83",32+n*Math.sin(a),32+n*Math.cos(a));
+        }
+      }else if(kind==="feast"){
         r("#4c172c",0,0,64,64);
         for(let i=0;i<64;i++){
           const a=Math.abs(32-i);

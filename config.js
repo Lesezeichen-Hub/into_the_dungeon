@@ -1,7 +1,26 @@
 // Profile stehen im Spielmenü. Die Etagen dürfen je Profil unterschiedlich lang sein.
 window.DUNGEON_CONFIG = {
   defaultProfile: "aschengrund",
+  // Extra encounters by profile and one-based floor, outside legacy save signatures.
+  encounters:{
+    aschengrund:{3:"troll"},finsternis:{2:"krampus"},wurzeldom:{2:"centaur"},
+    tiefen:{2:"krampus",5:"fenrir"},nachtlande:{2:"medusa",5:"minotaur",9:"baphomet"}
+  },
   profiles: {
+    sagen:{
+      name:"Sagenkrypten",
+      description:"Acht Jagdgründe, acht Bosse. Weiche ihren angekündigten Angriffen aus. Im siebten Gewölbe träumt das Tiefenorakel.",
+      health:42,potions:4,heal:16,rest:16,
+      floors:[
+        ["Der Knochenpass","bones","troll"],["Die ewige Jagd","woods","centaur"],
+        ["Die lange Winternacht","ice","krampus"],["Der versteinerte Hof","glass","medusa"],
+        ["Das Labyrinth aus Eisen","prison","minotaur"],["Der Riss am Weltenrand","abyss","fenrir"],
+        ["Der Schlaf unter den Sternen","tentacles","oracle"],["Der Sabbat der Asche","flesh","baphomet"]
+      ].map(([name,architecture,boss],i)=>({
+        name,architecture,boss,theme:"iron",width:19,height:21,monsters:5+i,treasures:6,
+        traps:2+Math.floor(i/2),torches:7,enemies:["rat","skeleton","slime","sentinel"],weapon:["axe","spear"][i]
+      }))
+    },
     tiefen: {
       name: "Lebende Tiefen",
       description: "Sieben Etagen vom verlassenen Festsaal bis in den Bauch der Bestie. Im Eis schlafen Wachen, zwischen Baumriesen tanzen Glühwürmchen.",

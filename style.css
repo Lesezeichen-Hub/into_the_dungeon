@@ -39,6 +39,7 @@ canvas { image-rendering: pixelated; }
 .scene-compass, .reticle, .scene-prompt { position: absolute; pointer-events: none; font-family: var(--mono); }
 .scene-prompt { left: 50%; bottom: 11px; transform: translateX(-50%); width: max-content; max-width: 93%; color: #fff1d2; background: #12100fe8; border: 1px solid #67553a; padding: 5px 9px; font-size: 11px; text-align: center; }
 .scene-prompt:empty { display: none; }
+.scene-prompt.threat { color:#ffe6a5; background:#471327ef; border-color:#ff9345; font-weight:bold; }
 .health, .stat { display: flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 12px; }
 .health { margin-right: auto; color: #f8d0b8; font: 12px var(--mono); }
 .health > span { color: #ed8270; font-size: 17px; }

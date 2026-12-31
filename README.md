@@ -186,6 +186,23 @@ Auf derselben Zufallsebene wechseln sich niedrige Stein-, Sporen- und Rankengän
 
 Der Seed bestimmt die Abfolge. Die Raumaufteilung bleibt beim Zurückgehen, nach Wanddurchbrüchen und im Spielstand erhalten. Arena und eigene Karten behalten zunächst ihren einheitlichen Stil. Für eigene Karten kannst du im Editor **Raumhöhen und Bewuchs abwechseln** einschalten. Die Einstellung wird mit der Karte exportiert.
 
+## Sagenkrypten
+
+Unter **Spiel einrichten → Dungeon-Profil → Sagenkrypten** führt dich eine Expedition durch acht Bossräume. Vor einem Spezialangriff erscheint eine Warnung. Verlasse das anvisierte Feld, bis der Angriff vorbei ist. Die Streitaxt verbraucht zwei Züge und kann einem Boss Zeit zum Ausholen und Zuschlagen geben.
+
+| Ebene | Boss | Besonderheit |
+| --- | --- | --- |
+| 1 · Der Knochenpass | Bergtroll | Seine eisenbeschlagene Holzkeule reicht zwei Felder weit. |
+| 2 · Die ewige Jagd | Zentaur | Sein Jagdschuss trifft über fünf Felder in gerader Linie. |
+| 3 · Die lange Winternacht | Krampus | Die Schellenkette raubt bis zu fünf Gold. |
+| 4 · Der versteinerte Hof | Medusa | Wende den Blick ab, bevor du den nächsten Zug verbrauchst. |
+| 5 · Das Labyrinth aus Eisen | Minotaurus | Nach dem Ansturm mit den Hörnern muss er sich erholen. |
+| 6 · Der Riss am Weltenrand | Fenrir | Der Wolf springt drei Felder weit und ruht sich danach einen Zug aus. |
+| 7 · Der Schlaf unter den Sternen | Tiefenorakel | Im Saal der tausend Augen greifen die Fangarme auch diagonal an. |
+| 8 · Der Sabbat der Asche | Baphomet | Die schwarze Flamme trifft auch diagonal und durchdringt Rüstungen. |
+
+Die Sagengestalten haben eigene Bilder im Monsterbuch und eigene Köpfe für die Trophäenwand unter **K**. Du kannst sie im Karteneditor platzieren. In anderen Profilen verteilt `encounters` in [config.js](config.js) zusätzliche Bosse nach Profil und Ebenennummer ab 1. Im endlosen Abstieg liegt der Saal der tausend Augen in jedem Durchlauf der Bauwerke auf einer Bossebene.
+
 ## Lebende Tiefen
 
 Über **Spiel einrichten → Dungeon-Profil → Lebende Tiefen** kannst du alle sieben Schauplätze in einer Expedition erkunden. In Zufallsdungeons tauchen sie auch als einzelne Räume zwischen den Gängen auf.
@@ -233,7 +250,7 @@ Im **Gottmodus** sind alle Einträge, Köpfe, Erfolge, Optiken und Kampfsiegel s
 - Das **Monsterbuch** zeichnet gesichtete oder besiegte Gegner mit Bild und Grundwerten auf. Regionale Formen und seltene Varianten haben eigene Einträge.
 - An der **Trophäenwand** hängt nach dem ersten Sieg über jede Bossart ihr Kopf. Die Plakette nennt den zuletzt besiegten Boss dieser Art. Jeder Boss erhält beim Erscheinen einen zufälligen Namen, den er nach dem Laden behält. Im Kampf siehst du seinen Namen, seine Art und seine verbleibenden Lebenspunkte.
 - Unter **Waffenoptiken** wählst du zuerst die Waffe und dann eine freigeschaltete Optik. Du siehst dort auch die Bedingungen für die vier besonderen Optiken. Die Auswahl ändert keine Kampfwerte.
-- Die Namen und Bedingungen der 16 **geheimen Erfolge** erscheinen erst beim Freischalten. Die Sammlung zeigt außerdem deine tiefste erreichte Ebene im endlosen Abstieg.
+- Die Namen und Bedingungen der 17 **geheimen Erfolge** erscheinen erst beim Freischalten. Die Sammlung zeigt außerdem deine tiefste erreichte Ebene im endlosen Abstieg.
 
 ### Kampfsiegel
 
@@ -258,7 +275,7 @@ In [config.js](config.js) kannst du unter `profiles` weitere Profile ergänzen. 
 | `floors` | 1 bis 20 Etagen in ihrer Spielreihenfolge |
 | `width`, `height` | Kartenmaße von 11 bis 51 Feldern, gerade Werte werden auf die nächste ungerade Zahl gesetzt |
 | `hall` | Bei `true` beginnt eine Zufallskarte in einem Mittelschiff mit massiven Pfeilern, Querbögen und Seitengängen. |
-| `architecture` | Ab 15 × 17 Feldern legt `feast`, `ice`, `woods`, `library`, `abyss`, `bones`, `flesh`, `glass`, `forest`, `lake`, `prison` oder `city` das Bauwerk der Etage fest. `woods` erzeugt einen Wald aus Baumriesen und `forest` einen Pilzwald. |
+| `architecture` | Ab 15 × 17 Feldern legt `feast`, `ice`, `woods`, `library`, `abyss`, `bones`, `flesh`, `glass`, `forest`, `lake`, `prison`, `city` oder `tentacles` das Bauwerk der Etage fest. `tentacles` erzeugt den Saal der tausend Augen. |
 | `variety` | Standardmäßig wechseln die Räume ihren Stil. Mit `false` gelten `ceiling` und `growth` auf der ganzen Etage, sonst nur im Eingangsbereich. |
 | `ceiling` | Raumhöhe von 1 bis 5. Ohne Angabe sind Hallen und Eisenetagen 3 Einheiten hoch, Moosetagen 2 und übrige Etagen 1. |
 | `growth` | `fungi` für Leuchtpilze, `roots` für Baumstämme und Ranken, `wild` für beides, `none` für kahle Wände. Moosetagen verwenden standardmäßig `wild`. |
@@ -267,7 +284,7 @@ In [config.js](config.js) kannst du unter `profiles` weitere Profile ergänzen. 
 | `enemies` | Auswahl aus `rat`, `skeleton`, `slime`, `sentinel`, `confessor`, `faceless`, `eater`, `thief`, `jaws`, `digger`, `mimic`, `cathedral` und `god`. In zufälligen Gewölben kann jeder dritte Platz durch ein besonderes Monster ersetzt werden. |
 | `weapon` | Garantierte Waffe in der Starttruhe. Für neue Funde `axe` oder `spear` verwenden. |
 | `theme` | `ember`, `moss` und `iron` ändern die Farbpalette. `gallows` aktiviert zusätzlich den Fluch, `ink` den Fackelverbrauch. |
-| `boss` | Bei `true` sperrt der Boss der jeweiligen Welt den Durchgang. |
+| `boss` | Bei `true` sperrt der Boss der jeweiligen Welt den Durchgang. Für eine Sagengestalt verwende `"troll"`, `"centaur"`, `"krampus"`, `"medusa"`, `"minotaur"`, `"fenrir"`, `"oracle"` oder `"baphomet"`. |
 
 Ein Seed und ein Profil erzeugen dieselben Karten und Startverteilungen. Lässt man das Seed-Feld leer, wählt das Spiel einen zufälligen Seed. Änderungen an einem Profil werden beim Neuladen eingelesen und starten für dieses Profil einen neuen Spielstand.
 
