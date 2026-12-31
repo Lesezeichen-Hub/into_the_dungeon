@@ -85,7 +85,7 @@
       const before=distances(l,p.x,p.y).size;
       l.grid[t.y][t.x]=1;
       if(distances(l,p.x,p.y).size<before-1)l.grid[t.y][t.x]=0;
-      else {sound.play("trap");log(t.type==="shift"?"Die Wände wandern.":"Ein Gewölbe stürzt ein.");}
+      else {sound.play("rubble");log(t.type==="shift"?"Die Wände wandern.":"Ein Gewölbe stürzt ein.");}
     }
     function blast(t,electric=false){
       const {level:l,player:p}=current();
@@ -167,7 +167,7 @@
         remove(t);const gold=2+rand(7)+values(s).luck;
         p.gold+=gold;log("Geborgen · "+gold+" Gold und "+give(["wood","potion","finger"][rand(3)])+".");
       }else return false;
-      sound.play("loot");advanceTurn();return true;
+      sound.play(type==="door"?"door":type==="secret"?"rubble":"loot");advanceTurn();return true;
     }
     function companion(g){
       const s=current();

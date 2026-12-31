@@ -4,8 +4,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
   const toggle = document.getElementById("sound-toggle");
   const slider = document.getElementById("volume");
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
-  let context, master, mix, noise, combat=false;
-  let theme, timer, playing = false, beat = 0;
+  let context, master, mix, noise, soundscape, currentScene;
   let muted = false;
   let volume = Number(slider.value);
   const recent = new Map();
@@ -30,7 +29,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
     toggle.disabled = slider.disabled = true;
     toggle.textContent = "Ton fehlt";
     toggle.title = "Dieser Browser konnte den Spielton nicht starten.";
-    clearTimeout(timer);
+    soundscape?.stop();
   }
 
   function setup() {
@@ -58,6 +57,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
     noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
     const samples = noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    soundscape=DungeonSoundscape.create(context,mix,limiter,feedback.gain,voice);
   }
 
   function start() {
@@ -70,7 +70,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
       if (context.state === "suspended" || context.state === "interrupted") {
         context.resume().catch(unavailable);
       }
-      if (!timer && playing) ambience();
+      if(currentScene)soundscape.update(currentScene);
     } catch { unavailable(); }
   }
 
@@ -84,15 +84,13 @@ window.createGameAudio = function createGameAudio(storageKey) {
     controls();
     try { localStorage.setItem(storageKey, JSON.stringify({ volume, muted })); }
     catch { /* Changes still apply for this session. */ }
-    if (muted) {
-      clearTimeout(timer);
-      timer = null;
-    } else start();
+    if (muted) soundscape?.stop();
+    else start();
     adjustVolume();
   }
 
   // Every voice has its own pitch sweep and click-free amplitude envelope.
-  function voice(type, frequency, end, duration, level, delay = 0, attack = .005, pan=0) {
+  function voice(type, frequency, end, duration, level, delay = 0, attack = .005, pan=0, options={}) {
     const time = context.currentTime + delay;
     const hiss = type === "noise";
     const source = hiss ? context.createBufferSource() : context.createOscillator();
@@ -102,23 +100,36 @@ window.createGameAudio = function createGameAudio(storageKey) {
       source.loop = true;
       node = context.createBiquadFilter();
       node.type = "bandpass";
-      node.Q.value = .75;
+      node.Q.value = options.q??.75;
       source.connect(node);
     } else source.type = type;
     node.frequency.setValueAtTime(frequency, time);
     node.frequency.exponentialRampToValueAtTime(end, time + duration);
+    if(options.waver){
+      // Drift in cents, with faster irregular vibration on strained creature calls.
+      const {rate,depth}=options.waver;
+      const cycle=rate*duration*2*Math.PI;
+      const curve=Float32Array.from({length:192},(_,i)=>{
+        const phase=cycle*i/191;
+        return depth*(Math.sin(phase+.54*Math.sin(phase*.31))+.32*Math.sin(phase*1.76));
+      });
+      node.detune.setValueCurveAtTime(curve,time,duration);
+    }
     const envelope = context.createGain();
     envelope.gain.setValueAtTime(0, time);
     envelope.gain.linearRampToValueAtTime(level, time + attack);
+    if(options.hold)envelope.gain.setValueAtTime(level,time+options.hold);
     envelope.gain.exponentialRampToValueAtTime(.0001, time + duration);
     node.connect(envelope);
+    const bus=options.bus??mix;
     if(pan&&context.createStereoPanner){
       const stereo=context.createStereoPanner();
-      stereo.pan.value=pan;envelope.connect(stereo).connect(mix);
-    }else envelope.connect(mix);
+      stereo.pan.value=pan;envelope.connect(stereo).connect(bus);
+    }else envelope.connect(bus);
     if (hiss) source.start(time, Math.random());
     else source.start(time);
     source.stop(time + duration);
+    return source;
   }
 
   function chime(pitch, level, duration, delay = 0) {
@@ -128,41 +139,16 @@ window.createGameAudio = function createGameAudio(storageKey) {
     }
   }
 
-  function ambience() {
-    const pitch = { gallows: 73.42, ink: 55, iron: 61.74, moss: 82.41, ember: 65.41 }[theme];
-    const interval = [1, 1.5, 1.19, 1, 1.498, 1.122, 1, .75][beat % 8];
-    voice("triangle", pitch, pitch * .996, 8, .048, 0, 1.8);
-    voice("sine", pitch * 2 * interval, pitch * 2.01 * interval, 7, .036, .2, 1.5);
-    voice("noise", 230, 550, 6, .067, 0, 1.4);
-    if (theme === "ink") {
-      const drop = 560 + 250 * Math.random();
-      voice("sine", drop, drop * 2, .22, .051, 1 + Math.random());
-    } else if (theme === "gallows" && beat % 3 === 0) {
-      chime(146.84, .04, 4.3, .4);
-    } else if (beat % 2 === 0) {
-      voice("noise", 2900, 650, .53, .037, .9);
-    }
-    const tempo=combat?.32:.5;
-    const tune=combat?[1,1,1.06,1,1.5,1.33,1.19,.75]:[1,1.5,2,1.78,1.19,1.5,1,.75];
-    tune.forEach((v,i)=>{
-      const f=pitch*v*(beat%2?1:1.5);
-      voice("triangle",f,f,tempo*2,.045,i*tempo,.04);
-      if(combat&&i%2===0)voice("sine",105,38,.22,.11,i*tempo);
-      if(i%3===0)chime(f*3,.018,1.1,i*tempo);
-    });
-    beat++;
-    timer = setTimeout(ambience, tempo*8000);
+  function scene(state,floor,maxHealth) {
+    currentScene=state.status==="playing"?DungeonSoundscape.listen(state,floor,maxHealth):null;
+    if(!soundscape)return;
+    if(!currentScene||muted||document.hidden||toggle.disabled)soundscape.stop();
+    else soundscape.update(currentScene);
   }
 
-  function scene(nextTheme, active, danger) {
-    combat=danger;
-    if (theme === nextTheme && active === playing) return;
-    theme = nextTheme;
-    playing = active;
-    beat = 0;
-    clearTimeout(timer);
-    timer = null;
-    if (context && !muted && playing && !document.hidden && !toggle.disabled) ambience();
+  function step(state,floor){
+    if(!context||muted||toggle.disabled||document.hidden)return;
+    DungeonSoundscape.step(voice,DungeonSoundscape.surface(state,floor));
   }
 
   function play(event, delay = 0) {
@@ -177,6 +163,12 @@ window.createGameAudio = function createGameAudio(storageKey) {
       voice(type, hz, end, length, level, delay + offset);
     const notes = (pitches, spacing) => pitches.forEach((hz, i) => chime(hz, .105, .68, delay + i * spacing));
     switch (event) {
+      case "door":
+        DungeonSoundscape.gesture(voice,currentScene?.kind==="flesh"?"growl":"creak",0);
+        break;
+      case "rubble":
+        DungeonSoundscape.gesture(voice,"rubble",0);
+        break;
       case "forge":
         for(const offset of [0,.17,.41]){
           burst(4100,440,.11,.21,offset);
@@ -266,11 +258,6 @@ window.createGameAudio = function createGameAudio(storageKey) {
         burst(2100, 81, .94, .64);
         tone(159, 32, .78, .43, 0, "triangle");
         break;
-      case "step":
-        burst(590 + Math.random() * 180, 125, .22, .32);
-        burst(2100, 680, .12, .09, .06);
-        tone(104 + Math.random() * 10, 48, .15, .11);
-        break;
       case "equip":
       case "disarm":
         burst(3200, 900, .1, .14);
@@ -307,17 +294,15 @@ window.createGameAudio = function createGameAudio(storageKey) {
   slider.addEventListener("change", () => play("equip"));
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      clearTimeout(timer);
-      timer = null;
+      soundscape?.stop();
       context?.suspend().catch(unavailable);
     } else if (context) start();
   });
   function direction(p,e){
     if(!context||muted||toggle.disabled||document.hidden)return;
-    const [dx,dy]=Dungeon.directions[p.dir];
-    const pan=Math.sign((e.y-p.y)*dx-(e.x-p.x)*dy);
-    voice("noise",630,95,.47,.25,0,.03,pan*.9);
-    voice("triangle",116,42,.49,.11,0,.02,pan*.9);
+    const pan=DungeonSoundscape.bearing(p,e);
+    voice("noise",630,95,.47,.25,0,.03,pan);
+    voice("triangle",116,42,.49,.11,0,.02,pan);
   }
-  return { start, scene, play, direction };
+  return { start, scene, play, direction, step };
 };

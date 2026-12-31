@@ -320,7 +320,7 @@
     movement = { x: player.x + .5, y: player.y + .5, angle: player.dir * angleStep, dx, dy, da: 0, start: performance.now() };
     for(const g of guards(state))if(at(g,x,y))Object.assign(g,{x:player.x,y:player.y});
     Object.assign(player, { x, y });
-    sound.play("step");
+    sound.step(state,floor());
     const trap = level.traps.find(candidate => candidate.active && at(candidate, x, y));
     if (trap) {
       trap.active = false;
@@ -509,7 +509,7 @@
       if(!Chronicle.changeStorey(state))return log("Ein Gegner blockiert den Treppenabsatz.");
       snapCamera();
       stairTime=performance.now();
-      sound.play("step");
+      sound.step(state,floor());
       log(state.level.upper?"Du steigst zur Galerie hinauf.":"Du kehrst ins Erdgeschoss zurück.");
       advanceTurn();
       return;
@@ -654,9 +654,7 @@
     const m=state.meta;
     if(adventure.divine())Object.assign(player,{bombs:99,potions:99,hearts:99});
     const leader=state.level.enemies.find(e=>e.hp>0&&boss(e.kind));
-    const visible=state.level.enemies.find(e=>e.hp>0&&Math.abs(e.x-player.x)+Math.abs(e.y-player.y)<6);
     const theme = floor().theme;
-    sound.scene(theme,status==="playing",Boolean(visible));
     if(leader&&Math.hypot(leader.x-player.x,leader.y-player.y)<6&&!leader.announced){
       leader.announced=true;Visions.intro(enemyName(leader));sound.play("doom");
     }
@@ -675,6 +673,7 @@
     }
     const region=state.level.sections?.[player.y][player.x];
     const section=window.Dungeon.sections[region]??window.Dungeon.entrance(floor());
+    sound.scene(state,floor(),maxHealth());
     $("subtitle").textContent = rules().name+" · "+modes[m.mode][0]+(region!==undefined?" · "+section.name:"")+(state.level.upper?" · Galerie":"");
     $("hero-name").textContent = player.name;
     $("hero-title").textContent = `${roles[player.role].name} · Stufe ${bonus.level}`;

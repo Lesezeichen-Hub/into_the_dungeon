@@ -75,7 +75,9 @@ Durchsuche Leichen und Knochen, untersuche verdächtige Wände oder opfere am Al
 
 Der Ton startet bei der ersten Spielaktion. Oben kannst du ihn stummschalten oder die Lautstärke einstellen. Der Browser merkt sich beides für diese Modul-URL. Die Geräusche entstehen offline im Browser. Jede Waffe klingt anders. Im Lichtschacht hörst du Tropfen, in der Gelben Vesper ferne Glocken. Beim Wechsel in einen anderen Tab pausiert der Ton.
 
-Die Musik wechselt bei Gefahr den Rhythmus. Angriffe erklingen aus der Richtung des Gegners.
+Die Geräuschkulisse verändert sich beim Erkunden. In hohen Hallen klingt ein Schlag länger nach als im Gang. Auf Holz knarren die Schritte, auf Eis und Knochen knirschen sie. In der Bibliothek rascheln Seiten, in der Festhalle klirrt Geschirr und vor verschlossenen Türen ist gelegentlich ein Klopfen zu hören.
+
+Mit Kopfhörern hörst du, auf welcher Seite sich Feuer und Gegner befinden. Das Spiel berücksichtigt offene Wege bis zu sieben Felder weit. Wände, geschlossene Türen und Barrikaden blockieren den direkten Schallweg. Eingefrorene Gegner bleiben still. Nähert sich ein wacher Gegner, zieht der Rhythmus an. Bei weniger als 32 % Lebensenergie setzt ein Herzschlag ein, der mit jedem weiteren Lebensverlust schneller wird.
 
 ## Waffen und Relikte
 
@@ -232,4 +234,4 @@ Ein Seed und ein Profil erzeugen dieselben Karten und Startverteilungen. Lässt 
 
 ## Tests
 
-Mit Node.js im Modulordner `node --test tests/chronicle.test.cjs` ausführen. Die Tests benötigen keine zusätzlichen Pakete.
+Mit Node.js im Modulordner `node --test tests/chronicle.test.cjs tests/soundscape.test.cjs` ausführen. Die Tests benötigen keine zusätzlichen Pakete.
