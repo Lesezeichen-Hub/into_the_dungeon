@@ -395,9 +395,21 @@ window.DungeonSoundscape = (() => {
       move(stalker,next.foe,next.foe?1.18-.124*next.foe.d:0);
       move(flame,next.fire,next.fire?1-.19*next.fire.d:0);
       scene=next;
-      if(timer==null)tick();
+      if(timer==null)tick(true);
     }
-    function tick(){
+    function tick(first=false){
+      let delay=250;
+      try{
+        // Keep a quiet draft on the audio thread even if browser timers stall.
+        if(first)ambient("noise",480,310,6,.086,0,.8,0,{q:1.6,sustain:true});
+        delay=schedule();
+      }catch(error){
+        // One failed sound must not leave the scheduler holding a spent timer.
+        console.warn("Dungeon-Atmo wird fortgesetzt",error);
+      }
+      timer=setTimeout(tick,delay);
+    }
+    function schedule(){
       const now=context.currentTime;
       const {kind,theme,dark,foe,health,pressure,threat}=scene;
       const root=pitch[theme]??65.41;
@@ -472,7 +484,7 @@ window.DungeonSoundscape = (() => {
         musicAt=now+(combat?.47-.16*threat:1.04-.33*pressure);
       }
       const next=Math.min(musicAt,eventAt,droneAt,phraseAt,dreadAt,foe?foeAt:Infinity,scene.fire?fireAt:Infinity,health<.32?heartAt:Infinity);
-      timer=setTimeout(tick,Math.min(250,Math.max(15,(next-now)*1000)));
+      return Math.min(250,Math.max(15,(next-now)*1000));
     }
     function stop(){
       if(timer==null)return;

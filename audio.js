@@ -6,6 +6,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
   const atmosphere = document.getElementById("ambience");
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
   let context, master, mix, noise, soundscape, currentScene, silence=false;
+  let resuming=false;
   let muted = false;
   let volume = Number(slider.value);
   let ambience = Number(atmosphere.value);
@@ -65,6 +66,17 @@ window.createGameAudio = function createGameAudio(storageKey) {
     const samples = noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
     soundscape=DungeonSoundscape.create(context,mix,limiter,feedback.gain,voice);
+    context.onstatechange = resumeAudio;
+  }
+
+  // The OS can interrupt output while the game stays visible and idle.
+  function resumeAudio() {
+    if (resuming || muted || document.hidden || toggle.disabled) return;
+    if (context.state !== "suspended" && context.state !== "interrupted") return;
+    resuming=true;
+    context.resume().catch(() => {
+      // Some browsers require a fresh user gesture. Keep the controls usable.
+    }).finally(() => { resuming=false; });
   }
 
   function start() {
@@ -74,9 +86,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
         setup();
         adjustVolume();
       }
-      if (context.state === "suspended" || context.state === "interrupted") {
-        context.resume().catch(unavailable);
-      }
+      resumeAudio();
       if(currentScene && ambience) soundscape.update(currentScene, ambience);
       else soundscape.stop();
     } catch { unavailable(); }
@@ -127,7 +137,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
     envelope.gain.setValueAtTime(0, time);
     envelope.gain.linearRampToValueAtTime(level, time + attack);
     if(options.hold)envelope.gain.setValueAtTime(level,time+options.hold);
-    envelope.gain.exponentialRampToValueAtTime(.0001, time + duration);
+    if(!options.sustain) envelope.gain.exponentialRampToValueAtTime(.0001, time + duration);
     node.connect(envelope);
     const bus=options.bus??mix;
     if(pan&&context.createStereoPanner){
@@ -136,7 +146,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
     }else envelope.connect(bus);
     if (hiss) source.start(time, Math.random());
     else source.start(time);
-    source.stop(time + duration);
+    if(!options.sustain) source.stop(time + duration);
     return source;
   }
 
@@ -416,7 +426,9 @@ window.createGameAudio = function createGameAudio(storageKey) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       soundscape?.stop();
-      context?.suspend().catch(unavailable);
+      context?.suspend().catch(() => {
+        if (!document.hidden) resumeAudio();
+      });
     } else if (context) start();
   });
   function direction(p,e){

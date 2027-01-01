@@ -80,9 +80,12 @@ test("The ambience uses one scheduler, starts a heartbeat at low health and stop
   const context={sampleRate:24000,currentTime:0,createGain:node,createConvolver:node,
     createBuffer:(_,length)=>({getChannelData:()=>new Float32Array(length)})};
   const calls=[],stopped=new Set(),pending=new Set();
+  let failNext=false;
+  const warning=t.mock.method(console,"warn",()=>{});
   t.mock.method(global,"setTimeout",fn=>{pending.add(fn);return fn;});
   t.mock.method(global,"clearTimeout",fn=>pending.delete(fn));
   const engine=create(context,node(),node(),param(),(...args)=>{
+    if(failNext){failNext=false;throw new Error("Audio source unavailable");}
     calls.push(args);
     return {stop(){stopped.add(this);}};
   });
@@ -110,6 +113,22 @@ test("The ambience uses one scheduler, starts a heartbeat at low health and stop
   const march=calls.filter(([type,hz,end])=>type==="triangle"&&hz===148&&end===46);
   assert.equal(march.length,6);
   assert(march[0][7]*march.at(-1)[7]<0);
+  // A transient failure used to strand all following callbacks, even after movement.
+  const advance=seconds=>{
+    context.currentTime+=seconds;
+    assert.equal(pending.size,1);
+    const [tick]=pending;
+    pending.delete(tick);
+    tick();
+  };
+  const before=calls.length;
+  failNext=true;
+  advance(15);
+  assert.equal(warning.mock.callCount(),1);
+  assert.equal(calls.length,before);
+  advance(.25);
+  assert(calls.length>before);
+  assert.equal(calls.filter(args=>args[8]?.sustain).length,1);
   engine.stop();
   assert.equal(stopped.size,calls.length);
   assert.equal(pending.size,0);
@@ -118,7 +137,7 @@ test("The ambience uses one scheduler, starts a heartbeat at low health and stop
   engine.stop();
 });
 
-test("Boss weapons sound on a miss, add a timed hit in Silver Silence and respect mute",()=>{
+function audioHarness(){
   const {runInNewContext}=require("node:vm");
   const {readFileSync}=require("node:fs");
   const starts=[],handlers={};
@@ -135,6 +154,39 @@ test("Boss weapons sound on a miss, add a timed hit in Silver Silence and respec
   const DungeonSoundscape={create:()=>({stop(){},duck(){}})};
   runInNewContext(readFileSync(require.resolve("../audio.js"),"utf8"),{window,document,Dungeon,DungeonSoundscape});
   const sound=window.createGameAudio("test");
+  return {sound,context,document,starts,handlers};
+}
+
+test("Visible audio resumes after interruption and can retry a rejected resume",async()=>{
+  const {sound,context,document,handlers}=audioHarness();
+  sound.start();
+  let attempts=0;
+  context.resume=async()=>{
+    if(++attempts===1)throw new Error("User gesture required");
+    context.state="running";
+  };
+  context.state="interrupted";
+  context.onstatechange();
+  await new Promise(resolve=>setImmediate(resolve));
+  sound.start();
+  assert.equal(context.state,"running");
+  await new Promise(resolve=>setImmediate(resolve));
+  context.state="suspended";
+  document.hidden=true;
+  context.onstatechange();
+  assert.equal(attempts,2);
+  document.hidden=false;
+  context.onstatechange();
+  assert.equal(context.state,"running");
+  await new Promise(resolve=>setImmediate(resolve));
+  handlers["sound-toggleclick"]({detail:0});
+  context.state="suspended";
+  context.onstatechange();
+  assert.equal(attempts,3);
+});
+
+test("Boss weapons sound on a miss, add a timed hit in Silver Silence and respect mute",()=>{
+  const {sound,context,starts,handlers}=audioHarness();
   sound.scene({status:"playing",level:{phenomenon:{kind:"silence"}}});
   sound.start();
   sound.play("door");
