@@ -73,8 +73,10 @@ test("Footsteps use the destination surface including props and upper walkways",
 });
 
 test("The ambience uses one scheduler, starts a heartbeat at low health and stops its voices",t=>{
-  const param=()=>({setTargetAtTime(v){this.value=v;}});
-  const node=()=>({connect(dest){return dest;},gain:param(),pan:param()});
+  const gains=[];
+  const param=()=>({events:[],cancelScheduledValues(){this.events=[];},
+    setTargetAtTime(v,time){this.value=v;this.events.push([v,time]);}});
+  const node=()=>{const gain=param();gains.push(gain);return {connect(dest){return dest;},gain,pan:param()};};
   const context={sampleRate:24000,currentTime:0,createGain:node,createConvolver:node,
     createBuffer:(_,length)=>({getChannelData:()=>new Float32Array(length)})};
   const calls=[],stopped=new Set(),pending=new Set();
@@ -84,8 +86,14 @@ test("The ambience uses one scheduler, starts a heartbeat at low health and stop
     calls.push(args);
     return {stop(){stopped.add(this);}};
   });
-  const scene=listen(corridor(),floor,25);
+  const state=corridor();
+  state.level.phenomenon={kind:"hunt"};
+  const scene=listen(state,floor,25);
   engine.update(scene);
+  engine.update(scene,90);
+  assert(gains.some(g=>g.events.length===2&&g.events[1][0]>g.events[0][0]));
+  engine.duck();
+  assert(gains.some(g=>g.events.length===2&&g.events[0][0]<1&&g.events[1][0]===1&&g.events[1][1]>0));
   for(let i=0;i<20;i++)engine.update({...scene});
   assert.equal(pending.size,1);
   assert(!calls.some(([,f])=>f===108));
@@ -95,10 +103,58 @@ test("The ambience uses one scheduler, starts a heartbeat at low health and stop
   pending.delete(next);
   next();
   assert(calls.some(([,f])=>f===108));
+  context.currentTime=1.61;
+  const [phrase]=pending;
+  pending.delete(phrase);
+  phrase();
+  const march=calls.filter(([type,hz,end])=>type==="triangle"&&hz===148&&end===46);
+  assert.equal(march.length,6);
+  assert(march[0][7]*march.at(-1)[7]<0);
   engine.stop();
   assert.equal(stopped.size,calls.length);
   assert.equal(pending.size,0);
   engine.update(scene);
   assert.equal(pending.size,1);
   engine.stop();
+});
+
+test("Boss weapons sound on a miss, add a timed hit in Silver Silence and respect mute",()=>{
+  const {runInNewContext}=require("node:vm");
+  const {readFileSync}=require("node:fs");
+  const starts=[],handlers={};
+  const control=id=>({value:45,setAttribute(){},addEventListener(event,fn){handlers[id+event]=fn;}});
+  const param=()=>({setValueAtTime(){},setTargetAtTime(){},linearRampToValueAtTime(){},
+    exponentialRampToValueAtTime(){},setValueCurveAtTime(){}});
+  const node=()=>({connect(dest){return dest;},gain:param(),frequency:param(),detune:param(),Q:param(),
+    threshold:param(),ratio:param(),knee:param(),delayTime:param(),start(at){starts.push(at);},stop(){}});
+  const context={sampleRate:24000,currentTime:0,createGain:node,createOscillator:node,
+    createBufferSource:node,createDelay:node,createDynamicsCompressor:node,createBiquadFilter:node,
+    createBuffer:(_,length)=>({getChannelData:()=>new Float32Array(length)})};
+  const window={AudioContext:function(){return context;}};
+  const document={getElementById:control,addEventListener(){}};
+  const DungeonSoundscape={create:()=>({stop(){},duck(){}})};
+  runInNewContext(readFileSync(require.resolve("../audio.js"),"utf8"),{window,document,Dungeon,DungeonSoundscape});
+  const sound=window.createGameAudio("test");
+  sound.scene({status:"playing",level:{phenomenon:{kind:"silence"}}});
+  sound.start();
+  sound.play("door");
+  assert.equal(starts.length,0);
+  for(const [id,w] of Object.entries(Dungeon.weapons).filter(([,w])=>w.boss)){
+    const impact=.42*w.duration/1000;
+    starts.length=0;
+    sound.weapon(id,impact,false);
+    const miss=starts.length;
+    assert(miss>1,id);
+    assert(starts.includes(context.currentTime),id);
+    context.currentTime++;
+    starts.length=0;
+    sound.weapon(id,impact,true);
+    assert(starts.length>miss,id);
+    assert(starts.includes(context.currentTime+impact),id);
+    context.currentTime++;
+  }
+  handlers["sound-toggleclick"]({detail:0});
+  starts.length=0;
+  sound.weapon("club",.25,true);
+  assert.equal(starts.length,0);
 });

@@ -25,8 +25,8 @@ h1, .ending h2 { font: bold clamp(25px, 4vw, 42px)/1.07 Georgia, serif; letter-s
 .sound-controls { display: flex; align-items: center; gap: 8px; }
 #sound-toggle { min-width: 80px; }
 #sound-toggle[aria-pressed=true] { color: var(--gold); }
-#volume { accent-color: var(--gold); width: 82px; margin: 0 5px 0 0; cursor: pointer; }
-#volume:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.mixer label { display: flex; align-items: center; justify-content: space-between; gap: 5px; font: 11px/1 var(--mono); color: #ded3bc; }
+.mixer input { accent-color: var(--gold); width: 82px; height: 21px; margin: 0; cursor: pointer; }
 .quiet, .controls button, .touch-controls button { border: 1px solid var(--border); background: #21211e; color: #ded3bc; text-decoration: none; padding: 8px 11px; border-radius: 3px; white-space: nowrap; }
 .quiet:hover, .controls button:hover, .potion:hover { border-color: #9c7749; color: var(--gold); }
 .small { font: 11px var(--mono); padding: 5px 7px; }
@@ -336,7 +336,7 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
   .header-actions { justify-content: space-between; gap: 3px; }
   .header-actions .quiet { padding: 5px; min-height: 30px; }
   .sound-controls { position: absolute; right: 0; top: 8px; gap: 4px; }
-  #volume { width: 63px; margin: 0; }
+  .mixer input { width: 63px; }
   #sound-toggle { min-width: 48px; }
   .weapons { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .weapon { grid-template-columns: 16px 25px 1fr; gap: 3px; padding: 3px; }
@@ -350,10 +350,16 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
   .viewport-bar b { font-size: 12px; }
   footer { flex-wrap: wrap; }
 }
+@media (min-width: 476px) and (max-width: 700px) {
+  .brand { max-width: calc(100% - 166px); }
+}
 @media (max-width: 475px) {
   .brand h1 { font-size: 20px; }
-  .brand p { font-size: 8px; letter-spacing: .04em; max-width: calc(100vw - 120px); }
-  .sound-controls { flex-direction: column; gap: 0; top: 4px; }
+  .brand p { font-size: 8px; letter-spacing: .04em; }
+  .sound-controls { position: static; flex-basis: 100%; }
+  .mixer { flex: 1; display: flex; gap: 8px; }
+  .mixer label { flex: 1; min-width: 0; }
+  .mixer input { flex: 1; min-width: 0; width: 0; height: 28px; }
   .sound-controls .quiet { padding: 2px 6px; min-height: 24px; }
   .weapon { grid-template-columns: 16px 1fr; grid-template-rows: 22px 15px; padding: 3px 4px; gap: 2px; }
   .weapon span { grid-column: span 2; text-align: center; }
@@ -405,7 +411,7 @@ h1 { font-size: clamp(24px, 2vw, 32px); }
   .gear { padding: 6px; }
   .header-actions .quiet { padding-inline: 5px; }
   #sound-toggle { min-width: 50px; }
-  #volume { width: 55px; }
+  .mixer input { width: 55px; }
   .supplies kbd { display: none; }
   .touch-controls button { font-size: 10px; }
 }

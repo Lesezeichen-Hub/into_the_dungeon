@@ -433,10 +433,7 @@
       adventure.spawn("god");log("Deine Gebete haben den Falschen Gott geweckt.");
     }
     attackEffect = { ...effect, start, slow, impact, hitTime:time };
-    sound.play(effect.kind);
-    if (effect.targets.length) {
-      sound.play("hit", impact * weapons[effect.kind].duration / 1000);
-    }
+    sound.weapon(w, impact * weapons[w].duration / 1000, effect.targets.length > 0);
     const turns = weapons[effect.kind].turns ?? 1;
     for (let turnIndex = 0; turnIndex < turns; turnIndex++) advanceTurn();
   }
@@ -691,7 +688,7 @@
       case "resource": useResource(); break;
       default:
         if (!state.player.owned.includes(action)) return;
-        if (state.player.weapon !== action) sound.play("equip");
+        if (state.player.weapon !== action) sound.play("equip", 0, {equip:action});
         state.player.weapon = action;
         if(Boolean(weapons[action].boss)!==bossPage)showRack(!bossPage);
     }
@@ -1087,7 +1084,7 @@
   });
   document.addEventListener("keydown", event => {
     if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.target === $("volume") && event.key.startsWith("Arrow")) return;
+    if (event.target.matches(".mixer input") && event.key.startsWith("Arrow")) return;
     if(event.key.toLowerCase()==="w"){
       event.preventDefault();
       if(!event.repeat)$("weapon-page").click();

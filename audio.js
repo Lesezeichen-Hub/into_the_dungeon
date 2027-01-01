@@ -3,10 +3,12 @@ window.createGameAudio = function createGameAudio(storageKey) {
   "use strict";
   const toggle = document.getElementById("sound-toggle");
   const slider = document.getElementById("volume");
+  const atmosphere = document.getElementById("ambience");
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
   let context, master, mix, noise, soundscape, currentScene, silence=false;
   let muted = false;
   let volume = Number(slider.value);
+  let ambience = Number(atmosphere.value);
   const recent = new Map();
 
   try {
@@ -14,6 +16,9 @@ window.createGameAudio = function createGameAudio(storageKey) {
     if (Number.isInteger(saved?.volume) && saved.volume > 0 && saved.volume <= 100) {
       volume = saved.volume;
       muted = saved.muted === true;
+      if (Number.isInteger(saved.ambience) && saved.ambience >= 0 && saved.ambience <= 100) {
+        ambience = saved.ambience;
+      }
     }
   } catch { /* Private browsing can restrict storage. */ }
 
@@ -23,10 +28,12 @@ window.createGameAudio = function createGameAudio(storageKey) {
     toggle.title = muted ? "Ton einschalten" : "Ton ausschalten";
     slider.value = muted ? 0 : volume;
     slider.setAttribute("aria-valuetext", slider.value + " %");
+    atmosphere.value = ambience;
+    atmosphere.setAttribute("aria-valuetext", ambience + " %");
   }
 
   function unavailable() {
-    toggle.disabled = slider.disabled = true;
+    toggle.disabled = slider.disabled = atmosphere.disabled = true;
     toggle.textContent = "Ton fehlt";
     toggle.title = "Dieser Browser konnte den Spielton nicht starten.";
     soundscape?.stop();
@@ -70,7 +77,8 @@ window.createGameAudio = function createGameAudio(storageKey) {
       if (context.state === "suspended" || context.state === "interrupted") {
         context.resume().catch(unavailable);
       }
-      if(currentScene)soundscape.update(currentScene);
+      if(currentScene && ambience) soundscape.update(currentScene, ambience);
+      else soundscape.stop();
     } catch { unavailable(); }
   }
 
@@ -82,7 +90,7 @@ window.createGameAudio = function createGameAudio(storageKey) {
     muted = level === 0;
     if (!muted) volume = level;
     controls();
-    try { localStorage.setItem(storageKey, JSON.stringify({ volume, muted })); }
+    try { localStorage.setItem(storageKey, JSON.stringify({ volume, muted, ambience })); }
     catch { /* Changes still apply for this session. */ }
     if (muted) soundscape?.stop();
     else start();
@@ -143,8 +151,8 @@ window.createGameAudio = function createGameAudio(storageKey) {
     silence=state.status==="playing"&&state.level.phenomenon?.kind==="silence";
     currentScene=state.status==="playing"&&!silence?DungeonSoundscape.listen(state,floor,maxHealth):null;
     if(!soundscape)return;
-    if(!currentScene||muted||document.hidden||toggle.disabled)soundscape.stop();
-    else soundscape.update(currentScene);
+    if(!currentScene||!ambience||muted||document.hidden||toggle.disabled)soundscape.stop();
+    else soundscape.update(currentScene, ambience);
   }
 
   function step(state,floor){
@@ -153,13 +161,21 @@ window.createGameAudio = function createGameAudio(storageKey) {
     DungeonSoundscape.step(voice,DungeonSoundscape.surface(state,floor));
   }
 
-  function play(event, delay = 0) {
-    if(silence&&event!=="scream")return;
+  function weapon(kind, impact, hit) {
+    play(kind, 0, {impact, hit});
+    if (hit) play("hit", impact);
+  }
+
+  function play(event, delay = 0, {impact, hit, equip} = {}) {
+    if (Dungeon.weapons[event]?.boss) impact ??= .42 * Dungeon.weapons[event].duration / 1000;
+    // Silver Silence suppresses the dungeon, including monsters using weapon sounds.
+    if(silence && impact == null && !["scream","hit","critical","execution","equip","throw","bomb"].includes(event))return;
     if (!context || muted || toggle.disabled || document.hidden) return;
     // Crowds and key repeat can trigger many identical events within one frame.
     const time = context.currentTime;
     if (time - (recent.get(event) ?? -1) < .045) return;
     recent.set(event, time);
+    if (impact != null || event === "bomb") soundscape.duck();
     const burst = (hz, end, length, level, offset = 0, attack) =>
       voice("noise", hz, end, length, level, delay + offset, attack);
     const tone = (hz, end, length, level, offset = 0, type = "sine") =>
@@ -201,8 +217,8 @@ window.createGameAudio = function createGameAudio(storageKey) {
         tone(233, 41, .7, .14, 0, "triangle");
         break;
       case "sword":
-        burst(420, 4000, .28, .34, 0, .065);
-        chime(876, .065, .42, .12);
+        burst(420, 4000, .29, .46, 0, .073);
+        chime(876, .108, .48, .12);
         break;
       case "axe":
         burst(1700, 145, .48, .54, .03, .12);
@@ -254,41 +270,75 @@ window.createGameAudio = function createGameAudio(storageKey) {
         for (let i = 0; i < 12; i++) burst(1830, 450, .095, .17, .068 * i);
         break;
       case "club":
-        burst(450,95,.38,.42,0,.12);
-        tone(148,31,.46,.32,.23);
-        burst(1350,90,.33,.32,.24);
+        burst(360,1520,.42,.49,0,.15);
+        tone(324,82,.31,.16,.07,"triangle");
+        tone(150,33,.52,.31,impact);
+        burst(1800,90,.33,.39,impact);
+        // Splintering wood on contact.
+        if(hit) for(const t of [0,.028,.071,.14]) burst(3100,380,.1,.26,impact+t);
         break;
       case "longbow":
-        tone(290,85,.18,.16,.08,"triangle");
-        burst(6900,740,.27,.25,.1);
-        chime(1244,.08,.54,delay+.22);
+        voice("triangle",183,390,.15,.13,delay,.074);
+        for(const hz of [328,334,656]) tone(hz,hz*.77,.38,.106,.085,"triangle");
+        burst(6900,740,.27,.33,.1);
+        voice("sine",1730,720,.26,.055,delay+.1,.061,.42);
+        chime(1244,.085,.64,delay+impact);
+        if(hit) tone(410,115,.21,.17,impact,"triangle");
         break;
       case "chain":
-        for(let i=0;i<5;i++){
-          burst(4100,940,.12,.19,.075*i);
-          chime(i%2?784:1175,.055,.23,delay+.075*i);
+        for(let i=0;i<6;i++){
+          const at=delay+impact*i/5, pan=i*.28-.7;
+          voice("noise",4100,940,.15,.28,at,.004,pan);
+          for(const m of [1,1.57,2.69]){
+            const hz=(i%2?784:1175)*m;
+            voice("sine",hz,hz*.98,.34,.094/m,at,.003,pan);
+          }
         }
+        burst(530,2500,.26,.37,impact-.14,.1);
+        chime(hit?294:587,.14,.81,delay+impact);
         break;
       case "gorgon":
-        burst(2300,6400,.55,.23,0,.19);
-        for(const hz of [630,651,1260])tone(hz,hz/2,.45,.05,.22,"triangle");
+        burst(2300,6400,.55,.3,0,.19);
+        for(const hz of [630,651,1260]){
+          voice("triangle",hz*.45,hz,.44,.063,delay,.14,0,{waver:{rate:11,depth:37},hold:impact});
+          tone(hz,hz/2,.49,.079,impact,"triangle");
+        }
+        if(hit) for(let i=0;i<5;i++) chime(760+i*164,.054,.36,delay+impact+.034*i);
         break;
       case "labrys":
-        for(const t of [0,.16])burst(280,2450,.26,.38,t,.11);
-        chime(196,.17,.57,delay+.3);
+        for(const side of [-1,1]){
+          const at=delay+(side<0?0:impact*.55);
+          voice("noise",280,3400,.31,.45,at,.1,side*.7);
+          voice("triangle",512,102,.28,.112,at,.077,side*.52);
+        }
+        chime(196,.18,.76,delay+impact);
+        if(hit) chime(522,.099,.96,delay+impact+.035);
         break;
       case "fang":
-        tone(185,47,.34,.12,0,"sawtooth");
-        for(const t of [.09,.14,.18])burst(1900,150,.13,.26,t);
+        for(const hz of [122,241,367]){
+          voice("triangle",hz*1.35,hz*.5,.41,.126,delay,.042,0,{waver:{rate:26,depth:157},hold:impact});
+        }
+        burst(880,210,.31,.39,0,.07);
+        for(const t of [0,.039,.082]) burst(3150,150,.16,.35,impact+t);
+        if(hit) tone(263,60,.22,.21,impact,"sawtooth");
         break;
       case "tendrils":
-        for(let i=0;i<6;i++)tone(64+i*19,290-i*32,.21,.095,.075*i,"triangle");
-        burst(780,85,.47,.29,.26);
+        for(const side of [-1,0,1]){
+          const at=delay+.107*(side+1);
+          voice("triangle",96+side*23,504,.27,.158,at,.063,side*.72);
+          voice("noise",1350,184,.32,.37,at+.08,.042,side*.72);
+          voice("sine",490,96,.23,.13,at+.14,.006,side*.72);
+        }
+        if(hit) burst(1800,75,.47,.36,impact);
         break;
       case "sabbath":
-        tone(59,166,.38,.2,0,"triangle");
-        burst(1450,85,.63,.54,.27);
-        tone(145,28,.58,.28,.3);
+        for(const hz of [110,164,221]){
+          voice("triangle",hz*.8,hz*1.5,.57,.063,delay,.16,0,{waver:{rate:5,depth:31},hold:impact});
+        }
+        burst(580,3100,.52,.23,0,.29);
+        burst(1450,85,.75,.45,impact);
+        tone(145,28,.58,.24,impact);
+        if(hit) for(let i=0;i<7;i++) burst(3800,510,.12,.22,impact+i*.066);
         break;
       case "hand":
         for (const hz of [146.83, 220, 293.66, 369.99, 440]) {
@@ -306,6 +356,14 @@ window.createGameAudio = function createGameAudio(storageKey) {
         tone(159, 32, .78, .43, 0, "triangle");
         break;
       case "equip":
+        if (equip && Dungeon.weapons[equip]?.boss) {
+          const pitch = {club:146, longbow:659, chain:466, gorgon:784, labrys:220, fang:110, tendrils:311, sabbath:174}[equip];
+          burst(1600, 330, .18, .24);
+          tone(pitch*.72, pitch, .16, .12, 0, "triangle");
+          chime(pitch, .092, .44, delay+.08);
+          break;
+        }
+        // Ordinary equipment shares the short latch sound.
       case "disarm":
         burst(3200, 900, .1, .14);
         chime(event === "equip" ? 640 : 1050, .043, .22, delay + .05);
@@ -350,6 +408,11 @@ window.createGameAudio = function createGameAudio(storageKey) {
   slider.addEventListener("pointerup", () => slider.blur());
   slider.addEventListener("input", () => configure(Number(slider.value)));
   slider.addEventListener("change", () => play("equip"));
+  atmosphere.addEventListener("pointerup", () => atmosphere.blur());
+  atmosphere.addEventListener("input", () => {
+    ambience = Number(atmosphere.value);
+    configure(muted ? 0 : volume);
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       soundscape?.stop();
@@ -378,5 +441,5 @@ window.createGameAudio = function createGameAudio(storageKey) {
     voice("triangle",164,54,.24,gain*.15,at,.008,pan);
     voice("sine",890,870,.38,gain*.05,at,.003,pan);
   }
-  return { start, scene, play, direction, step, clash };
+  return { start, scene, play, weapon, direction, step, clash };
 };

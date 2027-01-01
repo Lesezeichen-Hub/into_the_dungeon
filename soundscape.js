@@ -59,7 +59,9 @@ window.DungeonSoundscape = (() => {
     const health=p.health/maxHealth;
     const dark=l.phenomenon?.kind==="night"||floor.theme==="ink"&&!p.light;
     const threat=foe?Math.max(0,1-(foe.d-1)/5):0;
-    return {kind,theme:floor.theme,foe,fire,door,threat,dark,health,
+    const phenomenon=l.phenomenon?.kind;
+    return {kind,theme:floor.theme,foe,fire,door,threat,dark,health,phenomenon,
+      buried:!!l.phenomenon?.buried,
       space:Math.min(1,(room.height-1)*.25+(l.upper?.2:0)),
       pressure:Math.max(threat*.74,Math.max(0,1-health)*.56,dark?.55:0)};
   }
@@ -105,6 +107,94 @@ window.DungeonSoundscape = (() => {
   const pitch={gallows:73.42,ink:55,iron:61.74,moss:82.41,ember:65.41};
   const pick=list=>list[Math.floor(Math.random()*list.length)];
   const range=(a,b)=>a+Math.random()*(b-a);
+
+  // Longer stereo phrases alternate between the room and the floor's phenomenon.
+  const rooms={
+    glass:"organ",bones:"organ",ossuary:"organ",inverted:"organ",
+    woods:"swarm",roots:"swarm",wild:"swarm",web:"swarm",
+    fungi:"spores",forest:"spores",spores:"spores",stars:"spores",ice:"spores",
+    flesh:"pulse",ichor:"pulse",gulletHall:"pulse",tentacles:"pulse",lake:"pulse",
+    foundry:"anvil",mine:"anvil",prison:"march",city:"march",feast:"march",
+    library:"murmur",stacks:"murmur",abyss:"howl"
+  };
+  const omens={moon:"howl",hunt:"march",gold:"coins",rain:"bones",parade:"organ",
+    night:"murmur",hunger:"growl",grave:"knock",skin:"pulse"};
+
+  function phrase(emit,name,root){
+    const side=pick([-1,1]);
+    const across=i=>side*(.83-1.66*i);
+    switch(name){
+      case "organ":
+        for(const [i,m] of [2,3,4.01,4.76,6.01].entries()){
+          const f=root*m;
+          emit("triangle",f*.993,f,5.8,.042/Math.sqrt(m),i*.17,1.3,across(i/4),
+            {hold:2.6,waver:{rate:range(3,5),depth:9}});
+        }
+        break;
+      case "howl":
+        for(const m of [1,2.01,3.04]){
+          const f=root*3*m, waver={rate:4.7,depth:38};
+          emit("triangle",f*.68,f,1.32,.049/m,0,.49,side*.72,{hold:1.04,waver});
+          emit("triangle",f,f*.56,2.61,.043/m,1.08,.14,side*.72,{waver});
+          emit("sine",f*.94,f*.72,3.1,.028/m,2.04,.8,-side*.61,{waver});
+        }
+        break;
+      case "march":
+        for(let i=0;i<6;i++){
+          const at=i*.54, pan=across(i/5), level=1-Math.abs(pan)*.76;
+          emit("triangle",148,46,.48,.12*level,at,.01,pan);
+          emit("noise",680,146,.37,.31*level,at,.018,pan);
+          emit("noise",2890,476,.19,.13*level,at+.08,.012,pan);
+        }
+        break;
+      case "anvil":
+        emit("noise",190,1200,3.7,.26,0,1.1,-side*.5,{q:1.3});
+        for(const at of [.96,1.64,2.9]){
+          emit("noise",3400,210,.31,.29,at,.004,side*.52);
+          for(const m of [1,2.63,3.91]){
+            const f=root*5*m;
+            emit("sine",f*1.013,f,1.9/m,.078/m,at,.004,side*.52);
+          }
+        }
+        break;
+      case "pulse":
+        for(let i=0;i<3;i++){
+          const at=i*1.16, pan=across(i/2);
+          emit("noise",240,760,1.55,.24,at,.47,pan,{q:2.6});
+          emit("triangle",91,39,.63,.091,at+.48,.05,pan);
+          for(let j=0;j<4;j++){
+            const f=range(78,180);
+            emit("sine",f,f*2.7,.29,.052,at+.48+j*.074,.029,pan);
+          }
+        }
+        break;
+      case "swarm":
+        for(let i=0;i<18;i++){
+          const pan=across(i/17), at=i*.113+range(0,.06);
+          emit("noise",range(1400,3200),440,.24,.14,at,.018,pan);
+          if(i%3===0)emit("triangle",1170,range(540,1480),.24,.018,at,.026,pan);
+        }
+        break;
+      case "spores":case "coins":case "bones":{
+        const slow=name==="spores", metal=name==="coins";
+        for(let i=0;i<8;i++){
+          const at=i*(slow?.42:.114)+range(0,.09), pan=across(i/7);
+          const f=slow?root*pick([4,6,8,9.52,12]):range(260,494)*(metal?3:1);
+          emit("sine",f,f*(slow?1.035:.97),slow?2.3:metal?.5:.096,slow?.026:.048,at,slow?.22:.003,pan);
+          if(!slow)emit("noise",metal?4100:1630,430,.16,.17,at,.003,pan);
+        }
+        break;
+      }
+      case "murmur":
+        for(let i=0;i<10;i++){
+          const at=i*.31, pan=across(i/9);
+          emit("noise",range(620,1400),440,.64,.19,at,.16,pan,{q:3});
+          emit("noise",range(2100,4500),1350,.38,.092,at+.08,.081,pan,{q:4});
+        }
+        break;
+      default: gesture(emit,name,side*.64);
+    }
+  }
 
   // The sounds are made of short gestures. Detune and space the partials anew each time.
   function gesture(emit,name,pan,gain=1){
@@ -242,9 +332,9 @@ window.DungeonSoundscape = (() => {
 
   function create(context,mix,output,echo,voice){
     const hallGain=hall(context,mix,output);
-    const bed=context.createGain();
+    const bed=context.createGain(),focus=context.createGain();
     bed.gain.value=0;
-    bed.connect(mix);
+    bed.connect(focus).connect(mix);
     function channel(){
       const input=context.createGain(),pan=context.createStereoPanner?.();
       if(pan)input.connect(pan).connect(bed);
@@ -261,22 +351,36 @@ window.DungeonSoundscape = (() => {
       };
     }
     const ambient=send(bed),monster=send(stalker.input),fire=send(flame.input);
-    let timer,scene,previous,beat=0;
+    let timer,scene,previous,level,beat=0,phraseAt=0,omenNext=true;
     let droneAt=0,eventAt=0,foeAt=0,fireAt=0,heartAt=0,musicAt=0,dreadAt=0;
     const target=(param,value,speed=.18)=>param.setTargetAtTime(value,context.currentTime,speed);
     function move(channel,point,amount){
       target(channel.input.gain,point?amount:0,.085);
       if(channel.pan&&point)target(channel.pan.pan,point.pan,.06);
     }
-    function update(next){
+    // Let attacks cut through the background without changing the saved mix.
+    function duck(){
+      if(!scene)return;
+      const now=context.currentTime;
+      focus.gain.cancelScheduledValues(now);
+      focus.gain.setTargetAtTime(.32,now,.022);
+      focus.gain.setTargetAtTime(1,now+.36,.18);
+    }
+    function update(next,amount=65){
+      if(amount!==level){
+        level=amount;
+        target(bed.gain,level*.019,.08);
+      }
       if(next===scene)return;
       const now=context.currentTime;
-      const fresh=!scene||scene.theme!==next.theme;
+      const fresh=!scene||scene.theme!==next.theme||scene.phenomenon!==next.phenomenon;
       if(fresh||next.kind!==scene.kind){
         eventAt=fresh?now+.85:Math.min(eventAt,now+range(.45,1.4));
         if(fresh){
           droneAt=now;
-          dreadAt=now+range(2.4,4);
+          dreadAt=now+range(3.6,5.4);
+          phraseAt=now+1.6;
+          omenNext=true;
         }
       }
       if(fresh||next.space!==scene.space){
@@ -291,10 +395,7 @@ window.DungeonSoundscape = (() => {
       move(stalker,next.foe,next.foe?1.18-.124*next.foe.d:0);
       move(flame,next.fire,next.fire?1-.19*next.fire.d:0);
       scene=next;
-      if(timer==null){
-        target(bed.gain,1,.1);
-        tick();
-      }
+      if(timer==null)tick();
     }
     function tick(){
       const now=context.currentTime;
@@ -306,17 +407,29 @@ window.DungeonSoundscape = (() => {
         const f=root*ratio;
         const wind=kind==="abyss"||kind==="ice"||kind==="woods"||kind==="stars";
         // Crossfade long, beating overtones instead of restarting on every step.
-        ambient("triangle",root,root*.992,10,.046,0,2.4,-pan,{hold:5});
+        ambient("triangle",root,root*.992,10,.039,0,1.65,-pan,{hold:5});
         ambient("sine",f*2,f*1.98,9,.022,0,2,pan,{hold:4});
         ambient("sine",f*2+1.24,f*2.013,9,.017,0,2.4,-pan,{hold:4});
         ambient("noise",wind?420:190,wind?920:370,9,wind?.113:.078,0,2.3,pan,{hold:4,q:2});
         ambient("noise",wind?690:490,170,8,.117,0,2.6,-pan,{hold:4,q:4});
+        // A bowed upper register keeps the drone audible on smaller speakers.
+        const bow=root*(dark?3.18:3);
+        ambient("triangle",bow,bow*(threat?1.059:1.005),8,.017,0,1.3,pan,
+          {hold:4.4,waver:{rate:.46,depth:15+pressure*28}});
+        ambient("noise",1180,380,7,.082,.14,1.24,-pan,{hold:3.8,q:3});
         droneAt=now+range(4.6,5.5);
+      }
+      if(now>=phraseAt){
+        const omen=scene.phenomenon==="grave"&&!scene.buried?"march":omens[scene.phenomenon];
+        const room=rooms[kind]??pick(["march","murmur","swarm","howl"]);
+        phrase(ambient,omenNext&&omen?omen:room,root);
+        omenNext=!omenNext;
+        phraseAt=now+range(6.6,10.4)-pressure*1.5;
       }
       if(now>=dreadAt){
         const sound=dark?"whisper":pick(["moan","scrape","breath","choir"]);
         gesture(ambient,sound,range(-.88,.88),.8+.26*pressure);
-        dreadAt=now+range(14,26)-pressure*7;
+        dreadAt=now+range(9,16)-pressure*4;
       }
       if(now>=eventAt){
         const pool=[...(sounds[kind]??sounds.stone)];
@@ -330,14 +443,14 @@ window.DungeonSoundscape = (() => {
           previous=pick(pool.filter(sound=>sound!==previous));
           gesture(ambient,previous,pick([-1,1])*range(.27,.91),range(.68,1.06));
         }
-        eventAt=now+range(5,10)-pressure*2;
+        eventAt=now+range(3.1,5.8)-pressure*1.1;
       }
       if(foe&&now>=foeAt){
         gesture(monster,creatures[foe.kind]??"growl",0);
-        foeAt=now+range(3.2,6.6);
+        foeAt=now+range(2.8,5.4);
       }
       if(scene.fire&&now>=fireAt){
-        fire("noise",430,170,1.3,.085,0,.24);
+        fire("noise",530,170,1.8,.15,0,.24,0,{hold:.79});
         for(let i=0;i<3;i++)fire("noise",range(1400,4500),490,.075,range(.031,.085),i*.25+range(0,.15));
         fireAt=now+range(.72,1.48);
       }
@@ -358,7 +471,7 @@ window.DungeonSoundscape = (() => {
         beat++;
         musicAt=now+(combat?.47-.16*threat:1.04-.33*pressure);
       }
-      const next=Math.min(musicAt,eventAt,droneAt,dreadAt,foe?foeAt:Infinity,scene.fire?fireAt:Infinity,health<.32?heartAt:Infinity);
+      const next=Math.min(musicAt,eventAt,droneAt,phraseAt,dreadAt,foe?foeAt:Infinity,scene.fire?fireAt:Infinity,health<.32?heartAt:Infinity);
       timer=setTimeout(tick,Math.min(250,Math.max(15,(next-now)*1000)));
     }
     function stop(){
@@ -369,9 +482,10 @@ window.DungeonSoundscape = (() => {
       for(const source of voices)source.stop(context.currentTime+.13);
       voices.clear();
       scene=null;
+      level=undefined;
       beat=droneAt=eventAt=foeAt=fireAt=heartAt=musicAt=dreadAt=0;
     }
-    return {update,stop};
+    return {update,stop,duck};
   }
   return {listen,surface,bearing,create,step,gesture};
 })();

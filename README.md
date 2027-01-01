@@ -90,9 +90,13 @@ Locke mit **L** mehrere Gruppen zusammen und geh auf Abstand. Unter **U → Eine
 
 ## Spielton
 
-Der Ton startet bei der ersten Spielaktion. Oben kannst du ihn stummschalten oder die Lautstärke einstellen. Der Browser merkt sich beides für diese Modul-URL. Die Geräusche entstehen offline im Browser. Jede Waffe klingt anders. Im Lichtschacht hörst du Tropfen, in der Gelben Vesper ferne Glocken. Beim Wechsel in einen anderen Tab pausiert der Ton.
+Der Ton startet bei der ersten Spielaktion. Oben regelt **Alles** die Gesamtlautstärke. Mit **Atmo** mischst du die Raumgeräusche, die Musik und die Warnsignale naher Gegner dazu. Auf null bleiben Aktionen wie Angriffe und Schritte hörbar. **Ton aus** schaltet alles stumm. Der Browser merkt sich diese Einstellungen für die Modul-URL. Die Klänge entstehen offline im Browser und pausieren beim Tabwechsel.
+
+Jede Bosswaffe hat einen eigenen Klang beim Ausrüsten, Angreifen und Treffen. Die Rutenkette rasselt quer durchs Stereobild, Fenrirs Fang knurrt und bei einem Treffer mit der Felskeule splittert Holz. Beim Angriff tritt die Hintergrundkulisse kurz zurück.
 
 Die Geräuschkulisse verändert sich beim Erkunden. In hohen Hallen klingt ein Schlag länger nach als im Gang. Auf Holz knarren die Schritte, auf Eis und Knochen knirschen sie. In der Bibliothek rascheln Seiten, in der Festhalle klirrt Geschirr und vor verschlossenen Türen ist gelegentlich ein Klopfen zu hören.
+
+Über dem tiefen Grundton wechseln sich Klänge des Raumes und der Ebenenbesonderheit ab. In der Höllenschmiede hörst du Blasebalg und Amboss, in Kathedralen schwebende Orgelakkorde und im Spinnenreich wanderndes Krabbeln. Beim Blutmond antwortet ein entferntes Heulen aus der Gegenrichtung. Während der Grabesruhe klopft es unter der Erde. Sobald die Toten erwachen, hörst du sie marschieren.
 
 Mit Kopfhörern hörst du, auf welcher Seite sich Feuer und Gegner befinden. Das Spiel berücksichtigt offene Wege bis zu sieben Felder weit. Wände, geschlossene Türen und Barrikaden blockieren den direkten Schallweg. Eingefrorene Gegner bleiben still. Nähert sich ein wacher Gegner, zieht der Rhythmus an. Bei weniger als 32 % Lebensenergie setzt ein Herzschlag ein, der mit jedem weiteren Lebensverlust schneller wird.
 
@@ -208,7 +212,7 @@ Neben dem Ebenennamen steht die aktive Besonderheit. Klicke darauf oder öffne *
 | Blutmond | Alle sieben Züge kann eine freie Leiche als Skelett zurückkehren, höchstens sechsmal. Durchsuche Leichen rechtzeitig. |
 | Die große Jagd | Ein riesiger Eisenjäger verfolgt dich auch jenseits der üblichen Sichtweite. Geschlossene Türen und Barrikaden versperren ihm den Weg. |
 | Goldrausch | Truhen enthalten doppelt so viel Gold. Unter den bis zu sechs zusätzlichen Truhen lauern bis zu drei Truhenmäuler. |
-| Silberne Stille | Schritte, Kämpfe und Hintergrundgeräusche verstummen. Ab Zug sieben durchbricht ein Schrei alle 13 Züge die Stille. |
+| Silberne Stille | Schritte, Gegner und Umgebung verstummen. Deine Waffen bleiben hörbar. Ab Zug sieben ertönt alle 13 Züge ein Schrei. |
 | Knochenregen | Alle sechs Züge fällt ein durchsuchbarer Leichnam auf ein freies Feld in der Nähe. |
 | Die Prozession | Drei Beichtväter ziehen zwischen Eingang und Abstieg hin und her. Halte Abstand, um deine Erfahrung zu schützen. |
 | Ewige Nacht | Die Karte enthüllt nur zwei Felder voraus. Leuchtpilze und Fackeln zeigen den Weg. Im Dunkeln verraten Augen ferne Gegner. |

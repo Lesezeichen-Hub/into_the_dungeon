@@ -7,7 +7,7 @@ window.Phenomena=(()=>{
     moon:["Blutmond","Alle sieben Züge kann eine Leiche aufstehen, bis zu sechsmal. Durchsuche sie rechtzeitig."],
     hunt:["Die große Jagd","Eine riesige Eisenwache verfolgt dich durch das ganze Gewölbe. Türen halten sie auf."],
     gold:["Goldrausch","Doppelte Goldbeute in Truhen. Viele der zusätzlichen Truhen beißen."],
-    silence:["Silberne Stille","Kein Schritt, kein Atemzug. Nur ein Schrei durchbricht die Stille."],
+    silence:["Silberne Stille","Kein Schritt, kein Atemzug. Nur deine Waffen und ein ferner Schrei sind zu hören."],
     rain:["Knochenregen","Alle sechs Züge fällt eine durchsuchbare Leiche von der Decke."],
     parade:["Die Prozession","Drei Beichtväter ziehen zwischen Eingang und Abstieg hin und her."],
     night:["Ewige Nacht","Folge dem Licht der Pilze und Fackeln. In der Ferne siehst du nur die Augen der Feinde."],
