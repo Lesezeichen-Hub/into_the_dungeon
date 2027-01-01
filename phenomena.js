@@ -136,8 +136,7 @@ window.Phenomena=(()=>{
         if(e.hp<=0||e.frozen||e.growth>=5)continue;
         const meal=prey.find(t=>t.hp>0&&t.hp<e.hp&&Math.abs(t.x-e.x)+Math.abs(t.y-e.y)===1);
         if(!meal)continue;
-        e.hp+=meal.hp;
-        Depths.promote(e,log,sound,true);
+        Depths.promote(e,log,sound,meal.hp);
         meal.hp=0;
         death(meal,false);
         sound.play("bite");log(bestiary[e.kind].name+" verschlingt "+bestiary[meal.kind].name+" und wächst.");

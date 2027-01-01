@@ -252,8 +252,15 @@
     const nearby = distances(level, player.x, player.y, 5);
     const lure=state.meta.lure;
     const trail=lure&&distances(level,lure.x,lure.y,10);
-    for(const g of guards(state))window.Combat.guardTurn(state, nearby, (enemy, amount) => {
-      amount+=(g.rank??0)+(g.mutation==="fang"?3:0)+(adventure.skill(5)?3:0);
+    for(const g of guards(state))window.Combat.guardTurn(state, nearby, (enemy, amount, move) => {
+      if(move==="roar"){
+        sound.play("evolve");
+        Visions.effect(g,"attack");
+        log(`Dein Elite-Schlachtruf trifft ${enemyName(enemy)} für ${amount} Schaden.`);
+        strike(enemy,amount);
+        return;
+      }
+      amount+=(g.mutation==="fang"?3:0)+(adventure.skill(5)?3:0);
       if(g.kind==="rat"||g.kind==="swarm")amount+=2;
       if(g.kind==="skeleton"||g.kind==="faceless")enemy.frozen=1;
       if(g.mutation==="leech")g.hp=Math.min(guardMax(g),g.hp+2);
@@ -467,8 +474,8 @@
     if (!target) return log(floor().theme === "ink" && !player.light
       ? "Ohne Licht bindest du nur Gegner direkt vor dir."
       : "Blicke auf einen Gegner in bis zu vier Feldern Entfernung.");
-    if (boss(target.kind)) return log("Bosse widerstehen dem Zombieherz.");
-    const { x, y, kind } = target;
+    const guard=Chronicle.boundGuard(state,target);
+    if (!guard) return log("Bosse widerstehen dem Zombieherz.");
     if(target.stolen)adventure.give(target.stolen);
     player.gold+=target.stolenGold??0;
     // Keep the generated slot for save validation, without awarding a kill.
@@ -478,7 +485,7 @@
     player.hearts--;
     collection.discover(state,target);
     collection.award("hound");
-    adventure.companion({ x, y, kind, hp: bestiary[kind].hp });
+    adventure.companion(guard);
     guardEffect = { start: performance.now() };
     sound.play("bind");
     log(`${enemyName(target)} erhebt sich als dein Wachhund.`);
@@ -818,10 +825,10 @@
     $("zombie").disabled = status !== "playing" || !player.hearts || full;
     $("zombie").classList.toggle("ready", Boolean(canBind && !aim));
     $("zombie").title = full ? "Dein Gefolge ist voll."
-      : "Z · Ersten Gegner vor dir als Wachhund binden. Bis zu vier Felder, keine Bosse.";
+      : "Z · Bis zu vier Felder. Elitegegner behalten ihren Rang. Bosse widerstehen der Bindung.";
     $("guard-status").hidden = !guard;
     $("guard-key").hidden = !guard;
-    if (guard) $("guard-status").textContent = guards(state).map(g=>(g.name||enemyName(g))+" · "+g.hp+"/"+guardMax(g)+" LP").join("  |  ");
+    if (guard) $("guard-status").textContent = guards(state).map(g=>(g.name?Depths.label(g)+g.name:enemyName(g))+" · "+g.hp+"/"+guardMax(g)+" LP").join("  |  ");
     $("compass").textContent = compass[player.dir];
     $("view").setAttribute("aria-label", `Egoansicht: ${floor().name}. Blickrichtung ${["Norden", "Osten", "Süden", "Westen"][player.dir]}.`);
     $("objective").textContent = m.mode==="arena"?"Überlebe Welle "+m.wave+" von 7.":leader?"Besiege "+enemyName(leader)+".":

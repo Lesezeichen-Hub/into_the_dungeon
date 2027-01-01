@@ -1227,6 +1227,88 @@ test("Rival kills promote an elite, a wounded creature rallies and two neighbour
   Characters.validateRun(s,profiles);
 });
 
+test("A bound elite keeps the promotion, can roar and train, and obeys orders after saving",()=>{
+  const s=stateFor("abgruende"),game=runtime(s),l=s.level,p=s.player;
+  const veteran={...Expedition.front(p,2),kind:"sentinel",hp:17};
+  l.props=[];l.enemies=[veteran];
+  for(let i=0;i<2;i++)game.clash(veteran,{...Expedition.front(p,3),kind:"rat",hp:1});
+  veteran.hp=6;
+  veteran.frozen=2;
+  const g=Chronicle.boundGuard(s,Combat.zombieTarget(s));
+  assert.equal(g.hp,31);
+  assert.equal(g.victories,2);
+  assert.equal(g.growth,2);
+  assert.equal(g.rank,2);
+  assert(!g.frozen);
+  assert(game.companion(g));
+  veteran.hp=0;
+  const target={...Expedition.front(p,4),kind:"skeleton",hp:11};
+  l.enemies.push(target);
+  const hits=[],near=Dungeon.distances(l,p.x,p.y,5);
+  const attack=(e,n,move)=>hits.push([e,n,move]);
+  g.order="stay";
+  s.turns=4;
+  Combat.guardTurn(s,near,attack);
+  assert.deepEqual(hits,[[target,3,"roar"]]);
+  l.props=[{...Expedition.front(p,3),type:"door"}];
+  Combat.guardTurn(s,near,attack);
+  assert.equal(hits.length,1);
+  l.props=[{x:p.x,y:p.y,type:"corpse"}];
+  target.y++;
+  s.turns++;
+  Combat.guardTurn(s,near,attack);
+  assert.deepEqual(hits.at(-1),[target,Dungeon.bestiary.sentinel.damage+2+2,"bite"]);
+  game.feed(g);
+  assert.equal(g.rank,3);assert.equal(g.hp,35);
+  const saved=Characters.validateRun(JSON.parse(JSON.stringify(s)),profiles);
+  assert.deepEqual(saved.player.guard,g);
+  assert.equal(Chronicle.guardMax(saved.player.guard),35);
+  for(const field of ["victories","vitality","growth","boundDepth"]){
+    const invalid=structuredClone(s);
+    invalid.player.guard[field]=-1;
+    assert.throws(()=>Characters.validateRun(invalid,profiles));
+  }
+});
+
+test("A veteran keeps the bonuses of the floor where it was bound in endless mode",()=>{
+  const s=stateFor("abgruende","Depth","endless");
+  s.depth=8;
+  const g=Chronicle.boundGuard(s,{...Expedition.front(s.player),kind:"skeleton",hp:2,variant:"thorn",growth:1,victories:1});
+  assert.equal(g.hp,Dungeon.bestiary.skeleton.hp+16+2+4);
+  assert.equal(g.rank,1);
+  s.player.guard=g;
+  s.depth++;
+  s.level.props=[];
+  s.level.enemies=[{...Expedition.front(s.player,2),kind:"rat",hp:5}];
+  const saved=Characters.validateRun(structuredClone(s),profiles);
+  let bite;
+  Combat.guardTurn(saved,new Map(),(_,n)=>bite=n);
+  assert.equal(bite,Dungeon.bestiary.skeleton.damage+2+4+1);
+  saved.player.guard.boundDepth=10;
+  assert.throws(()=>Characters.validateRun(saved,profiles));
+});
+
+test("Old elites, fused monsters and feeding bonuses survive binding in the second guard slot",()=>{
+  const s=stateFor("abgruende"),game=runtime(s),p=s.player;
+  const foe={...Expedition.front(p),kind:"rat",hp:1};
+  assert.equal(Chronicle.boundGuard(s,{...foe,kind:"troll"}),null);
+  assert.equal(Chronicle.boundGuard(s,foe).hp,Dungeon.bestiary.rat.hp);
+  assert.equal(Chronicle.boundGuard(s,{...foe,victories:2,growth:2}).hp,19);
+  s.meta.bag.push("leash");game.use("leash");
+  assert(game.companion(Chronicle.boundGuard(s,foe)));
+  const chimera={...Expedition.front(p,2),kind:"slime",hp:21,vitality:8,growth:2,fused:true,strain:"albino"};
+  Depths.promote(chimera,()=>{},{play(){}},13);
+  Depths.promote(chimera,()=>{},{play(){}},9);
+  chimera.hp=1;
+  const g=Chronicle.boundGuard(s,chimera);
+  assert(g.fused&&g.strain==="albino"&&g.hp===43&&g.victories===2);
+  assert(game.companion(g));
+  const saved=Characters.validateRun(JSON.parse(JSON.stringify(s)),profiles);
+  assert.deepEqual(saved.meta.extra,[g]);
+  runtime(saved).dismiss(saved.player.guard);
+  assert.deepEqual(saved.player.guard,g);
+});
+
 test("The cabinet fills without duplicates, persists discoveries and never grants divine progress to normal heroes",()=>{
   const store=new Map(),storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
   const open=(divine=false)=>Cabinet.create(divine?"god":"regular",divine,()=>{},{play(){}},storage);

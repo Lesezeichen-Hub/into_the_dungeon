@@ -92,6 +92,7 @@ window.Depths=(()=>{
   }
   function validEnemy(e){
     return (e.affix===undefined||boss(e.kind)&&known(mutations,e.affix))
+      &&(e.vitality===undefined||Number.isSafeInteger(e.vitality)&&e.vitality>=0)
       &&(e.native===undefined||known(realms,e.native)&&!boss(e.kind))
       &&(e.necro===undefined||e.necro===true&&e.kind==="digger")
       &&(e.strain===undefined||!boss(e.kind)&&known(strains,e.strain))
@@ -102,12 +103,23 @@ window.Depths=(()=>{
   function validSite(t){
     return t.type==="veil"?known(realms,t.site):t.type==="wonder"?known(events,t.site):t.site===undefined;
   }
-  function promote(e,log,sound,feeding=false){
+  // Old saves only recorded the number of victories. Feeding and fusion can
+  // grant very different amounts, so keep permanent HP separate from wounds.
+  const promotionHP=[0,4,14,18];
+  const canRoar=(e,turns,distance)=>e.victories>=2&&turns%4===0&&distance<=2;
+  const vitality=e=>e.vitality??promotionHP[e.victories??0];
+  function strengthen(e,amount){
+    e.vitality=vitality(e)+amount;
+    e.hp+=amount;
+  }
+  function promote(e,log,sound,mealHP=0){
+    const feeding=mealHP>0;
     if(boss(e.kind)||!feeding&&e.victories>=3)return;
+    const wins=e.victories??0;
+    strengthen(e,feeding?mealHP:promotionHP[wins+1]-promotionHP[wins]);
     e.growth=Math.min(12,(e.growth||0)+1);
     if(e.victories>=3)return;
-    e.victories=(e.victories||0)+1;
-    if(!feeding)e.hp+=e.victories===2?10:4;
+    e.victories=wins+1;
     sound.play("evolve");
     log(label(e)+bestiary[e.kind].name+" steigt auf!");
   }
@@ -187,7 +199,7 @@ window.Depths=(()=>{
         const dead=l.props.filter(t=>t.type==="corpse"&&distance(t,e)<=5).slice(0,2);
         for(const t of dead){
           const raised=a.spawn(t.kind??"skeleton",t);
-          if(raised){raised.hp+=4;l.props.splice(l.props.indexOf(t),1);}
+          if(raised){strengthen(raised,4);l.props.splice(l.props.indexOf(t),1);}
         }
         if(dead.length){say("Der Nekromant ruft die Toten zurück.","raise");return true;}
       }
@@ -243,7 +255,7 @@ window.Depths=(()=>{
       if(e.strain==="fiend"&&turns%5===0){
         l.props.push({x:e.x,y:e.y,type:"fire",ttl:3});sound.play("strain-fiend");
       }
-      if(e.victories>=2&&turns%4===0&&d<=2){
+      if(canRoar(e,turns,d)){
         sound.play("evolve");hurt(3,"Schlachtruf der Elite");return true;
       }
       if(!e.called&&e.hp<=bestiary[e.kind].hp*.35&&d<=3&&a.rand(3)===0){
@@ -257,7 +269,7 @@ window.Depths=(()=>{
       if(!e.fused&&turns%4===0){
         const other=close();
         if(other&&!other.fused&&!other.hunter&&!other.march&&!other.stolen&&!other.stolenGold&&a.rand(6)===0){
-          e.fused=true;e.hp+=other.hp;other.hp=0;
+          e.fused=true;strengthen(e,other.hp);other.hp=0;
           e.growth=(e.growth||0)+2;
           say("Zwei Leiber verschmelzen zur Chimäre.","fuse");return true;
         }
@@ -321,5 +333,5 @@ window.Depths=(()=>{
     }
     return {shift,fallen,use,tick,trail,summon};
   }
-  return {realms,events,mutations,strains,natives,known,floor,prepare,mark,label,title,validSite,validEnemy,promote,create};
+  return {realms,events,mutations,strains,natives,known,floor,prepare,mark,label,title,validSite,validEnemy,vitality,canRoar,promote,create};
 })();

@@ -363,7 +363,7 @@
       }
       if(e.kind==="jaws"){
         const meal=l.enemies.find(v=>v.hp>0&&!boss(v.kind)&&distance(v,e)===1);
-        if(meal){e.hp+=meal.hp;meal.hp=0;Depths.promote(e,log,sound,true);log("Das Tausendmaul wächst.");return true;}
+        if(meal){Depths.promote(e,log,sound,meal.hp);meal.hp=0;log("Das Tausendmaul wächst.");return true;}
       }
       if(e.kind==="digger"&&turns%4===0){
         const corpse=l.props.find(t=>t.type==="corpse"&&distance(t,e)<5);

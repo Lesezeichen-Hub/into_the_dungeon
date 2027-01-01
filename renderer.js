@@ -766,7 +766,7 @@
         ...(motion.throwing?.fragments ?? []),
         ...impacts.visible,
         ...(guard && (guard.x !== player.x || guard.y !== player.y) ? [{
-          sprite: guard.kind, ally: true,pet:guard.pet,
+          ...guard,sprite:guard.kind,ally:true,
           x: guard.x + (bite ? (bite.x - guard.x) * pulse * .32 : 0),
           y: guard.y + (bite ? (bite.y - guard.y) * pulse * .32 : 0),
         }] : []),
@@ -818,8 +818,7 @@
         if(object.headless)sprite=Impacts.headless(sprite);
         if (object.ally) {
           sprite = undead(sprite);
-          wide *= .78;
-          tall *= .78;
+          if(!object.victories&&!object.fused){wide *= .78;tall *= .78;}
         }
         const lunge=object.hp&&!object.ally?Visions.lunge(object,now):0;
         if(MythArt.sprites[object.sprite])sprite=MythArt.frame(object.sprite,now+object.x*55,lunge);

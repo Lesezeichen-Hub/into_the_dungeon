@@ -218,6 +218,8 @@ Dein Wachhund steht mit vollen Lebenspunkten auf. Er folgt dir auch über Treppe
 
 Das schwebende Herz und der grüne Punkt auf der Karte markieren deinen Wachhund. Seine Lebenspunkte siehst du oben im Bild. Er bleibt im Spielstand gespeichert. Mit der seltenen doppelten Leine kannst du zwei Wesen gleichzeitig führen.
 
+Veteranen und Elitegegner behalten beim Binden ihre Krone, Größe, gewonnene Stärke und zusätzlichen Lebenspunkte. Jeder vorherige Sieg zählt als Startrang im Gefolge. Ab zwei Siegen setzt dein Miniboss alle vier Züge seinen Schlachtruf gegen einen Gegner in bis zu zwei Feldern Entfernung ein. Der Ruf verursacht 3 Schaden und ersetzt in diesem Zug den Biss. Mit **G** erteilst du Befehle und kannst den Begleiter weiter bis Rang 5 trainieren.
+
 Unter **Gefolge** wählst du für jedes Wesen Folgen, Bewachen, Angreifen oder Erkunden. Bewachen hält die Position, Erkunden deckt Kartenfelder auf. Füttere es mit einer Leiche unter oder vor dir. Das heilt und erhöht seinen Rang bis 5. Ab Rang 1 stehen Reißzähne oder Blutsauger zur Wahl. Skelettwachen betäuben, Grabkriecher spucken Säure und Eisenwachen halten mehr Treffer aus.
 
 ## Bomben

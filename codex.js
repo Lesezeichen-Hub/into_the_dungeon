@@ -313,6 +313,7 @@
         for(const g of guards(s)){
           const trait={rat:"Biss +2",swarm:"Biss +2",slime:"Säurespucke auf zwei Felder",skeleton:"Betäubt",faceless:"Betäubt",sentinel:"Panzerung 2",thief:"Stiehlt Gold",twin:"Kann dich verraten"}[g.kind]??"Wuchtiger Biss";
           header(enemyName(g)+" · "+g.hp+"/"+guardMax(g)+" LP · Rang "+(g.rank??0)+" · "+trait);
+          if(g.victories>=2)para("Elite-Schlachtruf · Alle vier Züge trifft der Schlachtruf einen Gegner in bis zu zwei Feldern Entfernung für 3 Schaden.");
           const row=node(pages,"div",undefined,"entry");
           const name=node(row,"input");name.maxLength=24;name.value=g.name??"";name.placeholder="Name";name.setAttribute("aria-label","Name");
           action(row,"Benennen",()=>{g.name=name.value.trim();});

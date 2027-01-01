@@ -54,15 +54,21 @@
     }
   }
 
-  function guardTurn({ level, player }, nearby, bite, guard=player.guard) {
+  function guardTurn({ level, player, turns }, nearby, attack, guard=player.guard) {
     if (!guard) return;
     const enemies = level.enemies.filter(e => e.hp > 0);
-    const fromGuard = distances(level, guard.x, guard.y, 9);
+    const fromGuard = distances(level, guard.x, guard.y, 9, clear);
     const range = e => fromGuard.get(key(e.x, e.y)) ?? Infinity;
-    const target = enemies.filter(e => range(e) === 1 || nearby.get(key(e.x, e.y)) <= (guard.order==="hunt"?6:3))
+    const target = enemies.filter(e => range(e) === 1 || Depths.canRoar(guard,turns,range(e)) || nearby.get(key(e.x, e.y)) <= (guard.order==="hunt"?6:3))
       .sort((a, b) => range(a) - range(b))[0];
+    if(target&&Depths.canRoar(guard,turns,range(target))){
+      attack(target,3,"roar");
+      return;
+    }
     if (target && (range(target) === 1 || (guard.kind==="slime" && range(target)===2))) {
-      bite(target, bestiary[guard.kind].damage + 2);
+      const trained=(guard.rank??0)-(guard.victories??0);
+      const strength=(guard.growth??0)+Math.floor((guard.boundDepth??0)/2);
+      attack(target, bestiary[guard.kind].damage + 2 + strength + trained,"bite");
       return;
     }
     if (guard.order==="stay") return;

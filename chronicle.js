@@ -93,7 +93,23 @@
       armor:2*has("mail")+has("helm")+Number(set>=2), set };
   }
   const guards = s => [s.player.guard,...s.meta.extra].filter(Boolean);
-  const guardMax = g => bestiary[g.kind].hp + 4*(g.rank ?? 0);
+  // Victories set the initial training rank. Only later feedings add +4 LP.
+  const guardMax = g => bestiary[g.kind].hp + (g.vitality??0) + 4*((g.rank??0)-(g.victories??0));
+  function boundGuard(s,e){
+    if(boss(e.kind)||e.hp<=0)return null;
+    const g={kind:e.kind,x:e.x,y:e.y};
+    if(e.victories||e.growth||e.fused){
+      for(const field of ["victories","growth","fused","strain","variant","gilded","native","necro","hunter","march"]){
+        if(e[field]!==undefined)g[field]=e[field];
+      }
+      g.rank=e.victories??0;
+      if(s.meta.mode==="endless")g.boundDepth=s.depth;
+      const bonus=(e.variant?2:0)+(e.hunter?14:0)+2*(g.boundDepth??0);
+      g.vitality=Math.max(Depths.vitality(e)+bonus,e.hp-bestiary[e.kind].hp);
+    }
+    g.hp=guardMax(g);
+    return g;
+  }
   const capacity = s => 1 + Number(s.meta.gear.includes("leash") || s.meta.mode==="divine");
   const tiles = { "#":"Mauer", ".":"Boden", S:"Start", X:"Abstieg", C:"Truhe", T:"Falle", F:"Fackel",
     ...features, ...Object.fromEntries(Object.entries(bestiary).map(([id,b])=>[id,b.name])) };
@@ -284,9 +300,17 @@
       &&new Set(raw.skills).size===raw.skills.length&&raw.skills.every(i=>i%2===0||raw.skills.includes(i-1)));
     return {attrs:[...raw.attrs],skills:[...raw.skills]};
   }
-  function validGuard(g,l){
+  function validGuard(g,l,maxDepth){
+    check(g&&known(bestiary,g.kind)&&!boss(g.kind)&&Depths.validEnemy(g)
+      &&int(g.growth??0,100000)&&int(g.boundDepth??0,maxDepth)
+      &&(g.vitality!==undefined)===Boolean(g.victories||g.growth||g.fused)
+      &&int(g.rank??0,5,g.victories??0)&&Number.isSafeInteger(guardMax(g))
+      &&(g.variant===undefined||known(variants,g.variant)&&variants[g.variant].kind===g.kind)
+      &&(g.gilded===undefined||g.gilded===true&&Milestones.gilded.includes(g.kind))
+      &&(g.hunter===undefined||g.hunter===true&&g.kind==="sentinel")
+      &&(g.march===undefined||g.march===true&&g.kind==="confessor"));
     check(g.pet===undefined||g.pet==="head"&&g.kind==="confessor"||g.pet==="chest"&&g.kind==="mimic");
-    check(g && known(bestiary,g.kind)&&!boss(g.kind)&&int(g.rank??0,5)&&int(g.hp,guardMax(g),1)
+    check(int(g.hp,guardMax(g),1)
       &&int(g.x,50)&&int(g.y,50)&&isFloor(l,g.x,g.y)&&int(g.feeds??0,100000)
       &&(!g.order||known(orders,g.order))&&(!g.mutation||["fang","leech"].includes(g.mutation))
       &&(g.name===undefined||typeof g.name==="string"&&g.name.length<=24));
@@ -400,10 +424,11 @@
     if(homeTheme==="ink"||p.light!==undefined)check(int(p.light,30)&&int(p.fuel));
     if(homeTheme==="gallows"||p.doom!==undefined)check(int(p.doom,7)&&int(p.omens));
     if(m.lure)check(int(m.lure.x,50)&&int(m.lure.y,50)&&int(m.lure.ttl,10));
-    if(p.guard!==undefined)validGuard(p.guard,l);
-    check(list(m.extra,1,g=>validGuard(g,l))&&(!m.extra.length||p.guard));
+    const maxDepth=m.mode==="endless"?data.depth:0;
+    if(p.guard!==undefined)validGuard(p.guard,l,maxDepth);
+    check(list(m.extra,1,g=>validGuard(g,l,maxDepth))&&(!m.extra.length||p.guard));
     return {...data,player:{...p,...hero}};
   }
   window.Chronicle={modes,boss,features,items,talents,orders,plagues,newMeta,roll,values,guards,capacity,guardMax,
-    variants,tiles,inside,custom,migrateMap,free,floorFor,decorate,build,restore,changeStorey};
+    variants,tiles,inside,custom,migrateMap,free,floorFor,decorate,build,restore,changeStorey,boundGuard};
 })();
