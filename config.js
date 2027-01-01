@@ -1,6 +1,8 @@
 // Profile stehen im Spielmenü. Die Etagen dürfen je Profil unterschiedlich lang sein.
 window.DUNGEON_CONFIG = {
   defaultProfile: "aschengrund",
+  // Probabilities per floor (first two) and per eligible creature, 0 to 1.
+  depths:{portalChance:.14,eventChance:.32,strainChance:.14},
   // Shuffle once per ten floors. Use a subset, one fixed effect or [] for none.
   phenomena:["moon","hunt","gold","silence","rain","parade","night","hunger","grave","skin"],
   // Extra encounters by profile and one-based floor, outside legacy save signatures.

@@ -36,6 +36,7 @@
     editor: ["Eigene Karte", "Spiele eine gespeicherte oder importierte Karte im Stil des Profils."],
   };
   const features = {
+    wonder:"Seltsame Begegnung",veil:"Weltenportal",
     altar:"Opferaltar", trader:"Händler", bones:"Gebeine", corpse:"Leiche", blood:"Blutspur",
     key:"Eisenschlüssel", door:"Verschlossene Tür", gate:"Offene Tür", barricade:"Barrikade",
     oil:"Ölfass", gas:"Giftgas", water:"Wasser", rift:"Verborgene Treppe", secret:"Geheimwand",
@@ -168,6 +169,7 @@
   function floorFor(profile,s) {
     const m=s.meta;
     const floor=profile.floors[s.depth%profile.floors.length];
+    if(m?.secret&&m.realm)return Depths.floor(floor,m.realm);
     if (m?.secret) return {...floor, architecture:undefined,name:"Die Kammer unter der Haut",theme:"iron",width:13,height:13,boss:false,monsters:3,treasures:5,hall:false,ceiling:2,growth:"none"};
     if(m?.mode==="endless"&&m.descent)return endlessFloor(floor,s,profile.floors[0]);
     if(m?.mode==="editor"){
@@ -283,6 +285,7 @@
     return {attrs:[...raw.attrs],skills:[...raw.skills]};
   }
   function validGuard(g,l){
+    check(g.pet===undefined||g.pet==="head"&&g.kind==="confessor"||g.pet==="chest"&&g.kind==="mimic");
     check(g && known(bestiary,g.kind)&&!boss(g.kind)&&int(g.rank??0,5)&&int(g.hp,guardMax(g),1)
       &&int(g.x,50)&&int(g.y,50)&&isFloor(l,g.x,g.y)&&int(g.feeds??0,100000)
       &&(!g.order||known(orders,g.order))&&(!g.mutation||["fang","leech"].includes(g.mutation))
@@ -290,6 +293,7 @@
     return g;
   }
   function validLevel(l,nested=false,parentKind){
+    check(l&&(l.realm===undefined||Depths.known(Depths.realms,l.realm))&&int(l.feeding??0,12)&&int(l.noiseUntil??0));
     check(l && ["ember","moss","iron","gallows","ink"].includes(l.theme)
       &&list(l.grid,51,row=>list(row,51,v=>int(v,1))&&row.length===l.grid[0].length)&&l.grid.length>=3&&l.grid[0].length>=3);
     l.grid.forEach((row,y)=>row.forEach((v,x)=>check(v||inside(l,x,y))));
@@ -323,6 +327,7 @@
         &&int(e.hp,Number.MAX_SAFE_INTEGER,1)&&(e.variant===undefined||known(variants,e.variant)&&variants[e.variant].kind===e.kind)));
     }
     check(tile(l.start)&&tile(l.exit)&&list(l.enemies,3000,e=>tile(e)&&known(bestiary,e.kind)&&int(e.hp,Number.MAX_SAFE_INTEGER,-100000)
+      &&Depths.validEnemy(e)
       &&(e.hunter===undefined||e.hunter===true&&(parentKind??l.phenomenon?.kind)==="hunt")
       &&(e.march===undefined||e.march===true&&(parentKind??l.phenomenon?.kind)==="parade")
       &&(e.returning===undefined||typeof e.returning==="boolean")
@@ -337,7 +342,7 @@
       &&list(l.items,300,c=>tile(c)&&int(c.gold)&&typeof c.open==="boolean"&&(!c.weapon||known(Dungeon.weapons,c.weapon)))
       &&list(l.traps,300,t=>tile(t)&&int(t.damage,999)&&typeof t.active==="boolean")
       &&list(l.torches,300,t=>point(t)&&Number.isFinite(t.offset??0)&&Math.abs(t.offset??0)<1)
-      &&list(l.props,10000,t=>point(t)&&known(features,t.type)&&(t.kind===undefined||known(bestiary,t.kind))&&int(t.ttl??0,100))
+      &&list(l.props,10000,t=>point(t)&&known(features,t.type)&&Depths.validSite(t)&&(t.kind===undefined||known(bestiary,t.kind))&&int(t.ttl??0,100))
       &&l.seen&&typeof l.seen==="object"&&!Array.isArray(l.seen)&&Object.keys(l.seen).every(k=>/^\d{1,2},\d{1,2}$/.test(k)));
     return l;
   }
@@ -374,6 +379,8 @@
     if(m.mode==="weekly")check(Milestones.trial(data));
     if(m.carried!==undefined)check(m.mode==="divine"&&list(m.carried,2,id=>id==="axe"||id==="spear"));
     check(m.law===undefined||["Bluttribut","Heilverbot"].includes(m.law));
+    check((m.realm===undefined||m.secret&&Depths.known(Depths.realms,m.realm))&&m.realm===l.realm);
+    check((m.blessed===undefined||m.blessed===true)&&(m.petCalled===undefined||m.petCalled===true));
     if(m.secret) {
       const ret=validLevel(m.returnLevel);
       check(int(m.home?.x,50)&&int(m.home.y,50)&&int(m.home.dir,3)&&isFloor(ret,m.home.x,m.home.y));

@@ -88,6 +88,43 @@ Rivalen auf benachbarten Feldern können sofort zuschlagen. Auf ihrem Bewegungsz
 
 Locke mit **L** mehrere Gruppen zusammen und geh auf Abstand. Unter **U → Einen Zug warten** kannst du zusehen. Stehst du oder ein Wachhund direkt neben einem Gegner, hat der Angriff auf euch Vorrang vor dem Streit. Für einen fremden Abschuss gibt es keine EP, Schmiedeteile oder automatischen Goldbelohnungen. Gestohlene Beute bekommst du zurück und hinterlassene Leichen kannst du durchsuchen.
 
+### Veteranen, Chimären und Mutationen
+
+Nach dem ersten gewonnenen Monsterduell trägt der Sieger eine Krone. Beim zweiten Sieg wird er zum Elitegegner mit einem Schlachtruf, der alle vier Züge auf zwei Feldern 3 LP kostet. Besiegst du ihn, erhältst du 20 Gold zusätzlich. Verwundete können einmal fliehen und eine Skelettwache rufen. Benachbarte Kreaturen können zu einer Chimäre verschmelzen. Unter den Totengräbern gibt es Nekromanten, die bis zu zwei Leichen auf einmal erwecken.
+
+Seltene Albinos heilen sich, Pestbruten ziehen Gas hinter sich her und Kristallwesen schwächen den ersten Treffer ab. Schatten springen in deine Nähe. Dämonen hinterlassen Feuer. Unter **U → Umgebung** findest du die Regeln der Mutanten in der Nähe. **K → Mutanten** zeigt entdeckte Kombinationen aus Art und Merkmal mit Bild und Klang.
+
+Auf neu erzeugten Ebenen erhält jeder Boss außerhalb eigener Karten eine Mutation. Den Namen siehst du am Lebensbalken.
+
+| Mutation | Was sich im Kampf ändert |
+|---|---|
+| Zweikopf | Alle vier Züge spuckt der zweite Kopf Säure bis zu drei Felder weit. |
+| Wiedergänger | Steht nach dem ersten tödlichen Treffer mit halben LP wieder auf. |
+| Brutmutter | Hinterlässt bis zu fünf Madenschwärme. |
+| Blinder | Reagiert auf Schritte, Angriffe, Bomben und Lockrufe. Drehen und Warten sind lautlos. |
+| Verschlinger | Frisst Nachbarn, um sich zu heilen. |
+| Splitterleib | Zerfällt beim Tod in bis zu drei kleine Spiegelbrüder. |
+| Spiegelhaut | Übernimmt Reichweite und Stärke der zuvor getragenen Waffe. Alle drei Züge drohen bis zu 7 Schaden auf höchstens fünf Feldern. |
+| Fäulnis | Zieht eine giftige Spur durch die Gänge. |
+
+### Seltene Begegnungen und geheime Welten
+
+Rosa Markierungen auf der Karte zeigen besondere Begegnungen. Stell dich davor oder darauf und lies den Hinweis, bevor du mit **E** entscheidest. Ein Händler verlangt Blut, ein Dämon eine Bombe und eine sprechende Tür Gold. Ein Deckenauge enthüllt die Karte. Auch ein leerer Thron, Doppelgänger, ein Riese hinter Gittern, ein Skelettbankett und ein Raum mit Zähnen können auftauchen.
+
+Ein **türkises Portal** führt mit **E** in eine von sieben Welten. Jede nutzt ein bestehendes Bauwerk mit eigenen Wandbildern, Bewohnern, Klängen und einer besonderen Regel. Besiege den Wächter für 50 Gold und ein animiertes Sammlerstück. Am Ausgang kehrst du an die Stelle des Portals zurück. Die gewöhnlichen violetten Geheimtreppen bleiben erhalten.
+
+| Welt | Besonderheit | Wächter | Einzelstück |
+|---|---|---|---|
+| Friedhof der Götter | Skelette erheben sich | Bergtroll | Zahn des Schöpfers |
+| Stadt unter der Haut | Der Boden heilt Feinde | Baphomet | Puls der Stadt |
+| Schwarzer Jahrmarkt | Gegner tauschen Plätze | Krampus | Maske des Gauklers |
+| Uhrwerk der Verdammten | Jeder vierte Zug hält die Wachen an | Minotaurus | Ewiges Zahnrad |
+| Bibliothek der ungeborenen Dinge | Truhen setzen Namenlose frei | Tiefenorakel | Erste Seite |
+| Garten des Todes | Pflanzen verströmen Gift | Zentaur | Samen der Tollkirsche |
+| Umgekehrte Welt | Gegner werden zurückgestoßen | Medusa | Umkehrprisma |
+
+In [config.js](config.js) bestimmt `depths` die Chancen zwischen 0 und 1. Vorgabe sind 14 % für ein Portal pro regulärer Ebene, 32 % für eine Begegnung je Ebene und 14 % für eine Mutation je geeignetem gewöhnlichem Gegner. Arena und eigene Karten erhalten keine zusätzlichen Portale oder Begegnungen. Portale sind innerhalb geheimer Ebenen ausgeschlossen.
+
 ## Spielton
 
 Der Ton startet bei der ersten Spielaktion. Oben regelt **Alles** die Gesamtlautstärke. Mit **Atmo** mischst du die Raumgeräusche, die Musik und die Warnsignale naher Gegner dazu. Auf null bleiben Aktionen wie Angriffe und Schritte hörbar. **Ton aus** schaltet alles stumm. Der Browser merkt sich diese Einstellungen für die Modul-URL. Die Klänge entstehen offline im Browser und pausieren beim Tabwechsel.
@@ -329,7 +366,15 @@ Unter **Spiel einrichten → Spielmodus → Wochenaufgabe** findest du die aktue
 
 Beim Bergen des Relikts entscheidet deine Spielweise über eines von sechs Enden. Begleiter, Urteile der Hand Gottes, Umbauten und dein Goldvorrat können den Ausgang verändern. **K → Enden** verrät Hinweise und bewahrt bereits erlebte Geschichten auf.
 
-In **K → 3D-Halle** hängen deine Bossköpfe und Kampfsiegel, die Waffen sowie gefundene Relikte und geborgene Schätze. Die drei Säle sind auf halber Länge über Türen verbunden. Gehe mit **↑/↓**, drehe dich mit **←/→** oder nutze die Schaltflächen. Die Reiter springen direkt zum gewünschten Saal. Die Expedition ruht bis zum Schließen der Sammlung mit **Esc**. Im Gottmodus sind alle 60 Plätze belegt.
+In **K → 3D-Halle** hängen deine Bossköpfe, Kampfsiegel, Waffen, Relikte und Schätze. Der Saal der Legenden und bis zu fünf weitere Säle stellen deine neuen Funde aus. Gehe mit **↑/↓**, drehe dich mit **←/→** oder nutze die Schaltflächen. Die Türen liegen in der Mitte der Seitenwände. Die Reiter springen direkt zum gewünschten Saal. Die Expedition ruht bis zum Schließen der Sammlung mit **Esc**. Im Gottmodus sind alle 167 Plätze belegt.
+
+### Kabinett, Titel und Gefolge
+
+**K → Kabinett** zeigt die sieben Legenden und 100 Kuriositäten. Besiegte Bosse, Elitegegner, Chimären und abgeschlossene Begegnungen geben je einen Fund, echte Truhen mit 45 % Wahrscheinlichkeit. Bis zur vollständigen Sammlung gibt es keine doppelten Stücke.
+
+Unter **K → Bilanz & Gefolge** siehst du deine Lieblingswaffe, deine Siege, Todesursachen und seltenen Begegnungen. Dort wählst du einen der sieben freispielbaren Titel. Mit zehn Kuriositäten kannst du den Höllenschädel rufen, der Gegner in Brand setzt. Zwei Legenden schalten die Schnapptruhe frei. Jeder Biss bringt ein Gold. Pro Lauf ist ein Ruf möglich und du brauchst einen freien Gefolgsplatz.
+
+Die neue Bilanz beginnt ab Version 2.13.0 und bleibt wie die Sammlung lokal im Browser. Der Gottmodus hat eine eigene, vollständig freigeschaltete Sammlung. Spielstände enthalten Mutationen, Portale, Wächter, Begleiter und den Rückweg aus einer geheimen Welt.
 
 Ältere Trophäen und Erfolge zählen für die neuen Porträts und die Halle. Waffenaufgaben, Goldsichtungen und Funde werden ab Version 2.11.0 aufgezeichnet. Gefundene Waffen oder Relikte bleiben als Ausstellungsstücke erhalten. Die Freischaltung der Bosswaffen richtet sich weiterhin nach der Trophäenwand.
 

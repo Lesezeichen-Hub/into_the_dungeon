@@ -1,4 +1,4 @@
-window.createCollectionView=function(key,current,sound){
+window.createCollectionView=function(key,current,sound,update,companion){
   "use strict";
   const $=id=>document.getElementById(id);
   const dialog=$("collection"),body=$("collection-body"),nav=$("collection-nav"),toast=$("discovery");
@@ -23,6 +23,9 @@ window.createCollectionView=function(key,current,sound){
   const earned=DungeonCollection.create(key,notify);
   const divine=DungeonCollection.create(key,notify,undefined,true);
   let collection,data;
+  const regularArchive=Cabinet.create(key+":cabinet",false,notify,sound);
+  const divineArchive=Cabinet.create(key+":cabinet:divine",true,notify,sound);
+  const archive=()=>data.divine?divineArchive:regularArchive;
   function check(s){
     const active=s.meta.mode==="divine"?divine:earned;
     if(active!==collection){
@@ -274,7 +277,7 @@ window.createCollectionView=function(key,current,sound){
     else node(body,"p","","100 Punkte pro Ebene, 10 pro Sieg über einen Gegner, 1 pro Gold und 500 für den Abschluss.");
   }
   function hall(){
-    stopHall=window.TrophyHall(body,collection,current().player,sound);
+    stopHall=window.TrophyHall(body,collection,current().player,sound,archive().wings());
   }
   let stopHall;
   function leaveHall(){
@@ -289,6 +292,7 @@ window.createCollectionView=function(key,current,sound){
     $("collection-depth").textContent=data.divine?"Gottmodus · Alles freigeschaltet":"Endloser Abstieg · Rekord "+(data.best?"Ebene "+data.best:"–");
     status();
     nav.replaceChildren();
+    const show=tab=>Cabinet.show(archive(),tab,{body,node,plate,current,update,companion,sound});
     const counts=[
       ["Monsterbuch",book,data.seen.size+data.legacy.gold.length,Object.keys(entries).length+Milestones.gilded.length],
       ["Trophäenwand",wall,data.trophies.size,heads.length],
@@ -299,7 +303,10 @@ window.createCollectionView=function(key,current,sound){
       ["Porträts",portraits,Object.keys(Milestones.masks).filter(id=>Milestones.canWear(data,id)).length,Object.keys(Milestones.masks).length],
       ["Enden",finales,data.legacy.ends.length,Object.keys(Milestones.endings).length],
       ["Ruhmeshalle",fame],
-      ["3D-Halle",hall]
+      ["3D-Halle",hall],
+      ["Kabinett",()=>show("finds"),archive().d.finds.size,100],
+      ["Mutanten",()=>show("mutants")],
+      ["Bilanz & Gefolge",()=>show("records")]
     ];
     for(const [label,draw,count,total] of counts){
       const b=button(nav,label,draw===book,()=>{
@@ -321,7 +328,8 @@ window.createCollectionView=function(key,current,sound){
   }
   $("collection-open").onclick=open;
   $("collection-close").onclick=()=>dialog.close();
-  return {open,check,discover:(s,e)=>collection.discover(s,e),slay:(s,e)=>collection.slay(s,e),
+  return {open,check,get archive(){return archive();},
+    discover(s,e){collection.discover(s,e);archive().scan(e);},slay:(s,e)=>collection.slay(s,e),
     loot:id=>collection.loot(id),action:(s,effect,stats)=>collection.action(s,effect,stats),
     get mask(){return data.mask;},
     award:id=>collection.award(id),get seal(){return data.seal;}};

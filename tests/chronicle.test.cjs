@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 global.window = global;
-for (const name of ["config", "dungeon", "myths", "forge", "chronicle", "phenomena", "milestones", "collection", "combat", "characters", "expedition", "impacts"]) require("../" + name + ".js");
+for (const name of ["config", "dungeon", "myths", "forge", "chronicle", "depths", "phenomena", "milestones", "collection", "combat", "characters", "expedition", "impacts","cabinet"]) require("../" + name + ".js");
 const profiles = Dungeon.normalizeProfiles(DUNGEON_CONFIG);
 test("Wurzeldom has connected aisles and a clear central nave at all heights",()=>{
   const floors=profiles.wurzeldom.floors;
@@ -1157,4 +1157,135 @@ test("Thief flees, jaws grow and gravediggers raise fallen enemies",()=>{
   l.props=[{...Expedition.front(s.player,3),type:"corpse",kind:"rat"}];
   assert(game.special({...jaws,kind:"digger"},new Map()));
   assert(l.enemies.some(e=>e.kind==="rat"&&e.hp>0));
+});
+
+test("Seeded gates and encounters stay disjoint and every secret world has a reachable keeper, exit and valid return",()=>{
+  const saved=DUNGEON_CONFIG.depths;
+  try{
+    DUNGEON_CONFIG.depths={portalChance:1,eventChance:1,strainChance:1};
+    for(const id of Object.keys(Depths.realms)){
+      const s=stateFor("abgruende","Beyond_"+id);
+      const twin=structuredClone(s);
+      Depths.prepare(s);Depths.prepare(twin);
+      assert.deepEqual(twin.level,s.level);
+      const sites=s.level.props.filter(t=>t.site);
+      assert.equal(sites.length,2);
+      assert(!Dungeon.at(sites[0],sites[1].x,sites[1].y));
+      s.meta.secret=true;s.meta.returnLevel=s.level;s.meta.home={...s.level.start,dir:0};s.meta.realm=id;
+      const floor=Chronicle.floorFor(profiles.abgruende,s);
+      s.level=Chronicle.decorate(s,Dungeon.generate(floor,s.seed+"-under",s.depth));
+      Object.assign(s.player,s.level.start);
+      Phenomena.prepare(s);Milestones.markGold(s);Depths.prepare(s);
+      const l=s.level,keeper=l.enemies.find(e=>e.keeper);
+      assert.equal(keeper.kind,Depths.realms[id][2]);
+      assert(Depths.mutations[keeper.affix]);
+      const reachable=Dungeon.distances(l,s.player.x,s.player.y);
+      for(const point of [keeper,l.exit])assert(reachable.has(Dungeon.key(point.x,point.y)));
+      assert(!l.props.some(t=>t.type==="veil"||t.type==="rift"));
+      const run=Characters.validateRun(structuredClone(s),profiles);
+      assert.equal(run.level.realm,id);
+      const game=Expedition.create({current:()=>run,log(){},snapCamera(){}});
+      game.portal();
+      assert.equal(run.meta.realm,undefined);
+      assert.equal(run.meta.secret,false);
+      assert.deepEqual(run.level,s.meta.returnLevel);
+      Characters.validateRun(run,profiles);
+    }
+  }finally{DUNGEON_CONFIG.depths=saved;}
+});
+
+test("Campaign validation rejects unknown worlds, mutations, pets and encounters",()=>{
+  const s=stateFor("gruft");
+  for(const breakSave of [
+    t=>t.meta.realm="gods",t=>t.level.realm="other",
+    t=>t.level.enemies[0].affix="bogus",t=>t.level.enemies[0].strain="constructor",
+    t=>t.player.guard={...s.level.start,kind:"rat",pet:"head",hp:2},
+    t=>t.level.props.push({...s.level.start,type:"wonder",site:"__proto__"})
+  ]){
+    const t=structuredClone(s);breakSave(t);
+    assert.throws(()=>Characters.validateRun(t,profiles));
+  }
+});
+
+test("Rival kills promote an elite, a wounded creature rallies and two neighbours can fuse",()=>{
+  const s=stateFor("abgruende"),p=s.player,l=s.level,a=runtime(s),sounds=[];
+  const e={...Expedition.front(p,2),kind:"sentinel",hp:17};
+  l.props=[];l.enemies=[e];l.items=[];l.traps=[];
+  for(let i=0;i<2;i++)a.clash(e,{...Expedition.front(p,3),kind:"rat",hp:1});
+  assert.equal(e.victories,2);assert.equal(e.growth,2);assert.equal(e.hp,31);
+  a.rand=()=>0;
+  const engine=Depths.create({current:()=>s,adventure:a,damage(){},log(){},sound:{play:k=>sounds.push(k)}});
+  const paths=Dungeon.distances(l,p.x,p.y);
+  s.turns=1;e.hp=2;
+  assert(engine.shift(e,paths,true));assert(e.called);
+  assert(l.enemies.some(t=>t.kind==="skeleton"));
+  const one={...Expedition.front(p,2),kind:"rat",hp:5};
+  const two={...Expedition.front(p,3),kind:"slime",hp:11};
+  s.turns=4;l.enemies=[one,two];
+  assert(engine.shift(one,paths,true));assert(one.fused);assert.equal(two.hp,0);
+  assert.deepEqual(sounds,["rally","fuse"]);
+  Characters.validateRun(s,profiles);
+});
+
+test("The cabinet fills without duplicates, persists discoveries and never grants divine progress to normal heroes",()=>{
+  const store=new Map(),storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+  const open=(divine=false)=>Cabinet.create(divine?"god":"regular",divine,()=>{},{play(){}},storage);
+  const c=open(),s=stateFor();
+  assert.equal(open(true).d.finds.size,100);
+  assert.equal(c.d.finds.size,0);
+  c.scan({kind:"troll",affix:"brood"});c.swing("sword");c.death("Eine Falle");
+  c.find(s,"wonder","eye");
+  open().find(s,"wonder","eye");
+  assert.equal(open().d.finds.size,1);
+  for(let i=0;i<110;i++){s.depth++;c.find(s,"wonder","eye");}
+  c.select("Archivar der Verdammten");
+  const saved=open();
+  assert.equal(saved.d.finds.size,100);assert(saved.d.mutants.has("troll/brood"));
+  assert.equal(saved.d.swings.sword,1);assert.equal(saved.d.deaths.Falle,1);
+  assert.equal(saved.title,"Archivar der Verdammten");
+  assert.equal(saved.d.legends.size,0);
+});
+
+test("Bosses react to sounds, mirror the previous weapon and split only after death",()=>{
+  const s=stateFor("abgruende"),p=s.player,l=s.level,a=runtime(s),hits=[],sounds=[];
+  const engine=Depths.create({current:()=>s,adventure:a,damage:n=>hits.push(n),log(){},
+    sound:{play:id=>sounds.push(id)},collection:{archive:{kill(){}}}});
+  const e={...Expedition.front(p),kind:"troll",hp:8,affix:"blind"};
+  l.props=[];l.traps=[];l.items=[];l.enemies=[e];
+  const paths=Dungeon.distances(l,p.x,p.y);
+  s.turns=3;
+  assert(engine.shift(e,paths,true));assert.equal(hits.length,0);
+  l.noiseUntil=3;
+  assert(engine.shift(e,paths,true));assert.deepEqual(hits,[4]);
+  e.affix="double";s.turns=4;
+  engine.shift(e,paths,true);assert.equal(hits.at(-1),3);
+  e.affix="mirror";s.turns=5;p.weapon="sword";
+  engine.shift(e,paths,true);
+  s.turns=6;p.weapon="hand";
+  assert(engine.shift(e,paths,true));assert.equal(sounds.at(-1),"sword");
+  assert.equal(e.echo,"hand");
+  delete e.echo;e.affix="eater";
+  const meal={...Expedition.front(p,2),hp:5,kind:"rat"};
+  l.enemies.push(meal);
+  assert(engine.shift(e,paths,true));assert.equal(e.hp,13);assert.equal(meal.hp,0);
+  e.affix="shards";e.hp=0;engine.fallen(e);
+  assert.equal(l.enemies.filter(t=>t.fragment).length,3);
+  e.affix="brood";engine.fallen(e);
+  assert.equal(l.enemies.filter(t=>t.kind==="swarm").length,5);
+  e.affix="rot";engine.trail(e,e);
+  assert(l.props.some(t=>t.type==="gas"&&t.ttl===4));
+  Characters.validateRun(s,profiles);
+});
+
+test("A refused offering leaves the encounter in place, success consumes it and grants sound and loot",()=>{
+  const s=stateFor(),t={type:"wonder",site:"dealer",...s.level.start},sounds=[],prizes=[];
+  s.level.props.push(t);
+  const engine=Depths.create({current:()=>s,adventure:runtime(s),log(){},damage:n=>s.player.health-=n,
+    sound:{play:k=>sounds.push(k)},collection:{archive:{unlock:(_,id)=>prizes.push(id),find(){}}}});
+  s.player.health=4;
+  engine.use(t);assert(s.level.props.includes(t));assert.equal(prizes.length,0);
+  s.player.health=5;
+  engine.use(t);assert(!s.level.props.includes(t));assert.equal(s.player.health,1);
+  assert.equal(s.player.hearts,2);assert.equal(s.player.potions,5);
+  assert.deepEqual(sounds,["wonder-dealer"]);assert.deepEqual(prizes,["dealer"]);
 });

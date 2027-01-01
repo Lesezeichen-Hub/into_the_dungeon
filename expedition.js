@@ -55,6 +55,7 @@
       }
       if(!t)return;
       const e={kind,x:t.x,y:t.y,hp:bestiary[kind].hp+(m.mode==="endless"?s.depth*2:0)};
+      if(m.mode!=="editor")Depths.mark(s,e,l.enemies.length);
       if(l.enemies.length>=500){
         const index=l.enemies.findIndex(o=>o.hp<=0);
         if(index<0)return;
@@ -124,7 +125,7 @@
       const s=current(),m=s.meta;
       if(m.secret){
         s.level=m.returnLevel;Object.assign(s.player,m.home);
-        delete m.returnLevel;delete m.home;delete m.law;m.secret=false;m.lure=null;
+        delete m.returnLevel;delete m.home;delete m.law;delete m.realm;m.secret=false;m.lure=null;
         for(const g of guards(s))Object.assign(g,{x:s.player.x,y:s.player.y});
         snapCamera();
         log("Wieder im alten Gewölbe.");
@@ -239,9 +240,12 @@
     }
     function clash(attacker,target){
       const s=current();
-      const amount=bestiary[attacker.kind].damage+(s.meta.mode==="endless"?Math.floor(s.depth/2):0);
+      const amount=bestiary[attacker.kind].damage+(attacker.victories||0)+(s.meta.mode==="endless"?Math.floor(s.depth/2):0);
       target.hp-=amount;
-      if(target.hp<=0)death(target,false);
+      if(target.hp<=0){
+        death(target,false);
+        Depths.promote(attacker,log,sound);
+      }
       return amount;
     }
     function trapCheck(){
@@ -299,7 +303,8 @@
         if((t.type==="shift"&&turns%8===0)||(t.type==="rubble"&&isFloor(l,t.x,t.y)&&turns%15===0))collapse(t);
         if(["fire","gas"].includes(t.type)){
           if(distance(t,p)===0&&!(has("mask")&&t.type==="gas"))damage(3,features[t.type]+" · −3 LP.");
-          for(const e of l.enemies)if(e.hp>0&&distance(t,e)===0)strike(e,5);
+          for(const e of [...l.enemies])if(e.hp>0&&distance(t,e)===0&&
+            !(t.type==="fire"&&e.strain==="fiend")&&!(t.type==="gas"&&(e.strain==="pest"||e.affix==="rot")))strike(e,5);
         }
       }
       for(const g of guards(s)){
@@ -358,11 +363,11 @@
       }
       if(e.kind==="jaws"){
         const meal=l.enemies.find(v=>v.hp>0&&!boss(v.kind)&&distance(v,e)===1);
-        if(meal){e.hp+=meal.hp;meal.hp=0;e.growth=(e.growth||0)+1;log("Das Tausendmaul wächst.");return true;}
+        if(meal){e.hp+=meal.hp;meal.hp=0;Depths.promote(e,log,sound,true);log("Das Tausendmaul wächst.");return true;}
       }
       if(e.kind==="digger"&&turns%4===0){
         const corpse=l.props.find(t=>t.type==="corpse"&&distance(t,e)<5);
-        if(corpse){remove(corpse);spawn(corpse.kind??"skeleton",corpse);log("Der Totengräber ruft einen Toten.");return true;}
+        if(corpse){remove(corpse);spawn(corpse.kind??"skeleton",corpse);sound.play("raise");log("Der Totengräber ruft einen Toten.");return true;}
       }
       return false;
     }

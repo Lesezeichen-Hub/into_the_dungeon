@@ -60,7 +60,7 @@ window.DungeonSoundscape = (() => {
     const dark=l.phenomenon?.kind==="night"||floor.theme==="ink"&&!p.light;
     const threat=foe?Math.max(0,1-(foe.d-1)/5):0;
     const phenomenon=l.phenomenon?.kind;
-    return {kind,theme:floor.theme,foe,fire,door,threat,dark,health,phenomenon,
+    return {kind,theme:floor.theme,realm:l.realm,foe,fire,door,threat,dark,health,phenomenon,
       buried:!!l.phenomenon?.buried,
       space:Math.min(1,(room.height-1)*.25+(l.upper?.2:0)),
       pressure:Math.max(threat*.74,Math.max(0,1-health)*.56,dark?.55:0)};
@@ -119,6 +119,7 @@ window.DungeonSoundscape = (() => {
   };
   const omens={moon:"howl",hunt:"march",gold:"coins",rain:"bones",parade:"organ",
     night:"murmur",hunger:"growl",grave:"knock",skin:"pulse"};
+  const realmSounds={gods:"bones",skin:"pulse",fair:"coins",gears:"anvil",unborn:"murmur",garden:"swarm",reverse:"howl"};
 
   function phrase(emit,name,root){
     const side=pick([-1,1]);
@@ -373,7 +374,7 @@ window.DungeonSoundscape = (() => {
       }
       if(next===scene)return;
       const now=context.currentTime;
-      const fresh=!scene||scene.theme!==next.theme||scene.phenomenon!==next.phenomenon;
+      const fresh=!scene||scene.theme!==next.theme||scene.realm!==next.realm||scene.phenomenon!==next.phenomenon;
       if(fresh||next.kind!==scene.kind){
         eventAt=fresh?now+.85:Math.min(eventAt,now+range(.45,1.4));
         if(fresh){
@@ -433,7 +434,7 @@ window.DungeonSoundscape = (() => {
       }
       if(now>=phraseAt){
         const omen=scene.phenomenon==="grave"&&!scene.buried?"march":omens[scene.phenomenon];
-        const room=rooms[kind]??pick(["march","murmur","swarm","howl"]);
+        const room=realmSounds[scene.realm]??rooms[kind]??pick(["march","murmur","swarm","howl"]);
         phrase(ambient,omenNext&&omen?omen:room,root);
         omenNext=!omenNext;
         phraseAt=now+range(6.6,10.4)-pressure*1.5;

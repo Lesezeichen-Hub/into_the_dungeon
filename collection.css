@@ -17,6 +17,17 @@
 #collection .quiet:enabled:hover { border-color: #d1a569; background-color: #342b22; }
 #collection .quiet:disabled { cursor: default; color: #b6ac98; }
 #collection-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
+.cabinet-grid,.curio-shelf { display:grid; gap:7px; margin:10px 0; grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr)); }
+.cabinet-grid article,.curio-shelf div { background:linear-gradient(135deg,#251d28,#17151b); border:1px solid #554235; padding:8px; color:var(--gold); }
+#collection-body .cabinet-grid canvas { float:left; width:60px; margin-right:6px; }
+.cabinet-grid small { display:block; margin:5px 0; }
+.mutation-preview { display:flex; align-items:center; gap:4px; color:#e4d7bc; margin-bottom:5px; }
+.mutation-preview span { overflow-wrap:anywhere; }
+.cabinet-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-top:10px; }
+.curio-shelf { grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); }
+.curio-shelf div { display:grid; place-items:center; text-align:center; min-height:86px; overflow-wrap:anywhere; }
+#collection-body .curio-shelf canvas { width:52px; }
+.cabinet-grid canvas,.curio-shelf canvas { image-rendering:pixelated; }
 #collection-nav button { min-width:0; overflow-wrap:anywhere; }
 #collection-nav small, #collection .monster-detail small, #collection .deeds small { color: var(--gold); }
 #collection-nav button { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; column-gap: 8px; }
@@ -101,7 +112,7 @@
   #collection[open] { padding: 12px; gap: 10px; }
   #collection-nav { grid-template-columns:repeat(3,minmax(0,1fr)); }
   #collection #collection-nav .quiet { font-size:11px; padding:4px 2px; }
-  #collection-nav button:last-child { grid-column:span 3; }
+  #collection-nav button:last-child { grid-column:1/-1; }
   .trophy-wall, .seal-grid, .mask-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .mastery-grid { grid-template-columns:1fr; }
   .rank-list span { display:block; margin:4px 0; }

@@ -1,5 +1,5 @@
 // A separate, non-combat raycaster. No dungeon turns, physics or save writes.
-window.TrophyHall=function(body,collection,player,sound){
+window.TrophyHall=function(body,collection,player,sound,extra){
   "use strict";
   const {data}=collection,{legacy}=data;
   const {mounts,looks,sigils}=DungeonRenderer.collectionArt;
@@ -15,7 +15,7 @@ window.TrophyHall=function(body,collection,player,sound){
     {name:"Relikte",color:"#c89bff",items:[
       ...Object.entries(Milestones.treasures).map(([id,title])=>[title,images[id],legacy.treasures.includes(id)]),
       ...Milestones.relics.map(id=>[Chronicle.items[id][0],Visions.icon(id),legacy.relics.includes(id)])
-    ]}
+    ]},...(extra??[])
   ];
   function make(tag,cls,text,parent=body){
     const e=document.createElement(tag);e.className=cls;
@@ -69,7 +69,8 @@ window.TrophyHall=function(body,collection,player,sound){
     return {image:c,item};
   }
   // Opposite faces of a shared wall carry different exhibits.
-  const key=(x,y,face)=>(y*20+x)*4+face;
+  const extent=wings.length*6;
+  const key=(x,y,face)=>(y*(extent+1)+x)*4+face;
   for(const [i,wing] of wings.entries()){
     const x=i*6;
     plain.push(wall(wing.color));
@@ -81,10 +82,10 @@ window.TrophyHall=function(body,collection,player,sound){
       tiles.set(key(x+u,y,face),wall(wing.color,item));
     });
   }
-  const open=(x,y)=>x>0&&x<18&&y>0&&y<10&&(x%6!==0||y===5);
+  const open=(x,y)=>x>0&&x<extent&&y>0&&y<10&&(x%6!==0||y===5);
   const position={x:3.5,y:2.5,a:0};
   let from={...position},since=0,frame,closed=false,active=-1;
-  function wingAt(x){return Math.min(2,Math.floor(x/6));}
+  function wingAt(x){return Math.min(wings.length-1,Math.floor(x/6));}
   function go(i){
     cancelAnimationFrame(frame);
     Object.assign(position,{x:3.5+i*6,y:2.5,a:0});from={...position};since=0;
@@ -93,7 +94,7 @@ window.TrophyHall=function(body,collection,player,sound){
   for(const [i,wing] of wings.entries()){
     const count=wing.items.filter(item=>item[2]).length;
     const b=make("button","quiet",wing.name+" "+count+"/"+wing.items.length,shortcuts);
-    b.type="button";b.onclick=()=>go(i);
+    b.type="button";b.onclick=()=>{sound.play("equip");go(i);};
   }
   function move(key){
     const now=performance.now();
@@ -157,7 +158,7 @@ window.TrophyHall=function(body,collection,player,sound){
       const sx=rx<0?-1:1,sy=ry<0?-1:1;
       let mx=Math.floor(x),my=Math.floor(y);
       let dist=0,face;
-      for(let i=0;i<34;i++){
+      for(let i=0;i<extent+12;i++){
         const a=rx?(mx+(sx>0?1:0)-x)/rx:Infinity;
         const b=ry?(my+(sy>0?1:0)-y)/ry:Infinity;
         if(a<b){mx+=sx;dist=a;face=sx>0?1:3;}
@@ -176,11 +177,12 @@ window.TrophyHall=function(body,collection,player,sound){
         caption.textContent=item?(item[2]?"✦ ":"Noch verborgen · ")+item[0]:"Der Durchgang liegt in der Mitte der Seitenwand.";
       }
     }
-    ctx.fillStyle="#130f1fe8";ctx.fillRect(w-64,5,59,35);
-    for(let a=1;a<18;a++)for(let b=1;b<10;b++)if(open(a,b)){
-      ctx.fillStyle="#775657";ctx.fillRect(w-63+a*3,6+b*3,3,3);
+    const left=w-extent*2-6;
+    ctx.fillStyle="#130f1fe8";ctx.fillRect(left,5,extent*2+2,35);
+    for(let a=1;a<extent;a++)for(let b=1;b<10;b++)if(open(a,b)){
+      ctx.fillStyle="#775657";ctx.fillRect(left+a*2,6+b*3,2,3);
     }
-    ctx.fillStyle="#ffe699";ctx.fillRect(w-64+x*3,5+y*3,3,3);ctx.fillRect(w-64+x*3+dx*3,5+y*3+dy*3,2,2);
+    ctx.fillStyle="#ffe699";ctx.fillRect(left+x*2-1,5+y*3,3,3);ctx.fillRect(left+x*2+dx*3,5+y*3+dy*3,2,2);
     if(t<1)frame=requestAnimationFrame(render);
   }
   go(0);

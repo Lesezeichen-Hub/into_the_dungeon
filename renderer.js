@@ -9,6 +9,7 @@
     iron: { stone: [103, 101, 125], floor: [82, 77, 97], dark: [20, 19, 34], warm: [1.36, .86, .65] },
   };
   const sizes = {
+    veil:[1.2,1.48],wonder:[1.04,1.08],
     torch: [.44, .93], chest: [.69, .48], open: [.69, .52], trap: [.78, .23], sprung: [.78, .15],
     exit: [.88, .97], rat: [.62, .43], skeleton: [.74, .91], slime: [.76, .64], sentinel: [.8, .96], boss: [.96, 1.09],
   };
@@ -452,6 +453,7 @@
       const { width, height } = this.canvas;
       const { data } = this.frame;
       const palette = palettes[level.theme];
+      const mural=DepthArt.mural(level.realm);
       const realm = realms[level.theme];
       const ink = level.theme === "ink";
       const cursed = level.theme === "gallows";
@@ -608,6 +610,10 @@
               const tint=Math.min(.91,.18+.5/wall.distance+wallWarmth*flicker);
               data[index]*=tint*.75;data[index+1]*=tint;data[index+2]*=tint*1.14;
             }
+            if(mural&&(wall.mx+wall.my)%3===0&&fullV>>6===Math.max(0,ceiling-2)){
+              const k=(v*64+wall.u)*4;
+              if(mural[k+3])paint(index,mural,k,(.88+.12*Math.sin(phase))*(1-wallFog*.8)*wallTexture[v*64+wall.u]);
+            }
             if(scars&&fullV>=(ceiling-1)*64)markPixel(index,scars[v*64+wall.u]);
             continue;
           }
@@ -702,7 +708,7 @@
       if(event==="moon")for(let i=0;i<data.length;i+=4){
         data[i]=data[i]*1.18+13;data[i+1]*=.62;data[i+2]*=.74;
       }
-      if(flesh){
+      if(flesh||level.feeding){
         // The chamber breathes in sync with its heart.
         for(let y=0;y<height;y++)for(let x=0;x<width;x++){
           const i=(y*width+x)*4;
@@ -713,6 +719,17 @@
         }
       }
       ctx.putImageData(this.frame, 0, 0);
+      if(level.feeding){
+        const bite=level.feeding%3===1?10:0;
+        for(let x=0;x<width;x+=10){
+          const size=7+bite+Math.round(4*Math.sin(x*.17+now*.004));
+          for(const y of [0,height-1]){
+            ctx.fillStyle="#75172f";ctx.fillRect(x,y,10,y?-size:size);
+            ctx.fillStyle="#ffd2a1";
+            for(let i=0;i<8;i++)ctx.fillRect(x+i,y+(y?-size:size),1,(y?-1:1)*(11-Math.abs(4-i)*2));
+          }
+        }
+      }
       const enemies = windingUp ? attack.enemies : level.enemies;
       const points = [];
       if (attack) {
@@ -749,7 +766,7 @@
         ...(motion.throwing?.fragments ?? []),
         ...impacts.visible,
         ...(guard && (guard.x !== player.x || guard.y !== player.y) ? [{
-          sprite: guard.kind, ally: true,
+          sprite: guard.kind, ally: true,pet:guard.pet,
           x: guard.x + (bite ? (bite.x - guard.x) * pulse * .32 : 0),
           y: guard.y + (bite ? (bite.y - guard.y) * pulse * .32 : 0),
         }] : []),
@@ -762,7 +779,7 @@
       let visibleBoss=null;
       for (const object of objects) {
         const xray=(object.hp>0||object.debris==="enemy")&&!object.ally&&state.meta.gear.includes("eye");
-        const luminous=["torch","glowcap","greatCap","cap","fire","forge"].includes(object.sprite);
+        const luminous=object.site||["torch","glowcap","greatCap","cap","fire","forge"].includes(object.sprite);
         if(!xray&&night&&!luminous&&object.distance>2.2&&!object.ally&&
             (this.lightGrid[Math.round(object.y)]?.[Math.round(object.x)]??0)<.24){
           if(object.hp>0&&!object.lower){
@@ -806,6 +823,10 @@
         }
         const lunge=object.hp&&!object.ally?Visions.lunge(object,now):0;
         if(MythArt.sprites[object.sprite])sprite=MythArt.frame(object.sprite,now+object.x*55,lunge);
+        if(object.site||object.pet)sprite=DepthArt.site(object.site??object.pet,now);
+        if(object.affix||object.strain||object.fused||object.victories||object.native||object.necro)sprite=DepthArt.mutant(sprite,object);
+        if(object.fragment){wide*=.62;tall*=.62;}
+        if(object.site==="bars"||object.site==="maw"){wide*=1.6;tall*=1.3;}
         const grow=1+.22*lunge+Math.min(.6,(object.growth||0)*.14)+(object.kind==="cathedral"?.1*pulseLight:0);
         if(object.sprite==="fire"||object.sprite==="gas") tall*=1+.17*Math.sin(now/120+object.x);
         if(object.sprite==="gullet"||object.sprite==="jawsGate"){
@@ -819,6 +840,8 @@
         const spriteHeight = scale * tall / object.distance;
         const left = screenX - spriteWidth / 2;
         let bob=object.sprite==="leviathan"?.11*Math.sin(now*.003+object.y):-(object.lift??0);
+        if(object.site==="eye")bob-=.48;
+        if(object.pet==="head")bob-=.25+.06*Math.sin(now*.005);
         if(object.sprite==="weaver")bob-=.42+.54*Math.sin(now*.0018+object.y);
         else if(object.sprite==="hammer")bob+=.45*Math.sin(now*.005+object.y);
         else if(object.sprite==="hangingBook"||object.sprite==="cocoon")bob+=.19*Math.sin(now*.002+object.y);
@@ -1086,7 +1109,7 @@
         }
       }
       for(const t of level.props)if(t.type==="forge"||level.seen[t.x+","+t.y]){
-        const color=({forge:"#ff6528",trader:"#ffe359",altar:"#ec448a",key:"#ffcc61",door:"#f9af76",rift:"#8d72ff",water:"#50bfd0",gate:"#9a7863"})[t.type];
+        const color=({veil:"#39ffe3",wonder:"#ff60b2",forge:"#ff6528",trader:"#ffe359",altar:"#ec448a",key:"#ffcc61",door:"#f9af76",rift:"#8d72ff",water:"#50bfd0",gate:"#9a7863"})[t.type];
         if(color)tile(t.x,t.y,color,1);
       }
       if(state.meta.gear.includes("eye"))for(const e of level.enemies)if(e.hp>0)tile(e.x,e.y,"#ff4172",1);

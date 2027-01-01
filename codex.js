@@ -337,6 +337,11 @@
         }
       }
       if(tab==="field"){
+        if(s.meta.realm)para(Depths.realms[s.meta.realm][5]);
+        for(const e of s.level.enemies){
+          const rule=Depths.mutations[e.affix]??Depths.strains[e.strain];
+          if(rule&&e.hp>0&&Math.hypot(s.player.x-e.x,s.player.y-e.y)<=6)para(enemyName(e)+" · "+rule[1]);
+        }
         const event=s.level.phenomenon;
         if(event){
           const [name,detail]=Phenomena.all[event.kind];
@@ -349,7 +354,7 @@
         for(const [type,title] of Object.entries(features)){
           if(!a.nearby(type))continue;
           const row=node(pages,"article",undefined,"entry");
-          node(row,"b",title);
+          node(row,"b",type==="wonder"||type==="veil"?"E · "+Depths.title(a.nearby(type)):title);
           if(type==="trader")button(row,"Handeln",()=>open("trade"));
           if(type==="forge")button(row,"Schmieden",()=>open("forge"));
           if(actions[type])action(row,actions[type],()=>a.useSite(type));

@@ -11,6 +11,26 @@ window.createGameAudio = function createGameAudio(storageKey) {
   let volume = Number(slider.value);
   let ambience = Number(atmosphere.value);
   const recent = new Map();
+  // Environmental gesture, then a short pitched signature for each discovery.
+  const cues={
+    evolve:["growl",98,147,196],rally:["squeak",554,440],raise:["choir",82,98,165],
+    fuse:["gurgle",174,117,73],legend:["bell",294,440,587,880],curio:["drop",659,988],
+    "pet-head":["breath",207,123],"pet-chest":["cutlery",392,587],
+    "strain-albino":["drop",494,740],"strain-crystal":["crack",784,1046],
+    "strain-fiend":["growl",130,98],"strain-pest":["gurgle",220,110],"strain-shade":["whisper",277,196],
+    "mut-double":["growl",147,156,98],"mut-undying":["choir",98,147,196,233],
+    "mut-brood":["rustle",466,415,370],"mut-blind":["knock",131,123],
+    "mut-eater":["gurgle",185,98],"mut-shards":["crack",880,1175,698],
+    "mut-mirror":["bell",494,740,494],"mut-rot":["breath",196,139,92],
+    "wonder-dealer":["gurgle",330,247],"wonder-eye":["scrape",740,784],
+    "wonder-throne":["bell",147,220,294],"wonder-door":["creak",110,82],
+    "wonder-demon":["whisper",277,196,131],"wonder-twins":["choir",311,622,311],
+    "wonder-bars":["chains",73,82],"wonder-supper":["cutlery",392,349,330],
+    "wonder-maw":["growl",98,73],"world-gods":["bell",98,147,196,185],
+    "world-skin":["gurgle",98,104,130],"world-fair":["squeak",554,415,659,622,440],
+    "world-gears":["chains",131,262,131,392],"world-unborn":["paper",233,349,466,698],
+    "world-garden":["rustle",392,494,659],"world-reverse":["choir",587,440,294,220,147]
+  };
 
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -191,6 +211,12 @@ window.createGameAudio = function createGameAudio(storageKey) {
     const tone = (hz, end, length, level, offset = 0, type = "sine") =>
       voice(type, hz, end, length, level, delay + offset);
     const notes = (pitches, spacing) => pitches.forEach((hz, i) => chime(hz, .105, .68, delay + i * spacing));
+    if(Object.hasOwn(cues,event)){
+      const [gesture,...pitches]=cues[event];
+      DungeonSoundscape.gesture(voice,gesture,0,.8);
+      notes(pitches,event.startsWith("world-")?.175:.092);
+      return;
+    }
     switch (event) {
       case "scream":
         burst(840,3800,.69,.15,0,.13);

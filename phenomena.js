@@ -93,7 +93,9 @@ window.Phenomena=(()=>{
     for(const e of event.buried){
       const t=spots.shift();
       if(!t)break;
-      ground.enemies.push({kind:e.kind,hp:e.hp,x:t.x,y:t.y,...(e.variant?{variant:e.variant}:{})});
+      const risen={kind:e.kind,hp:e.hp,x:t.x,y:t.y,...(e.variant?{variant:e.variant}:{})};
+      Depths.mark(s,risen,ground.enemies.length);
+      ground.enemies.push(risen);
     }
     delete event.buried;
     sound.play("scream");
@@ -135,7 +137,7 @@ window.Phenomena=(()=>{
         const meal=prey.find(t=>t.hp>0&&t.hp<e.hp&&Math.abs(t.x-e.x)+Math.abs(t.y-e.y)===1);
         if(!meal)continue;
         e.hp+=meal.hp;
-        e.growth=(e.growth??0)+1;
+        Depths.promote(e,log,sound,true);
         meal.hp=0;
         death(meal,false);
         sound.play("bite");log(bestiary[e.kind].name+" verschlingt "+bestiary[meal.kind].name+" und wächst.");

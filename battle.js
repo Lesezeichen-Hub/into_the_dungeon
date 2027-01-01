@@ -217,7 +217,7 @@
     ctx.fillStyle="#ffcf83";ctx.textAlign="center";ctx.font="bold 13px Georgia";
     ctx.fillText(name(s,e),c,31,w);
     ctx.fillStyle="#e9dcc0";ctx.font="10px monospace";
-    ctx.fillText(entries[identify(s,e)].name+"  "+e.hp+" / "+max+" LP",c,42,w);
+    ctx.fillText(Depths.label(e)+entries[identify(s,e)].name+"  "+e.hp+" / "+max+" LP",c,42,w);
     ctx.fillStyle="#4a232b";ctx.fillRect(x,45,w,4);
     ctx.fillStyle="#ffe285";ctx.fillRect(x,45,Math.round(w*Math.min(1,(e.hp+loss)/max)),4);
     ctx.fillStyle="#b91b43";ctx.fillRect(x,45,Math.round(w*e.hp/max),4);
