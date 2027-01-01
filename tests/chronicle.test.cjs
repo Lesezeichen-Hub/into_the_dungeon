@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 global.window = global;
+require("../sanctums.js");
+require("../boss-entrance.js");
 for (const name of ["config", "dungeon", "myths", "forge", "chronicle", "depths", "phenomena", "milestones", "collection", "combat", "characters", "expedition", "impacts","cabinet"]) require("../" + name + ".js");
 const profiles = Dungeon.normalizeProfiles(DUNGEON_CONFIG);
 test("Wurzeldom has connected aisles and a clear central nave at all heights",()=>{
@@ -112,6 +114,92 @@ test("All eight saga floors place an accessible named boss, including the oracle
     }
   }
   assert.deepEqual(found,new Set(Object.keys(Myths.all)));
+});
+test("Myth domains keep the boss in sight, the side passages connected and their layout on reload",()=>{
+  const profile=profiles.sanctums;
+  assert.deepEqual(new Set(profile.floors.map(f=>f.sanctum)),new Set(Object.keys(Myths.all)));
+  for(const [depth,f] of profile.floors.entries())for(let i=0;i<10;i++){
+    const s=stateFor("sanctums","Domain"+i,i%2?"normal":"divine");
+    s.depth=depth;
+    const floor=Chronicle.floorFor(profile,s);
+    const l=s.level=Chronicle.decorate(s,Dungeon.generate(floor,s.seed,depth));
+    const {x,y}=l.start;
+    Object.assign(s.player,l.start);
+    Phenomena.prepare(s);
+    Depths.prepare(s);
+    const plan=Sanctums.plans[f.boss];
+    assert.equal(Dungeon.entrance(floor).height,plan.height);
+    assert.equal(l.sanctum,f.boss);
+    assert(plan.rows.every(row=>row.length===11));
+    const e=l.enemies.find(t=>t.kind===f.boss);
+    assert.deepEqual([e.x,e.y],[x,y-plan.dais]);
+    for(let j=y;j>e.y;j--){
+      assert(Dungeon.isFloor(l,x,j));
+      assert(![...l.props,...l.enemies,...l.items,...l.traps].some(t=>Dungeon.at(t,x,j)),f.name);
+    }
+    const reach=Dungeon.distances(l,x,y);
+    assert.equal(reach.size,l.grid.flat().filter(n=>!n).length,f.name);
+    for(const t of [e,l.exit,...l.items,...l.torches,...l.traps])assert(reach.has(Dungeon.key(t.x,t.y)));
+    assert.deepEqual(Characters.validateRun(structuredClone(s),profiles).level,l);
+  }
+});
+test("A cinematic starts only for an exposed living boss and is remembered across save/load",()=>{
+  const s=stateFor("sanctums"),l=s.level,p=s.player,e=l.enemies[0];
+  const blocked=(x,y)=>l.props.some(t=>t.type==="door"&&Dungeon.at(t,x,y));
+  const find=()=>BossEntrance.find(s,blocked);
+  assert(BossEntrance.duration>=3000&&BossEntrance.duration<=5000);
+  assert.equal(find(),e);
+  p.dir=1;
+  assert.equal(find(),undefined);
+  p.dir=0;
+  l.props.push({x:p.x,y:p.y-2,type:"door"});
+  assert.equal(find(),undefined);
+  l.props.pop();
+  l.grid[p.y-2][p.x]=1;
+  assert.equal(find(),undefined);
+  l.grid[p.y-2][p.x]=0;
+  e.announced=true;
+  const restored=Characters.validateRun(JSON.parse(JSON.stringify(s)),profiles);
+  assert.equal(BossEntrance.find(restored,blocked),undefined);
+  delete e.announced;
+  e.hp=0;
+  assert.equal(find(),undefined);
+  e.hp=1;e.kind="rat";
+  assert.equal(find(),undefined);
+  e.kind="god";p.dir=2;
+  e.y=p.y-1;
+  assert.equal(find(),e);
+});
+test("Each domain opens with the correct cinematic, including at night",()=>{
+  for(const [depth,f] of profiles.sanctums.floors.entries()){
+    const s=stateFor("sanctums");
+    s.depth=depth;
+    s.level=Chronicle.decorate(s,Dungeon.generate(f,s.seed,depth));
+    s.level.phenomenon={kind:"night",turns:0};
+    assert.equal(BossEntrance.find(s,()=>false).kind,f.boss);
+  }
+});
+test("Baphomet's pews leave side aisles and a usable altar. Special modes keep their own maps",()=>{
+  const s=stateFor("sanctums"),l=s.level,{x,y}=l.start;
+  for(const sign of [-1,1])for(const d of [2,4,6]){
+    assert(!Dungeon.isFloor(l,x+sign,y-d));
+    assert(!Dungeon.isFloor(l,x+2*sign,y-d));
+    assert(Dungeon.isFloor(l,x+3*sign,y-d));
+    assert(Dungeon.isFloor(l,x+sign,y-d+1));
+  }
+  const altar=l.props.find(t=>t.type==="altar");
+  assert(Dungeon.at(altar,x,y-9));
+  s.player.y=y-8;
+  runtime(s).useSite("altar");
+  assert(!l.props.includes(altar));
+  assert.equal(s.player.health,20);
+  assert.throws(()=>Characters.validateRun({...s,level:{...l,sanctum:"krampus"}},profiles));
+  for(const mode of ["editor","arena","endless"]){
+    s.meta=Chronicle.newMeta(mode,false,s.seed,null);
+    assert.equal(Chronicle.floorFor(profiles.sanctums,s).sanctum,undefined);
+  }
+  s.meta.secret=true;
+  assert.equal(Chronicle.floorFor(profiles.sanctums,s).sanctum,undefined);
 });
 test("Visitors appear in established profiles and every endless tour has a tentacle boss floor",()=>{
   for(const [id,floors] of Object.entries(DUNGEON_CONFIG.encounters)){

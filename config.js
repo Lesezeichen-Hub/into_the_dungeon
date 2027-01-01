@@ -11,6 +11,20 @@ window.DUNGEON_CONFIG = {
     tiefen:{2:"krampus",5:"fenrir"},nachtlande:{2:"medusa",5:"minotaur",9:"baphomet"}
   },
   profiles: {
+    sanctums:{
+      name:"Domänen der Mythen",
+      description:"Acht Bossdomänen vom Kirchenschiff bis zum Sternenschrein. Im Gottmodus kannst du die Startebene wählen.",
+      health:44,potions:4,heal:16,rest:16,
+      floors:[
+        ["Kathedrale des Baphomet","baphomet"],["Krampus’ Almhütte","krampus"],
+        ["Steinbruch des Bergtrolls","troll"],["Jagdhain des Zentauren","centaur"],
+        ["Skulpturengarten der Medusa","medusa"],["Labyrinth des Minotaurus","minotaur"],
+        ["Fenrirs Frostpass","fenrir"],["Sternenschrein des Tiefenorakels","oracle"]
+      ].map(([name,boss],i)=>({
+        name,boss,sanctum:true,theme:"iron",width:21,height:21,rooms:4,loops:6,monsters:5+i,treasures:6,
+        traps:2+Math.floor(i/2),torches:9,enemies:["rat","skeleton","slime","sentinel"],weapon:["axe","spear"][i]
+      }))
+    },
     abgruende:{
       name:"Zehn Abgründe",
       description:"Durch Fleischkathedrale, Kristallmine und Sternenwarte bis in den Schlund. Auf jeder Ebene wartet ein anderes Unheil.",

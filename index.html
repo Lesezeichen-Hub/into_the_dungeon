@@ -11,6 +11,7 @@
   <script defer src="config.js"></script>
   <script defer src="dungeon.js"></script>
   <script defer src="myths.js"></script>
+  <script defer src="sanctums.js"></script>
   <script defer src="forge.js"></script>
   <script defer src="chronicle.js"></script>
   <script defer src="depths.js"></script>
@@ -23,8 +24,10 @@
   <script defer src="codex.js"></script>
   <script defer src="combat.js"></script>
   <script defer src="battle.js"></script>
+  <script defer src="boss-entrance.js"></script>
   <script defer src="impacts.js"></script>
   <script defer src="architecture.js"></script>
+  <script defer src="sanctum-art.js"></script>
   <script defer src="myth-art.js"></script>
   <script defer src="living.js"></script>
   <script defer src="vaults.js"></script>
@@ -68,6 +71,7 @@
         <section class="viewport" aria-label="Dungeon">
           <div class="scene">
             <canvas id="view" width="480" height="270" tabindex="0" role="img" aria-label="Egoansicht des Dungeons"></canvas>
+            <button type="button" class="quiet" id="skip-entrance" hidden>Überspringen <kbd>Esc</kbd></button>
             <div class="viewport-bar">
               <b id="region">Die Vorkammer</b>
               <span id="depth">EBENE 01 / 04</span>
@@ -175,6 +179,7 @@
       </div>
       <label for="profile">Dungeon-Profil</label><select id="profile"></select>
       <label for="mode">Spielmodus</label><select id="mode"></select>
+      <label for="domain" hidden>Startebene</label><select id="domain" hidden disabled></select>
       <p id="mode-detail"></p>
       <button type="button" class="quiet" id="build-map">Dungeon-Editor öffnen</button>
       <label class="check"><input type="checkbox" id="clock"> Weltuntergang in sieben Plagen</label>

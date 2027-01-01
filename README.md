@@ -284,6 +284,25 @@ Unter **Spiel einrichten → Dungeon-Profil → Zehn Abgründe** durchquerst du 
 | Umgekehrte Kathedrale | `inverted` | Kopfüber hängende Throne, umgedrehte Kreuze und eine Galerie |
 | Der Schlund | `gulletHall` | Enge, pulsierende Gänge und Zahnreihen im Gewebe |
 
+## Domänen der Mythen
+
+Beim ersten Sichtkontakt mit einem Boss läuft ein 4,6 Sekunden langer Kurzfilm. Die acht Mythenbosse haben eigene Auftritte, die übrigen Bosse erscheinen während einer Sonnenfinsternis. Mit **Esc** oder **Überspringen** beendest du die Szene sofort. Während des Films ruht der Kampf. Der Spielstand merkt sich pro Boss, ob der Auftritt bereits begonnen hat.
+
+Wähle unter **Spiel einrichten → Dungeon-Profil → Domänen der Mythen** eine Expedition durch acht Schauplätze. Im **Gottmodus** kannst du mit **Startebene** direkt zum gewünschten Boss springen. Die Seitengänge, Nebenräume und Funde variieren mit dem Startwert.
+
+| Ebene | Schauplatz | Besonderheiten |
+| --- | --- | --- |
+| 1 | Kathedrale des Baphomet | Spitzbögen, Fensterrose, Bankreihen und ein Opferaltar am Ende des roten Läufers. Mit **U** kannst du dort fünf LP gegen eine Gabe eintauschen. |
+| 2 | Krampus’ Almhütte | Holzbalken, verschneite Fenster, Geweihe, Schellen und ein Kamin. Die Seitenausgänge liegen hinter den Tischen. |
+| 3 | Steinbruch des Bergtrolls | Erzloren und Felswände mit glühenden Rissen |
+| 4 | Jagdhain des Zentauren | Lichtung mit Zielscheiben zwischen den Bäumen |
+| 5 | Skulpturengarten der Medusa | Versteinerte Opfer zwischen Marmorsäulen und Schlangenmosaiken |
+| 6 | Labyrinth des Minotaurus | Verwinkelte Gänge mit Doppelaxtreliefs und Stierhörnern |
+| 7 | Fenrirs Frostpass | Eis, Ketten und Nordlichter über den Gipfeln |
+| 8 | Sternenschrein des Tiefenorakels | Tentakel und ein gewaltiges Auge unter dem Sternenhimmel |
+
+Die Bänke und Tische lassen den Blick über die Einrichtung frei und blockieren den Weg. In eigenen Profilen aktiviert `sanctum: true` den Grundriss des unter `boss` gesetzten Mythenbosses ab 15 × 15 Feldern. Die Pläne stehen in `sanctums.js` und beginnen mit der Eingangsreihe.
+
 ## Sagenkrypten
 
 Unter **Spiel einrichten → Dungeon-Profil → Sagenkrypten** führt dich eine Expedition durch acht Bossräume. Vor einem Spezialangriff erscheint eine Warnung. Verlasse das anvisierte Feld, bis der Angriff vorbei ist. Die Streitaxt verbraucht zwei Züge und kann einem Boss Zeit zum Ausholen und Zuschlagen geben.

@@ -61,6 +61,32 @@
   const explosionMs = 680;
   let guardEffect = null;
   let stairTime = -Infinity;
+  let entrance=null;
+  const skip=$("skip-entrance");
+
+  function finishEntrance(){
+    if(!entrance)return;
+    entrance.stopSound?.();
+    entrance=null;
+    skip.hidden=true;
+    skip.parentElement.classList.remove("entering");
+    lastFrame=-Infinity;
+  }
+  skip.onclick=()=>{
+    finishEntrance();
+    $("view").focus({preventScroll:true});
+  };
+  // Menu buttons can leave the scene. Gameplay buttons must never spend a turn.
+  document.addEventListener("click",event=>{
+    if(!entrance||event.target.closest("#skip-entrance,.sound-controls"))return;
+    if(event.target.closest("button[data-action]")){
+      event.preventDefault();
+      event.stopPropagation();
+    }else if(event.target.closest("button"))finishEntrance();
+  },true);
+  document.addEventListener("visibilitychange",()=>{
+    if(entrance)entrance.last=null;
+  });
 
   const rules = () => profiles[state.profile];
   const floor = () => Chronicle.floorFor(rules(),state);
@@ -143,10 +169,10 @@
     reveal();
   }
 
-  function startGame(profile, seed, hero = newHero("Runa", "wanderer"),mode="normal",clock=false,map=null) {
+  function startGame(profile, seed, hero = newHero("Runa", "wanderer"),mode="normal",clock=false,map=null,depth=0) {
     hero.build=Chronicle.build(hero.build);
     state = {
-      profile, seed, config: JSON.stringify(profiles[profile]), depth: 0, turns: 0, status: "playing", log: [],
+      profile, seed, config: JSON.stringify(profiles[profile]), depth, turns: 0, status: "playing", log: [],
       meta:Chronicle.newMeta(mode,clock,seed,map?.tiles??null),
       player: { ...hero, bombs: 3, hearts: 1, owned: [...hero.owned], health: profiles[profile].health + stats(hero).health, gold: 0,
         potions: profiles[profile].potions + Number(hero.role === "wanderer"), weapon: "sword" },
@@ -190,6 +216,7 @@
   }
 
   function snapCamera() {
+    finishEntrance();
     stairTime=-Infinity;
     Visions.clear();
     Impacts.clear();
@@ -250,6 +277,7 @@
     if(state.status==="playing")depths.tick();
     if(state.status!=="playing")return;
     const nearby = distances(level, player.x, player.y, 5);
+    const arriving=BossEntrance.find(state,adventure.blocked);
     const lure=state.meta.lure;
     const trail=lure&&distances(level,lure.x,lure.y,10);
     for(const g of guards(state))window.Combat.guardTurn(state, nearby, (enemy, amount, move) => {
@@ -278,7 +306,7 @@
       .map(e=>({e,x:e.x,y:e.y}));
     for (const enemy of [...level.enemies]) {
       if(state.status!=="playing")break;
-      if (enemy.hp <= 0) continue;
+      if (enemy.hp <= 0 || enemy===arriving) continue;
       if (enemy.frozen) {
         if (--enemy.frozen === 0) delete enemy.frozen;
         continue;
@@ -692,7 +720,7 @@
   }
 
   function command(action) {
-    if (paused()) return;
+    if (paused()||entrance) return;
     sound.start();
     if (action === "map") {
       mapOpen = !mapOpen;
@@ -756,9 +784,6 @@
       activeFloor={...activeFloor,architecture:site?.architecture,name:site?.name??"Irrgarten der Verlorenen"};
     }
     const theme = activeFloor.theme;
-    if(leader&&Math.hypot(leader.x-player.x,leader.y-player.y)<6&&!leader.announced){
-      leader.announced=true;Visions.intro(enemyName(leader),leader.bossMark);sound.play(leader.affix?"mut-"+leader.affix:"doom");
-    }
     const events=[m.clock&&"Plagen "+m.curses.length+"/7",m.law,m.egg&&"Schlupf in "+m.egg].filter(Boolean);
     $("chronicle").hidden=!events.length;
     $("chronicle").textContent=events.join(" · ");
@@ -934,6 +959,17 @@
     if (openingEnding) $("restart").focus({ preventScroll: true });
     renderer.floor = activeFloor;
     renderer.drawMap(state, aim, area);
+    if(!entrance&&!thrown&&!aim&&status==="playing"){
+      const enemy=BossEntrance.find(state,adventure.blocked);
+      if(enemy){
+        enemy.announced=true;
+        const id=DungeonCollection.identify(state,enemy);
+        entrance={enemy,t:0,last:null,name:DungeonCollection.name(state,enemy),
+          label:Depths.label(enemy)+DungeonCollection.entries[id].name};
+        skip.hidden=false;
+        skip.parentElement.classList.add("entering");
+      }
+    }
     save();
   }
 
@@ -948,7 +984,7 @@
     }
     const hurt = Math.max(0, 1 - (now - hurtAt) / 270);
     if (guardEffect && now - guardEffect.start >= 540) guardEffect = null;
-    if (now - lastFrame < (movement || attackEffect || guardEffect || hurt || thrown || Impacts.active() || now-stairTime<500 ? 16 : 83)) return;
+    if (now - lastFrame < (entrance || movement || attackEffect || guardEffect || hurt || thrown || Impacts.active() || now-stairTime<500 ? 16 : 83)) return;
     lastFrame = now;
     if (movement) {
       const time = Math.max(0, Math.min(1, (now - movement.start) / motionDuration));
@@ -976,7 +1012,17 @@
       fragments: thrown.fragments,
     };
     const stair=Math.min(1,Math.max(0,(now-stairTime)/460));
-    renderer.draw(state, camera, now, { attack: attackEffect, hurt, aim, throwing, guardEffect,stair });
+    if(entrance&&!movement&&!attackEffect&&stair===1&&!document.hidden){
+      if(!entrance.started){
+        entrance.started=true;
+        collection.discover(state,entrance.enemy);
+        entrance.stopSound=sound.entrance(entrance.enemy);
+      }
+      entrance.t+=Math.max(0,now-(entrance.last??now))/BossEntrance.duration;
+      entrance.last=now;
+      if(entrance.t>=1)finishEntrance();
+    }
+    renderer.draw(state, camera, now, { attack: attackEffect, hurt, aim, throwing, guardEffect,stair,entrance });
   }
 
   for (const [index, [kind, weapon]] of Object.entries(weapons).entries()) {
@@ -1003,12 +1049,17 @@
   for (const [id, profile] of Object.entries(profiles)) $("profile").add(new Option(profile.name, id));
   const describeProfile = () => {
     const profile = profiles[$("profile").value];
+    const domain=$("domain");
+    const choose=$("mode").value==="divine"&&profile.floors.every(f=>f.sanctum);
+    domain.labels[0].hidden=domain.hidden=domain.disabled=!choose;
+    if(choose)domain.replaceChildren(...profile.floors.map((f,i)=>new Option(f.name,i)));
     $("profile-description").textContent = profile.description;
     const theme = profile.floors[0].theme;
     settings.dataset.theme = theme;
     drawEmblem($("preview"), theme);
   };
   $("profile").addEventListener("change", describeProfile);
+  $("mode").addEventListener("change", describeProfile);
   for (const [role, info] of Object.entries(roles)) $("vocation").add(new Option(info.name, role));
   const describeRole = () => { $("perk").textContent = roles[$("vocation").value].perk; };
   $("vocation").addEventListener("change", describeRole);
@@ -1051,7 +1102,7 @@
     snapCamera();
     update();
     sound.start();
-    renderer.draw(state, camera, performance.now(), { hurt: 0 });
+    renderer.draw(state, camera, performance.now(), { hurt: 0,entrance });
     if (state.status === "playing") $("view").focus({ preventScroll: true });
   }
   const savedHeroes = archive({ key: saveKey, profiles, current: () => state, resume, setup: openSettings, update });
@@ -1104,7 +1155,8 @@
     if(mode==="editor"&&!map)return;
     const week=mode==="weekly"?Milestones.week():null;
     const seed=mode==="daily"?new Date().toISOString().slice(0,10):week?.seed??($("seed").value.trim()||randomSeed());
-    startGame(week?.profile??$("profile").value,seed,hero,mode,$("clock").checked,map);
+    startGame(week?.profile??$("profile").value,seed,hero,mode,$("clock").checked,map,
+      $("domain").disabled?0:Number($("domain").value));
     settings.close();
     update();
     sound.start();
@@ -1120,6 +1172,11 @@
   document.addEventListener("keydown", event => {
     if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target.matches(".mixer input") && event.key.startsWith("Arrow")) return;
+    if(entrance){
+      if(event.key==="Escape"&&!event.repeat)skip.click();
+      if(event.key!=="Tab"&&event.key!=="Enter")event.preventDefault();
+      return;
+    }
     if(event.key.toLowerCase()==="w"){
       event.preventDefault();
       if(!event.repeat)$("weapon-page").click();
@@ -1149,6 +1206,6 @@
   if (state) snapCamera();
   else startGame(defaultProfile, randomSeed());
   update();
-  renderer.draw(state, camera, performance.now(), { hurt: 0 });
+  renderer.draw(state, camera, performance.now(), { hurt: 0,entrance });
   requestAnimationFrame(animate);
 })();

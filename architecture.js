@@ -30,6 +30,7 @@
     const h=height*64, rng=Dungeon.randomFor(id);
     const rand=n=>Math.floor(rng()*n);
     const tile=canvas(64,h,(r,disk,skull)=>{
+      if(SanctumArt.palettes[kind])return SanctumArt.wall(kind,h,variant,rand,r,disk,skull);
       if(Vaults.palettes[kind])return Vaults.wall(kind,h,variant,rand,r,disk,skull);
       r(ink,0,0,64,h);
       const stone=kind==="flesh"?["#681a35","#8b2740","#b44051"]:
@@ -187,6 +188,7 @@
   });
   function details(l,rooms){
     const props=[];
+    if(l.sanctum)SanctumArt.details(l,props);
     for(let y=1;y<l.grid.length-1;y++)for(let x=1;x<l.grid[y].length-1;x++){
       const kind=rooms[y][x].architecture;
       if(l.grid[y][x])continue;

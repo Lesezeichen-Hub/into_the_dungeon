@@ -2,7 +2,6 @@
   "use strict";
   const shades=["#150e19","#423046","#864458","#df6d60","#ffbc78","#ffedbc","#81e6b3","#4a8986","#cf2653","#89798e"];
   const sprites={},sizes={},events=[];
-  let title;
   function paint(fn){
     const c=document.createElement("canvas");c.width=c.height=32;
     const ctx=c.getContext("2d");
@@ -135,8 +134,7 @@
     });
   }
   function effect(t,type,time=performance.now()){events.push({x:t.x,y:t.y,kind:t.kind,type,time});if(events.length>40)events.shift();}
-  function intro(name,mark){title={name,mark,time:performance.now()};}
-  function clear(){events.length=0;title=null;}
+  function clear(){events.length=0;}
   function lunge(t,now){
     const hit=events.find(e=>e.x===t.x&&e.y===t.y&&e.type==="attack");
     return hit&&now>hit.time?Math.sin(Math.PI*Math.min(1,(now-hit.time)/360)):0;
@@ -187,23 +185,11 @@
     ctx.globalAlpha=1;
     const finish=impacts.find(e=>e.execution);
     if(finish){
-      if(title?.mark===finish.bossMark)title=null;
       BattleFX.victory(ctx,s,finish);
     }else if(leader){
       BattleFX.health(ctx,s,leader,impacts,now);
     }
-    if(title&&!finish){
-      const t=(now-title.time)/2300;
-      if(t>=1)title=null;
-      else if(!leader||title.mark!==leader.bossMark){
-        ctx.globalAlpha=Math.min(1,t*5,(1-t)*4);
-        const w=Math.min(300,1200*t);
-        ctx.fillStyle="#120913eb";ctx.fillRect(center-w/2,50,w,38);
-        ctx.fillStyle="#ffce72";ctx.fillRect(center-w/2,50,w,2);
-        ctx.textAlign="center";ctx.font="bold 20px Georgia";ctx.fillText(title.name,center,76,w);
-      }
-    }
     ctx.restore();
   }
-  window.Visions={sprites,sizes,icon,effect,portrait,clear,intro,lunge,paintEffects};
+  window.Visions={sprites,sizes,icon,effect,portrait,clear,lunge,paintEffects};
 })();

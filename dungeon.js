@@ -67,6 +67,8 @@
             enemies: enemies.length ? enemies : ["rat", "skeleton"],
             weapon: Object.hasOwn(weapons, floor.weapon)&&!weapons[floor.weapon].boss ? floor.weapon : null,
             boss: window.Myths?.isMyth(floor.boss)?floor.boss:floor.boss===true,
+            ...(floor.sanctum===true && window.Myths?.isMyth(floor.boss) && floor.width>=15 && floor.height>=15
+              ? {sanctum:floor.boss} : {}),
             ...(sections.some(s=>s?.architecture && s.architecture===floor.architecture)
               && floor.width>=15 && floor.height>=17 ? {architecture:floor.architecture} : {}),
             ...(floor.hall === true ? { hall:true } : {}),
@@ -174,6 +176,10 @@
   ];
 
   function entrance(floor) {
+    if(floor.sanctum){
+      const {height,color}=Sanctums.plans[floor.sanctum];
+      return {height,color,style:"none",name:floor.name,architecture:floor.sanctum};
+    }
     if(floor.architecture)return sections.find(s=>s?.architecture===floor.architecture);
     const height=floor.ceiling??(floor.hall||floor.theme==="iron"?3:floor.theme==="moss"?2:1);
     const style=floor.growth??(floor.theme==="moss"?"wild":"none");
@@ -223,7 +229,7 @@
     const reach=distances(level,start.x,start.y);
     const cells=[...reach.keys()].map(id=>id.split(",").map(Number));
     for(const [x,y] of cells) {
-      if(floor.hall ? Math.abs(x-start.x)<=4 && y<=start.y && start.y-y<=12
+      if(level.sanctum ? Sanctums.cell(level,x,y) : floor.hall ? Math.abs(x-start.x)<=4 && y<=start.y && start.y-y<=12
         : reach.get(key(x,y))<=2)plan[y][x]=1;
     }
 
@@ -263,6 +269,10 @@
       assign(passage,passages);
     }
     level.sections=plan.map(row=>row.map(id=>Math.max(0,id)));
+    // Low furniture has a visible ceiling and can be destroyed like other walls.
+    if(level.sanctum)for(let y=1;y<grid.length-1;y++)for(let x=1;x<grid[y].length-1;x++){
+      if(Sanctums.cell(level,x,y)==="=")level.sections[y][x]=1;
+    }
   }
 
   // Large landmarks keep a central route and two side aisles. At the edges
@@ -311,7 +321,7 @@
     }
     const { width, height } = floor;
     const grid = Array.from({ length: height }, () => Array(width).fill(1));
-    const start = { x: floor.architecture ? width>>1 : floor.hall ? Math.floor(width / 4) * 2 + 1 : 3, y: height - 2 };
+    const start = { x: floor.architecture||floor.sanctum ? width>>1 : floor.hall ? Math.floor(width / 4) * 2 + 1 : 3, y: height - 2 };
     const level = { grid, start, exit: null, enemies: [], items: [], traps: [], torches: [], seen: {}, theme: floor.theme };
     // Two-tile carving must start on an odd column to preserve both outer walls.
     const stack = [[start.x | 1, start.y]];
@@ -359,7 +369,8 @@
         }
       }
     }
-    if(floor.architecture)landmark(level,floor.architecture);
+    if(floor.sanctum)Sanctums.carve(level,floor.sanctum);
+    else if(floor.architecture)landmark(level,floor.architecture);
     const reachable = [...distances(level, start.x, start.y)].map(([id, distance]) => {
       const [x, y] = id.split(",").map(Number);
       return { x, y, distance };
@@ -368,8 +379,9 @@
     if(level.stairs)for(const t of level.stairs)reachable.splice(reachable.findIndex(p=>at(t,p.x,p.y)),1);
     const [exit, ...remaining] = reachable;
     level.exit = { x: exit.x, y: exit.y };
-    const chest = { x: start.x, y: start.y - 3 };
-    const free = shuffle(remaining.filter(tile => tile.distance > 0 && !at(chest, tile.x, tile.y)));
+    const chest = floor.sanctum ? {x:start.x-1,y:start.y} : { x: start.x, y: start.y - 3 };
+    const free = shuffle(remaining.filter(tile => tile.distance > 0 && !at(chest, tile.x, tile.y)
+      && (!floor.sanctum||!Sanctums.cell(level,tile.x,tile.y))));
     const distant = free.filter(tile => tile.distance >= 6);
     const occupied = new Set();
     const take = (tiles = free) => {
@@ -386,7 +398,8 @@
       const nearExit = distant.filter(tile => Math.abs(tile.x - exit.x) + Math.abs(tile.y - exit.y) === 1);
       const myth=window.Myths?.isMyth(floor.boss);
       const dais=myth&&floor.architecture?distant.filter(t=>t.x===start.x&&t.y===start.y-6):[];
-      addEnemy(myth?floor.boss:"boss", take(dais) ?? take(nearExit) ?? take(distant) ?? take());
+      const throne=floor.sanctum ? {x:start.x,y:start.y-Sanctums.plans[floor.sanctum].dais} : null;
+      addEnemy(myth?floor.boss:"boss", throne ?? take(dais) ?? take(nearExit) ?? take(distant) ?? take());
     }
     if (floor.weapon || floor.treasures > 0) {
       level.items.push({ ...chest, gold: 8 + depth * 3, potion: true, weapon: floor.weapon, open: false });
@@ -406,13 +419,14 @@
       if (!point) break;
       level.traps.push({ ...point, damage: 4 + Math.min(depth, 5), active: true });
     }
-    for (let count = 0; count < Math.min(floor.torches, 2); count++) {
+    const fixed=floor.sanctum?0:Math.min(floor.torches,2);
+    for (let count = 0; count < fixed; count++) {
       level.torches.push({ x: start.x + (count ? 1 : -1), y: start.y - (count ? 3 : 2), offset: count ? 0.18 : -0.18 });
     }
     const torchPaths = shuffle(free.filter(tile => tile.distance >= 4
       && !level.torches.some(torch => at(torch, tile.x, tile.y))
       && neighbors(tile.x, tile.y).some(([x, y]) => !isFloor(level, x, y))));
-    for (const point of torchPaths.slice(0, Math.max(0, floor.torches - 2))) {
+    for (const point of torchPaths.slice(0, floor.torches-fixed)) {
       level.torches.push({ x: point.x, y: point.y, offset: 0 });
     }
     divideLevel(level,floor,JSON.stringify([seed,depth]));

@@ -479,5 +479,43 @@ window.createGameAudio = function createGameAudio(storageKey) {
     voice("triangle",164,54,.24,gain*.15,at,.008,pan);
     voice("sine",890,870,.38,gain*.05,at,.003,pan);
   }
-  return { start, scene, play, weapon, direction, step, clash };
+  // The cut, landing and final close-up share the film's clock. Route them
+  // through one fade so skipping also silences notes that haven't started yet.
+  function entrance(enemy){
+    if(silence||muted||document.hidden||toggle.disabled||!context)return;
+    const bus=context.createGain();
+    bus.connect(mix);
+    soundscape.duck();
+    const score={
+      baphomet:["choir","growl",65],medusa:["rustle","whisper",147],
+      troll:["rubble","knock",49],centaur:["rustle","creak",110],
+      krampus:["bell","chains",98],minotaur:["scrape","growl",55],
+      oracle:["gurgle","choir",73],fenrir:["wind","crack",82],
+      cathedral:["breath","moan",58],god:["choir","bell",123]
+    };
+    const [opening,accent,root]=score[enemy.kind]??["chains","growl",61];
+    const emit=(type,hz,end,len,amp,delay=0,attack=.012,pan=0,options={})=>
+      voice(type,hz,end,len,amp,delay,attack,pan,{...options,bus});
+    const length=BossEntrance.duration/1000;
+    const gesture=(id,at,pan)=>DungeonSoundscape.gesture((type,hz,end,len,amp,delay,...args)=>
+      emit(type,hz,end,len,amp,at*length+(delay??0),...args),id,pan,.76);
+    gesture(opening,0,-.38);
+    emit("triangle",root*.49,root,2.38,.10,0,.68);
+    emit("noise",120,enemy.kind==="medusa"?6200:870,2.27,.22,0,1.92);
+    if(enemy.kind==="baphomet")emit("noise",2400,90,2.9,.37,.31,.43);
+    if(enemy.kind==="centaur"||enemy.kind==="minotaur")for(let i=0;i<8;i++){
+      emit("triangle",142,49,.16,.12,.32+i*.217,.006,.75-i*.16);
+    }
+    if(enemy.kind==="medusa")for(const side of [-1,1]){
+      emit("noise",3700,6200,1.15,.18,side<0?.29:1.04,.26,side*.71,{q:3});
+    }
+    gesture(accent,.33,.32);
+    emit("sine",132,32,1.1,.36,.48*length);
+    emit("noise",1900,87,.68,.36,.48*length);
+    gesture(enemy.kind==="fenrir"?"moan":enemy.kind==="medusa"?"breath":"growl",.51,0);
+    for(const ratio of [1,1.5,2.01,3])emit("triangle",root*ratio*1.04,root*ratio,1.45,.12/ratio,.68*length);
+    if(enemy.affix&&cues["mut-"+enemy.affix])gesture(cues["mut-"+enemy.affix][0],.68,0);
+    return ()=>bus.gain.setTargetAtTime(0,context.currentTime,.012);
+  }
+  return { start, scene, play, weapon, direction, step, clash, entrance };
 };

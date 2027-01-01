@@ -13,7 +13,12 @@ window.DungeonSoundscape = (() => {
     if(tile)return tile.type;
     const {architecture,style}=roomAt(state,floor);
     if(architecture==="lake")return p.x===l.start.x||p.y%6===0?"wood":"water";
-    return ({library:"wood",abyss:"wood",feast:"cloth",ice:"ice",bones:"bones",
+    if(architecture==="krampus"||architecture==="baphomet"){
+      if(p.x===l.start.x)return "cloth";
+      return architecture==="krampus"?"wood":"stone";
+    }
+    return ({centaur:"earth",fenrir:"ice",
+      library:"wood",abyss:"wood",feast:"cloth",ice:"ice",bones:"bones",
       flesh:"blood",woods:"earth",forest:"earth",ichor:"blood",gulletHall:"blood",ossuary:"bones",
       stacks:"wood",mine:"wood",spores:"earth",web:"cloth"})[architecture]??(style==="none"?"stone":"earth");
   }
@@ -55,7 +60,9 @@ window.DungeonSoundscape = (() => {
       return best;
     }
     const foe=nearest(l.enemies,7,e=>e.hp>0&&!e.iced&&!e.frozen);
-    const fire=nearest([...l.torches,...l.props],4,t=>!t.type||t.type==="forge"||t.type==="fire");
+    const sources=[...l.torches,...l.props];
+    if(l.sanctum==="krampus")sources.push({x:l.start.x,y:l.start.y-7,type:"fire"});
+    const fire=nearest(sources,4,t=>!t.type||t.type==="forge"||t.type==="fire");
     const health=p.health/maxHealth;
     const dark=l.phenomenon?.kind==="night"||floor.theme==="ink"&&!p.light;
     const threat=foe?Math.max(0,1-(foe.d-1)/5):0;
@@ -88,6 +95,10 @@ window.DungeonSoundscape = (() => {
   }
 
   const sounds={
+    baphomet:["choir","bell","whisper"],krampus:["creak","bell","chains","crack"],
+    troll:["rubble","rattle","chains"],centaur:["rustle","wind","creak"],
+    medusa:["whisper","rustle","drop"],minotaur:["breath","chains","moan"],
+    fenrir:["crack","wind","chains"],oracle:["gurgle","whisper","choir"],
     feast:["cutlery","creak","whisper"], bones:["rattle","choir","bell"], glass:["bell","choir","whisper"],
     flesh:["breath","gurgle","moan"], ice:["crack","wind","drop"], abyss:["wind","creak","moan"],
     forest:["rustle","drop","gurgle"], woods:["rustle","creak","wind"], roots:["creak","rustle"],
@@ -110,6 +121,8 @@ window.DungeonSoundscape = (() => {
 
   // Longer stereo phrases alternate between the room and the floor's phenomenon.
   const rooms={
+    baphomet:"organ",krampus:"knock",troll:"anvil",centaur:"swarm",
+    medusa:"murmur",minotaur:"march",fenrir:"howl",oracle:"pulse",
     glass:"organ",bones:"organ",ossuary:"organ",inverted:"organ",
     woods:"swarm",roots:"swarm",wild:"swarm",web:"swarm",
     fungi:"spores",forest:"spores",spores:"spores",stars:"spores",ice:"spores",
@@ -418,7 +431,7 @@ window.DungeonSoundscape = (() => {
         const pan=range(-.63,.63);
         const ratio=pick([1,1,1.498,.75,1.189]);
         const f=root*ratio;
-        const wind=kind==="abyss"||kind==="ice"||kind==="woods"||kind==="stars";
+        const wind=["abyss","ice","woods","stars","fenrir","centaur"].includes(kind);
         // Crossfade long, beating overtones instead of restarting on every step.
         ambient("triangle",root,root*.992,10,.039,0,1.65,-pan,{hold:5});
         ambient("sine",f*2,f*1.98,9,.022,0,2,pan,{hold:4});

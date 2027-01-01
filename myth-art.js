@@ -6,7 +6,7 @@
     hide=["#492338","#803342","#c35442"],fur=["#222039","#3a3554","#695578"];
   const frames={},sizes={},sprites={};
   const curve=(a,b,c,t)=>(1-t)**2*a+2*t*(1-t)*b+t*t*c;
-  function paint(id,phase,attack){
+  function paint(id,phase,attack,travel=false){
     const wave=Math.sin(phase),breath=Math.round(wave);
     return Architecture.canvas(80,80,(r,d)=>{
       function part(x,y,w,h,p){
@@ -52,15 +52,16 @@
       }
       function feet(x,y,p,hoof=false){
         for(const s of [-1,1]){
-          limb(p,x+s*9,y,x+s*13,71,5);
-          r(ink,x+s*14-7,71,15,8);r(p[1],x+s*14-6,71,12,4);
-          if(!hoof)for(let j=0;j<3;j++)r(ivory,x+s*14-5+j*4,75,2,2);
-          else r(gold,x+s*14-6,71,12,1);
+          const lift=travel?Math.round(9*Math.max(0,s*wave)):0;
+          limb(p,x+s*9,y,x+s*13,71-lift,5);
+          r(ink,x+s*14-7,71-lift,15,8);r(p[1],x+s*14-6,71-lift,12,4);
+          if(!hoof)for(let j=0;j<3;j++)r(ivory,x+s*14-5+j*4,75-lift,2,2);
+          else r(gold,x+s*14-6,71-lift,12,1);
         }
       }
       function wings(p,light){
         for(const s of [-1,1]){
-          const tip=12+breath*3-attack*6;
+          const tip=12+breath*3-attack*6+(travel?wave*8:0);
           for(let i=0;i<31;i++){
             const x=40+s*(8+i),y=40-(40-tip)*Math.sin(i*.052);
             const length=11+i*.74+6*Math.cos(i*.63);
@@ -120,8 +121,12 @@
         arc(fur,61,44,80,40,75,68+wave*6,6);
         for(let i=0;i<4;i++){
           const x=[19,29,50,61][i],k=i%2?4:-5;
-          limb(bronze,x,52,x+k,64,3);limb(bronze,x+k,64,x+k-3,74,2);
-          r(ink,x+k-8,74,9,5);r(gold,x+k-6,73,6,1);
+          const step=phase+i*1.72;
+          const knee=x+k+(travel?Math.round(Math.sin(step)*7):0);
+          const hoof=knee-3+(travel?Math.round(6*Math.sin(step-.8)):0);
+          const y=74-(travel?Math.round(11*Math.max(0,Math.cos(step))):0);
+          limb(bronze,x,52,knee,64,3);limb(bronze,knee,64,hoof,y,2);
+          r(ink,hoof-5,y,9,5);r(gold,hoof-3,y-1,6,1);
         }
         part(42,49,27,11,bronze);part(56,48,12,11,bronze);part(24,46,11,12,bronze);
         r("#342235",35,38,16,15);r("#b6294d",37,39,12,11);r(gold,37,48,12,2);
@@ -152,8 +157,10 @@
         }
         d(ink,40,16,4,5);d(mint,40,16,2,4);
       }else if(id==="medusa"){
-        for(let j=0;j<5;j++)part(40+Math.sin(j*2+phase)*9,74-j*5,20-j*2,4,jade);
-        arc(jade,38,65,68,81,75,56+wave*6,7);
+        if(!travel){
+          for(let j=0;j<5;j++)part(40+Math.sin(j*2+phase)*9,74-j*5,20-j*2,4,jade);
+          arc(jade,38,65,68,81,75,56+wave*6,7);
+        }
         part(40,46,11,13,jade);r(gold,30,48,21,3);
         for(let i=-4;i<=4;i++){
           const x=40+i*8+Math.sin(i+phase)*3,y=7+Math.abs(i)*5+Math.cos(i*3+phase)*4;
@@ -164,8 +171,14 @@
           limb(jade,40+11*s,40,40+20*s,48,3);limb(jade,40+20*s,48,40+26*s,35-attack*6,2);
           r(gold,40+26*s-3,39-attack*6,7,3);
         }
-        part(40,27+breath,11,11,jade);r(gold,29,20,23,2);d(red,40,21,3);
-        eyes(40,26+breath,"#eeff42");r(ink,36,33,9,2);r(red,40,34,1,5);
+        const face=travel?45:40;
+        part(face,27+breath,11,11,jade);r(gold,face-11,20,23,2);d(red,face+(travel?6:0),21,3);
+        if(travel){
+          r(ink,47,25+breath,8,4);r("#eeff42",50,26+breath,4,2);
+          r(ink,49,32,8,2);r(red,55,33,6+wave*3,1);
+        }else{
+          eyes(40,26+breath,"#eeff42");r(ink,36,33,9,2);r(red,40,34,1,5);
+        }
       }else if(id==="fenrir"){
         arc(fur,51,47,83,42,72,16+wave*9,8);
         part(43,49,24,17,fur);
@@ -236,5 +249,10 @@
   function frame(id,now,attack){
     return frames[id][attack>0?7+Math.ceil(attack*4):Math.floor(now/150)%8];
   }
-  window.MythArt={sprites,sizes,frame};
+  const steps={};
+  function stride(id,phase){
+    steps[id]??=Array.from({length:12},(_,i)=>paint(id,i*Math.PI/6,0,true));
+    return steps[id][Math.floor(phase*12)%12];
+  }
+  window.MythArt={sprites,sizes,frame,stride};
 })();

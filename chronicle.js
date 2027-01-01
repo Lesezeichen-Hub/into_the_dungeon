@@ -153,7 +153,8 @@
     return Array.from(distances(l,p.x,p.y),([id,d])=>{
       const [x,y]=id.split(",").map(Number);
       return {x,y,d};
-    }).filter(t=>t.d>=minimum&&!used.has(key(t.x,t.y)));
+    }).filter(t=>t.d>=minimum&&!used.has(key(t.x,t.y))&&
+      (!l.sanctum||p!==l.start||!Sanctums.cell(l,t.x,t.y)));
   }
   const landmarks=Dungeon.sections.filter(t=>t?.architecture&&t.architecture!=="lake");
   function endlessFloor(floor,s,first){
@@ -184,7 +185,11 @@
   }
   function floorFor(profile,s) {
     const m=s.meta;
-    const floor=profile.floors[s.depth%profile.floors.length];
+    let floor=profile.floors[s.depth%profile.floors.length];
+    if(floor.sanctum&&(m?.secret||["editor","arena","endless"].includes(m?.mode))){
+      floor={...floor};
+      delete floor.sanctum;
+    }
     if(m?.secret&&m.realm)return Depths.floor(floor,m.realm);
     if (m?.secret) return {...floor, architecture:undefined,name:"Die Kammer unter der Haut",theme:"iron",width:13,height:13,boss:false,monsters:3,treasures:5,hall:false,ceiling:2,growth:"none"};
     if(m?.mode==="endless"&&m.descent)return endlessFloor(floor,s,profile.floors[0]);
@@ -251,10 +256,12 @@
     add("trader",take(Math.max(0,shop)));
     const keyIndex=cells.findIndex(t=>t.x!==l.start.x);
     add("key",take(Math.max(0,keyIndex)));
-    for (const type of ["altar","bones","blood","oil","water","gas","door","rubble","shift","corpse","water","blood","gate"]) add(type,take());
+    add("altar",l.sanctum==="baphomet"?{x:l.start.x,y:l.start.y-9}:take());
+    for (const type of ["bones","blood","oil","water","gas","door","rubble","shift","corpse","water","blood","gate"]) add(type,take());
     if(!m.secret) add("rift",take());
     const walls=[];
     for(let y=1;y<l.grid.length-1;y++) for(let x=1;x<l.grid[y].length-1;x++){
+      if(l.sanctum&&Sanctums.cell(l,x,y))continue;
       if(!isFloor(l,x,y)&&!Dungeon.gap(l,x,y)&&((isFloor(l,x-1,y)&&isFloor(l,x+1,y))||(isFloor(l,x,y-1)&&isFloor(l,x,y+1)))) walls.push({x,y});
     }
     const shelves=walls.filter(t=>["library","stacks"].includes(Dungeon.sections[l.sections?.[t.y][t.x]]?.architecture));
@@ -331,6 +338,7 @@
     const tile=t=>point(t)&&isFloor(l,t.x,t.y);
     if(l.architecture==="flood")l.architecture="feast";
     check(l.architecture===undefined||Dungeon.sections.some(t=>t?.architecture===l.architecture));
+    check(l.sanctum===undefined||Myths.isMyth(l.sanctum)&&tile(l.start));
     if(l.other!==undefined){
       check(!nested&&typeof l.upper==="boolean"&&l.other.theme===l.theme);
       validLevel(l.other,true,l.phenomenon?.kind);
@@ -418,7 +426,8 @@
       if(m.secret)Forge.place(m.returnLevel);
     }
     check(Forge.valid(m.forge,hero.owned));
-    check(l.theme===floorFor(profile,data).theme&&int(p.x,50)&&int(p.y,50)&&isFloor(l,p.x,p.y));
+    const active=floorFor(profile,data);
+    check(l.theme===active.theme&&l.sanctum===active.sanctum&&int(p.x,50)&&int(p.y,50)&&isFloor(l,p.x,p.y));
     for(const k of ["bombs","hearts","potions","gold"])check(int(p[k]));
     const homeTheme=m.secret?m.returnLevel.theme:l.theme;
     if(homeTheme==="ink"||p.light!==undefined)check(int(p.light,30)&&int(p.fuel));

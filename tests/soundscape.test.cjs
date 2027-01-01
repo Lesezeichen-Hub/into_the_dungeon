@@ -2,6 +2,8 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 global.window=global;
 require("../dungeon.js");
+require("../sanctums.js");
+require("../boss-entrance.js");
 require("../soundscape.js");
 const {listen,surface,step,create}=DungeonSoundscape;
 const floor={theme:"iron",ceiling:1};
@@ -53,6 +55,24 @@ test("Room acoustics, fire, darkness and wounds follow the player without changi
   assert.equal(dark.health,.16);
   assert.equal(dark.fire.kind,"forge");
   assert.deepEqual(s,before);
+});
+
+test("The cabin hearth comes into earshot and carpet gives way to wood or stone",()=>{
+  const cabin={...floor,sanctum:"krampus"},church={...floor,sanctum:"baphomet"};
+  const s=corridor(),l=s.level;
+  delete l.sections;
+  l.sanctum="krampus";
+  l.grid=Array.from({length:11},(_,y)=>[1,1,1,Number(y===0||y===10),Number(y===0||y===10),1]);
+  l.start.y=s.player.y=9;
+  assert.equal(listen(s,cabin,25).fire,undefined);
+  s.player.y=4;
+  assert.equal(listen(s,cabin,25).fire.d,2);
+  assert.equal(surface(s,cabin),"cloth");
+  s.player.x++;
+  assert.equal(surface(s,cabin),"wood");
+  l.sanctum="baphomet";
+  assert.equal(surface(s,church),"stone");
+  assert.equal(listen(s,church,25).space,1);
 });
 
 test("Footsteps use the destination surface including props and upper walkways",()=>{
@@ -151,11 +171,26 @@ function audioHarness(){
     createBuffer:(_,length)=>({getChannelData:()=>new Float32Array(length)})};
   const window={AudioContext:function(){return context;}};
   const document={getElementById:control,addEventListener(){}};
-  const DungeonSoundscape={create:()=>({stop(){},duck(){}})};
-  runInNewContext(readFileSync(require.resolve("../audio.js"),"utf8"),{window,document,Dungeon,DungeonSoundscape});
+  const DungeonSoundscape={gesture:global.DungeonSoundscape.gesture,create:()=>({stop(){},duck(){}})};
+  runInNewContext(readFileSync(require.resolve("../audio.js"),"utf8"),{window,document,Dungeon,DungeonSoundscape,BossEntrance});
   const sound=window.createGameAudio("test");
   return {sound,context,document,starts,handlers};
 }
+
+test("Boss scores follow the landing and close-up, allow skipping and respect Silver Silence",()=>{
+  const {sound,starts}=audioHarness();
+  sound.start();
+  for(const kind of ["baphomet","medusa","krampus","troll","centaur","minotaur","fenrir","oracle","god","cathedral","boss"]){
+    starts.length=0;
+    const stop=sound.entrance({kind,affix:"brood"});
+    for(const beat of [.48,.68])assert(starts.includes(beat*(BossEntrance.duration/1000)),kind);
+    stop();
+  }
+  starts.length=0;
+  sound.scene({status:"playing",level:{phenomenon:{kind:"silence"}}});
+  assert.equal(sound.entrance({kind:"baphomet"}),undefined);
+  assert.equal(starts.length,0);
+});
 
 test("Visible audio resumes after interruption and can retry a rejected resume",async()=>{
   const {sound,context,document,handlers}=audioHarness();
